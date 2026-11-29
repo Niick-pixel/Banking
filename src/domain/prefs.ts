@@ -29,6 +29,8 @@ export const PREF_DEFAULTS = {
   coachState: EMPTY_STATE as CoachState,
   /** Inventory: the margins that set each product's minimum and maximum price. */
   storeMargins: { min: 0.2, max: 0.55 } as { min: number; max: number },
+  /** Weak spots: your own keywords (checked before the built-in list) → spending area. */
+  spendKeywords: [] as { keyword: string; areaId: string }[],
 };
 
 export interface FxPrefs {
