@@ -29,6 +29,7 @@ const Bills = lazy(() => import('./routes/Bills'));
 const Coach = lazy(() => import('./routes/Coach'));
 const Review = lazy(() => import('./routes/Review'));
 const Inventory = lazy(() => import('./routes/Inventory'));
+const WeakSpots = lazy(() => import('./routes/WeakSpots'));
 const WealthHub = lazy(() => import('./routes/WealthHub'));
 const lazyEl = (el: ReactElement) => <Suspense fallback={<div className="page-loading" aria-busy="true" />}>{el}</Suspense>;
 const page = (C: LazyExoticComponent<ComponentType>) => <Suspense fallback={<div className="page-loading" aria-busy="true" />}><C /></Suspense>;
@@ -43,6 +44,7 @@ const router = createBrowserRouter([
       { path: '/bills', element: <Navigate to="/calendar" replace /> },
       { path: '/calendar', element: lazyEl(<Bills mode="calendar" />) },
       { path: '/inventory', element: page(Inventory) },
+      { path: '/weak-spots', element: page(WeakSpots) },
       { path: '/reports/card', element: <Navigate to="/reports" replace /> },
       { path: '/reports/history', element: <Navigate to="/reports" replace /> },
       { path: '/coach', element: page(Coach) },
