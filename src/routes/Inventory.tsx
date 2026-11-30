@@ -197,11 +197,11 @@ export default function Inventory() {
                         ) : cell(r, c)}
                       </td>
                     ))}
-                    <td className="inv-actions">
+                    <td className="inv-actions-cell"><span className="inv-actions">
                       <button type="button" className="btn btn-sm btn-primary" disabled={r.stock <= 0} onClick={() => qa.open(undefined, 'sale', r.p.id)}>Sell</button>
                       <button type="button" className="btn btn-sm" title="A new shipment: units and what they cost" onClick={() => setRestockOf(r.p)}><PackagePlus size={14} /> Restock</button>
                       <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${r.p.name}`} title="Remove product (sales history stays)" onClick={() => { if (confirm(`Remove "${r.p.name}"? Its past sales stay in Activity.`)) void saveProduct({ ...r.p, archived: true }); }}><Trash2 size={14} /></button>
-                    </td>
+                    </span></td>
                   </tr>
                 ))}</tbody>
               </table>

@@ -807,13 +807,14 @@ h2 { font-size: 15px; }
 .inv-cell.wide { min-width: 200px; }
 .inv-stock-cell .inv-cell-btn { min-width: 30px; text-align: center; }
 .inv-stock-cell .inv-cell { width: 54px; text-align: center; }
-.inv-actions { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.inv-actions { display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.inv-actions-cell { text-align: right; width: 1%; }
 .inv-colpick { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; min-width: 180px; font-size: 13px; background: var(--bg-raised, var(--solid-surface)); box-shadow: var(--shadow-panel); }
 .inv-colpick label { display: flex; gap: 8px; align-items: center; }
 .inv-grid { grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr); }
 .inv-list .scroll-box { overflow-x: auto; }
 .inv-grid { grid-template-columns: minmax(0, 4fr) minmax(220px, 1fr); }
-@media (max-width: 1500px) { .inv-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .inv-sales { max-height: 190px; } }
+@media (max-width: 2100px) { .inv-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .inv-sales { max-height: 190px; } }
 /* Activity → Tasa Cero strip */
 .tc-strip { display: flex; gap: 12px; align-items: center; flex: none; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--glass-stroke); background: var(--glass-fill); margin-bottom: 8px; flex-wrap: wrap; }
 .tc-head { display: grid; gap: 1px; min-width: 200px; flex: 1 1 220px; }
