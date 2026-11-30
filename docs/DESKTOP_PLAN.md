@@ -8,10 +8,10 @@
 >    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` = the contents of `updater-key-password.txt`
 >    Store both files offline too (password manager / USB). Never commit them.
 > 2. Merge the work into `main`, then publish a version: `git tag v0.3.0 && git push origin v0.3.0`.
-> 3. Download `Aufwind_0.3.0_x64-setup.exe` from the release → run → **More info → Run anyway** (unsigned) → pick `OneDrive\Aufwind` on first launch.
+> 3. Download `Aufwind_0.3.0_x64-setup.exe` from the release → run → **More info → Run anyway** (unsigned) → pick `OneDrive\Northstar Economy` on first launch.
 > 4. From then on, every new `v*` tag reaches the installed app on its own (checked at start and every 6 h).
 
-Goal: install Aufwind on Windows with a normal installer. It updates itself, and your data is a file in a folder you pick (inside OneDrive, Google Drive or Dropbox), so the cloud keeps it safe and you never depend on the browser's storage.
+Goal: install Northstar Economy on Windows with a normal installer. It updates itself, and your data is a file in a folder you pick (inside OneDrive, Google Drive or Dropbox), so the cloud keeps it safe and you never depend on the browser's storage.
 
 ## 1. Decisions
 
@@ -23,7 +23,7 @@ Goal: install Aufwind on Windows with a normal installer. It updates itself, and
 | Update signing | Tauri updater key pair (Ed25519 / minisign) | Mandatory. Without the private key nobody, including someone who takes over the repo, can push an update your app will accept. The private key lives only in GitHub Actions secrets and an offline backup. |
 | Windows code signing | **Optional (decide later)** | Without it, SmartScreen says "Windows protected your PC → More info → Run anyway" on the *first* install. Updates aren't affected because they're verified by the updater key. Azure Trusted Signing costs ~US$10/month and removes the warning. |
 | Builds | GitHub Actions `windows-latest` runner | A Windows installer can't be built in this Linux sandbox. CI builds, signs and publishes on every `v*` tag. |
-| Data location | **A folder you choose** (e.g. `OneDrive\Aufwind\`) | See §3. |
+| Data location | **A folder you choose** (e.g. `OneDrive\Northstar Economy\`) | See §3. |
 
 > The repo is public, so release builds are public too. That's fine: the app contains **no data**. Your data only ever lives in your folder.
 
@@ -64,7 +64,7 @@ Cloud sync clients (OneDrive, Google Drive, Dropbox) are **not** safe for a live
 
 **Folder layout**
 ```
-OneDrive/Aufwind/
+OneDrive/Northstar Economy/
   aufwind-data.aufwind            ← the vault (source of truth across devices)
   backups/
     2026-11-14.aufwind          ← daily snapshot, keeps 30 daily + 12 monthly

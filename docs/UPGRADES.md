@@ -1,4 +1,4 @@
-# Aufwind: 10 upgrades (v0.8 onward)
+# Northstar Economy: 10 upgrades (v0.8 onward)
 
 The goal: an app that explains itself, shows less but clearer, and keeps your numbers right with little effort.
 Each phase was started in v0.8. "Started" means its first useful slice ships now; "Next" is what follows.

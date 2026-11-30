@@ -50,11 +50,11 @@ export default function ReportsSummary() {
       const year = Number(mk.slice(0, 4));
       const nw = netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments }, year, today);
       const buf = await buildWorkbook({ year, accounts: l.accounts, pots: l.pots, categories: l.categories, transactions: l.transactions, budgets: l.budgets, debts: l.debts, netWorth: nw });
-      setToast(`Saved ${await saveFile(`Aufwind_${year}.xlsx`, buf, XLSX_MIME)}`);
+      setToast(`Saved ${await saveFile(`NorthstarEconomy_${year}.xlsx`, buf, XLSX_MIME)}`);
     } catch (e) { setToast(`Export failed: ${e instanceof Error ? e.message : e}`); } finally { setBusy(false); }
   }
   async function exportCsv() {
-    setToast(`Saved ${await saveFile(`Aufwind_${mk}.csv`, transactionsCsv(l.transactions.filter((x) => x.date.startsWith(mk)), l.accounts, l.pots, l.categories), 'text/csv')}`);
+    setToast(`Saved ${await saveFile(`NorthstarEconomy_${mk}.csv`, transactionsCsv(l.transactions.filter((x) => x.date.startsWith(mk)), l.accounts, l.pots, l.categories), 'text/csv')}`);
   }
 
   return (

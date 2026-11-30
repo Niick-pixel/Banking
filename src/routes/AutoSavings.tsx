@@ -32,7 +32,7 @@ export function AutoSavings() {
         <h2 style={{ margin: 0, fontSize: 18, display: 'flex', gap: 8, alignItems: 'center' }}><PiggyBank size={20} aria-hidden /> Automatic savings</h2>
         <button className="btn btn-sm" onClick={() => setEdit('new')}><Plus size={15} aria-hidden /> Add</button>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Money your bank moves to savings by itself on fixed days, like BAC Ahorro Objetivo. Aufwind posts each one on its day, so your balances, forecast and safe-to-spend already count it.</p>
+      <p className="small muted" style={{ margin: 0 }}>Money your bank moves to savings by itself on fixed days, like BAC Ahorro Objetivo. Northstar Economy posts each one on its day, so your balances, forecast and safe-to-spend already count it.</p>
       {rules.length === 0 ? (
         <button className="btn btn-primary" style={{ justifySelf: 'start' }} onClick={() => setEdit('new')}>Set up Ahorro Objetivo (1st & 16th)</button>
       ) : (

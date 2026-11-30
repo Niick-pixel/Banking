@@ -62,10 +62,10 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   return (
     <>
       <Aurora />
-      <main className="lock" aria-label="Aufwind is locked">
+      <main className="lock" aria-label="Northstar Economy is locked">
         <div className="glass glass-strong lock-card">
           <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={72} height={72} style={{ borderRadius: 18 }} />
-          <h1 style={{ margin: 0, fontSize: 26 }}>Aufwind is locked</h1>
+          <h1 style={{ margin: 0, fontSize: 26 }}>Northstar Economy is locked</h1>
           <form onSubmit={(e) => { e.preventDefault(); void submit(); }} style={{ display: 'grid', gap: 10, width: '100%' }}>
             <label htmlFor="lock-pin" className="small muted">PIN</label>
             <input id="lock-pin" ref={input} className="input input-amount" style={{ textAlign: 'center', letterSpacing: '0.3em' }} type="password" inputMode="numeric" autoComplete="current-password" maxLength={12} value={pin} disabled={!!wait} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setErr(''); }} aria-invalid={!!err} aria-describedby="lock-err" />

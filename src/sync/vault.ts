@@ -1,6 +1,6 @@
 /**
  * The vault: one self-describing JSON file holding every synced record.
- * It lives in a folder you choose (e.g. OneDrive\Aufwind) and is the source of
+ * It lives in a folder you choose (e.g. OneDrive\Northstar Economy) and is the source of
  * truth across devices. Pure functions only. I/O lives in backends.ts.
  */
 
@@ -82,8 +82,8 @@ export async function parseVault(text: string, key?: VaultKey | null): Promise<V
   let raw: { header?: VaultHeader; data?: Snapshot | string };
   try { raw = JSON.parse(text); } catch { throw new VaultError('The data file is incomplete or damaged (not valid JSON). It may still be syncing.', 'corrupt'); }
   const h = raw.header;
-  if (!h || h.format !== VAULT_FORMAT || raw.data === undefined) throw new VaultError('This is not an Aufwind data file.', 'format');
-  if (h.formatVersion > VAULT_VERSION) throw new VaultError(`This data file was written by a newer version of Aufwind (format ${h.formatVersion}). Update the app first.`, 'newer');
+  if (!h || h.format !== VAULT_FORMAT || raw.data === undefined) throw new VaultError('This is not a Northstar Economy data file.', 'format');
+  if (h.formatVersion > VAULT_VERSION) throw new VaultError(`This data file was written by a newer version of Northstar Economy (format ${h.formatVersion}). Update the app first.`, 'newer');
   const body = typeof raw.data === 'string' ? JSON.stringify(raw.data) : canonical(raw.data);
   if ((await sha256(body)) !== h.checksum) throw new VaultError('The data file failed its integrity check (checksum mismatch). It may be a partial sync.', 'corrupt');
   let payload: Snapshot;

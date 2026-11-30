@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16325c"/><stop offset=".55" stop-color="#0b1f3d"/><stop offset="1" stop-color="#061226"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="512" cy="470" r="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffd98a" stop-opacity=".55"/><stop offset=".35" stop-color="#f0a83c" stop-opacity=".18"/><stop offset="1" stop-color="#f0a83c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf5"/><stop offset=".5" stop-color="#ffe2a3"/><stop offset="1" stop-color="#f0a83c"/>
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="220" fill="url(#bg)"/>
+  <rect x="32" y="32" width="960" height="960" rx="220" fill="none" stroke="#ffffff" stroke-opacity=".10" stroke-width="6"/>
+  <circle cx="512" cy="470" r="360" fill="url(#glow)"/>
+  <!-- faint compass ring -->
+  <circle cx="512" cy="470" r="250" fill="none" stroke="#9cc3ff" stroke-opacity=".18" stroke-width="5"/>
+  <circle cx="512" cy="470" r="300" fill="none" stroke="#9cc3ff" stroke-opacity=".08" stroke-width="3" stroke-dasharray="4 22"/>
+  <!-- the north star: long north/south rays, shorter east/west, plus small diagonals -->
+  <g transform="translate(512 470)">
+    <path d="M0 -330 L34 -34 L230 0 L34 34 L0 250 L-34 34 L-230 0 L-34 -34 Z" fill="url(#star)" filter="url(#soft)" opacity=".75"/>
+    <path d="M0 -330 L34 -34 L230 0 L34 34 L0 250 L-34 34 L-230 0 L-34 -34 Z" fill="url(#star)"/>
+    <path d="M0 -330 L34 -34 L0 0 Z M230 0 L34 34 L0 0 Z M0 250 L-34 34 L0 0 Z M-230 0 L-34 -34 L0 0 Z" fill="#ffffff" opacity=".55"/>
+    <path d="M0 0 L120 -120 L22 -8 Z M0 0 L120 120 L8 22 Z M0 0 L-120 120 L-22 8 Z M0 0 L-120 -120 L-8 -22 Z" fill="#ffe2a3" opacity=".6"/>
+    <circle r="22" fill="#ffffff"/>
+  </g>
+  <!-- horizon line: the path you steer -->
+  <path d="M190 800 Q512 700 834 800" fill="none" stroke="#f0a83c" stroke-opacity=".55" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="300" cy="200" r="5" fill="#cfe0ff" opacity=".7"/><circle cx="760" cy="230" r="4" fill="#cfe0ff" opacity=".6"/><circle cx="820" cy="560" r="3" fill="#cfe0ff" opacity=".5"/><circle cx="210" cy="520" r="3.5" fill="#cfe0ff" opacity=".5"/>
+</svg>

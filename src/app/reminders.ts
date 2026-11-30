@@ -38,10 +38,10 @@ export async function notifyDue(events: CalendarEvent[], pendingCount: number, t
     if (seen.has(key)) continue;
     const days = Math.round((Date.parse(e.date) - Date.parse(today)) / 86_400_000);
     const when = e.date === today ? 'Today' : e.date === tomorrow ? 'Tomorrow' : `In ${days} days`;
-    await send(`${when}: ${e.title}`, e.amount ? formatMoney(e.amount, 'CRC') : 'Open Aufwind for details');
+    await send(`${when}: ${e.title}`, e.amount ? formatMoney(e.amount, 'CRC') : 'Open Northstar Economy for details');
     fresh.push(key);
   }
   const pk = `${today}|pending|${pendingCount}`;
-  if (pendingCount > 0 && !seen.has(pk)) { await send('Aufwind', `${pendingCount} item(s) waiting for you to confirm`); fresh.push(pk); }
+  if (pendingCount > 0 && !seen.has(pk)) { await send('Northstar Economy', `${pendingCount} item(s) waiting for you to confirm`); fresh.push(pk); }
   if (fresh.length) localKV.set('aufwind.notified', JSON.stringify([...seen, ...fresh].slice(-300)));
 }

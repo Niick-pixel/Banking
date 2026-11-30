@@ -105,7 +105,7 @@ export default function Shell() {
         <nav className="glass sidebar" aria-label="Main" data-tour="sidebar">
           <Link to="/" className="brand">
             <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={26} height={26} style={{ borderRadius: 7 }} />
-            <span>Aufwind<small className="brand-tag">Rise on what you already have</small></span>
+            <span>Northstar Economy<small className="brand-tag">Steer your money by what matters</small></span>
           </Link>
           <ul className="nav-sections">
             {SECTIONS.map((s) => {
@@ -137,7 +137,7 @@ export default function Shell() {
         <main id="main" className="content">
           {isTauri() && !engine && !dismissed && (
             <div className="glass glass-strong" style={{ padding: 18, marginBottom: 18, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: 240 }}><b>Where should Aufwind keep your data?</b><div className="small muted">Pick a folder in OneDrive so it's backed up and shared between your PCs.</div></div>
+              <div style={{ flex: 1, minWidth: 240 }}><b>Where should Northstar Economy keep your data?</b><div className="small muted">Pick a folder in OneDrive so it's backed up and shared between your PCs.</div></div>
               {suggest && <button className="btn btn-primary" onClick={() => void chooseFolder(suggest)}>Use {suggest}</button>}
               <button className="btn" onClick={() => void chooseFolder()}>Choose…</button>
               <button className="btn btn-ghost btn-sm" onClick={() => setDismissed(true)}>Later</button>

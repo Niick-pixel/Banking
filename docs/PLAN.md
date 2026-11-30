@@ -1,4 +1,4 @@
-# Aufwind: build plan, decisions, workbook findings, open questions
+# Northstar Economy: build plan, decisions, workbook findings, open questions
 
 Status: **All phases are done, plus Tasa Cero, the Windows desktop track (D1–D3) and, in v0.4, the Money Coach (spec §10, see [`COACH.md`](COACH.md)).** The desktop/OTA track is planned in [`DESKTOP_PLAN.md`](DESKTOP_PLAN.md).
 
@@ -53,6 +53,7 @@ I'm not recommending native SwiftUI. You live on Windows, and the web version ca
 23. ✅ **v0.11.2: Tasa Cero visible in Activity**: a strip above Transactions lists running Tasa Cero plans (still to be charged, cuotas charged, next cuota and date), linking to the plan page (which has a way back to Activity).
 24. ✅ **v0.12: weak spots + Tasa Cero tracker**: Budget → Weak spots ranks types of purchase (keyword list, CR-first, plus your own words) by plain rules: over target, growth, months over, small buys, payday/weekend share, share of spending, weighted by how essential (docs/WEAK_SPOTS.md); shows months in the red, total over budget, what each fix saves, what exactly you buy; Coach R22 raises the top two. Activity → Tasa Cero: each purchase with its cuota schedule (charged / this month / upcoming, linked to the cuota movements), paid, owed, months left; simulator in a sheet.
 25. ✅ **v0.12.1: cards, dismissable checks, other sales, investments**: Data health checks can be dismissed (they come back if their numbers change) or restored. Weak spots: a card-stacking panel (card spending per month in small/medium/big/cuotas vs payments and the real limit your income can pay; debt growth per month), plain one-line headlines, % on card per area; keywords send shops to your categories, types of purchase or new areas you create. Quick Add: Sale of something not in inventory; new kind Investment (buying stock to resell, from savings, into a Resale stock account, optional units into inventory).
+26. ✅ **v0.13: renamed to Northstar Economy**: name, tagline, window title, installer, Start menu, publisher, sidebar, tour, lock screen, notifications, exports and docs; new north-star icon (docs/brand/northstar-icon.svg). Internal ids stay (app identifier cr.aufwind.finance, IndexedDB name, storage keys, the .aufwind data and backup files), so data, sync and updates carry over.
 12. **Windows desktop**: Tauri installer, signed OTA updates, data vault in a cloud-synced folder. See `DESKTOP_PLAN.md` (D1–D6).
 
 ## Workbook findings & open questions

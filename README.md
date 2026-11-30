@@ -1,8 +1,8 @@
-# Aufwind
+# Northstar Economy
 
-> **Rise on what you already have.**
+> **Steer your money by what matters.**
 
-*Aufwind* (German: updraft) is the rising air a glider climbs on without an engine. The app helps you get ahead with the money you already have: seeing it clearly, never counting it twice, and steadily building room to breathe.
+*Northstar Economy*: like the North Star sailors steer by, it gives your money one fixed point to navigate from. The app helps you get ahead with the money you already have: seeing it clearly, never counting it twice, and steadily building room to breathe. (It was called *Aufwind* until v0.13; data files keep the `.aufwind` extension so nothing has to move.)
 
 A local-first personal finance and banking tracker for Costa Rica (CRC/USD, quincenas, aguinaldo, Asociación Solidarista), with a liquid-glass UI. It replaces a hand-built Excel workbook.
 
