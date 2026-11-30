@@ -18,7 +18,7 @@ describe('classification', () => {
     const r = classify('Tienda Lulu', cats[2], [{ keyword: 'lulu', areaId: 'clothes' }]);
     expect(r).toMatchObject({ areaId: 'clothes', custom: true });
   });
-  it('falls back to the category, then "Other · category"', () => {
+  it('falls back to the category, then the category itself', () => {
     expect(classify('', cats[1]).areaId).toBe('groceries');
     expect(classify('xyz', C('x', 'Misc thing', 'Living')).areaId).toBe('cat:x');
   });
@@ -63,5 +63,21 @@ describe('weak spots', () => {
   it('lists descriptions that fell to "Other" so you can assign them', () => {
     const r2 = weakSpots({ transactions: [...txs, ex('2026-10-03', 'pers', 30000, 'Tienda Lulu')], categories: cats, budgets: [], today: '2026-11-03' });
     expect(r2.unclassified[0]!.name).toBe('Tienda Lulu');
+  });
+});
+
+describe('card stacking', () => {
+  it('splits card spending by size, compares with payments and the real limit', async () => {
+    const { cardStack } = await import('./cardstack');
+    const acc = [{ id: 'card', type: 'credit_card' }, { id: 'chk', type: 'checking' }] as never;
+    const card = (d: string, colones: number, extra: Partial<Transaction> = {}): Transaction => ({ ...ex(d, 'food', colones), from: { accountId: 'card' }, ...extra } as Transaction);
+    const pay = (d: string, colones: number): Transaction => ({ id: `p${++n}`, kind: 'transfer', date: d, dateEstimated: false, currency: 'CRC', description: '', tags: [], notes: '', from: { accountId: 'chk' }, to: { accountId: 'card' }, amount: colones * 100, createdAt: 0, updatedAt: 0 });
+    const txs = [card('2026-10-02', 3000), card('2026-10-03', 4000), card('2026-10-10', 12000), card('2026-10-20', 60000), pay('2026-10-28', 50000), ex('2026-10-05', 'groc', 100000)];
+    const flows = new Map([['2026-10', { income: 20_000_000, expenses: 17_900_000, saved: 0 }]]);
+    const r = cardStack({ transactions: txs, accounts: acc, today: '2026-11-02', months: 1, flows });
+    const oct = r.months[0]!;
+    expect([oct.small, oct.medium, oct.big, oct.spent, oct.paid, oct.stacked, oct.smallCount]).toEqual([700_000, 1_200_000, 6_000_000, 7_900_000, 5_000_000, 2_900_000, 2]);
+    expect(r.realLimit).toBe(20_000_000 - 10_000_000);
+    expect(r.cardShare).toBeCloseTo(79 / 179, 5);
   });
 });

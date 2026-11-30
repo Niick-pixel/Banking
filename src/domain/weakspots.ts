@@ -16,7 +16,19 @@ export function normalize(s: string): string {
 const hit = (text: string, kw: string) => kw && ` ${text} `.includes(` ${kw} `);
 
 /** Longest matching keyword wins; your keywords are checked first. */
-export function classify(description: string, category: Category | undefined, user: UserKeyword[] = []): Classified {
+export interface CustomArea { id: string; label: string; nature: Nature }
+/** Where a keyword can send purchases: a built-in area, one of your categories ("cat:<id>") or an area you made ("custom:<slug>"). */
+export function areaInfo(id: string, ctx: { categories?: Category[]; customAreas?: CustomArea[] } = {}): { label: string; nature: Nature } {
+  const a = AREA_BY_ID.get(id);
+  if (a) return a;
+  const c = id.startsWith('cat:') ? ctx.categories?.find((x) => x.id === id.slice(4)) : undefined;
+  if (c) return { label: c.name, nature: c.group === 'Fixed' ? 'essential' : c.discretionary || c.group === 'Discretionary' ? 'treat' : 'flexible' };
+  const u = ctx.customAreas?.find((x) => x.id === id);
+  if (u) return u;
+  return { label: id.replace(/^custom:/, ''), nature: 'flexible' };
+}
+
+export function classify(description: string, category: Category | undefined, user: UserKeyword[] = [], ctx: { categories?: Category[]; customAreas?: CustomArea[] } = {}): Classified {
   const text = normalize(description);
   const pick = (t: string) => {
     let best: { area: Area; kw: string } | null = null;
@@ -26,15 +38,15 @@ export function classify(description: string, category: Category | undefined, us
   let userBest: UserKeyword | null = null;
   for (const u of user) { const k = normalize(u.keyword); if (hit(text, k) && (!userBest || k.length > normalize(userBest.keyword).length)) userBest = u; }
   if (userBest) {
-    const a = AREA_BY_ID.get(userBest.areaId);
-    return { areaId: userBest.areaId, label: a?.label ?? userBest.areaId, nature: a?.nature ?? 'flexible', matched: normalize(userBest.keyword), custom: true };
+    const a = areaInfo(userBest.areaId, ctx);
+    return { areaId: userBest.areaId, label: a.label, nature: a.nature, matched: normalize(userBest.keyword), custom: true };
   }
   const d = text ? pick(text) : null;
   if (d) return { areaId: d.area.id, label: d.area.label, nature: d.area.nature, matched: d.kw, custom: false };
   const c = category ? pick(normalize(category.name)) : null;
   if (c) return { areaId: c.area.id, label: c.area.label, nature: c.area.nature, custom: false };
   const name = category?.name ?? 'No category';
-  return { areaId: `cat:${category?.id ?? 'none'}`, label: `Other · ${name}`, nature: category?.discretionary || category?.group === 'Discretionary' ? 'treat' : category?.group === 'Fixed' ? 'essential' : 'flexible', custom: false };
+  return { areaId: `cat:${category?.id ?? 'none'}`, label: name, nature: category?.discretionary || category?.group === 'Discretionary' ? 'treat' : category?.group === 'Fixed' ? 'essential' : 'flexible', custom: false };
 }
 
 // ── Dates ───────────────────────────────────────────────────────────────────
@@ -62,6 +74,8 @@ export interface AreaResult {
   paydayLift: number; weekendLift: number; share: number;
   points: number; score: number; level: 'weak' | 'watch' | 'ok'; reasons: Reason[];
   categoryIds: string[]; top: { name: string; amount: number; count: number }[];
+  /** Share of this area paid with a credit card. */
+  cardShare: number;
   saveYear: number;
 }
 export interface WeakReport {
@@ -74,7 +88,9 @@ type MonthFlow = { income: number; freeCash: number };
 
 export function weakSpots(input: {
   transactions: Transaction[]; categories: Category[]; budgets: Budget[]; today: string;
-  flows?: Map<string, MonthFlow>; keywords?: UserKeyword[];
+  flows?: Map<string, MonthFlow>; keywords?: UserKeyword[]; customAreas?: CustomArea[];
+  /** Account types, to tell what went on a credit card. */
+  accountType?: (id: string) => string | undefined;
 }, opt: WeakOptions = {}): WeakReport {
   const N = opt.months ?? 6, small = opt.smallTicket ?? 500_000, minExcess = opt.minExcess ?? 1_000_000;
   const cur = input.today.slice(0, 7);
@@ -85,7 +101,7 @@ export function weakSpots(input: {
   const cat = new Map(input.categories.map((c) => [c.id, c]));
   const inWin = new Set(window);
 
-  type Acc = { cls: Classified; byMonth: Map<string, { amount: number; count: number }>; cats: Set<string>; small: number; smallSum: number; payday: number; weekend: number; total: number; words: Map<string, { amount: number; count: number }> };
+  type Acc = { cls: Classified; byMonth: Map<string, { amount: number; count: number }>; cats: Set<string>; small: number; smallSum: number; payday: number; weekend: number; total: number; onCard: number; words: Map<string, { amount: number; count: number }> };
   const acc = new Map<string, Acc>();
   const unclassified = new Map<string, { amount: number; count: number }>();
   const add = (t: Transaction, categoryId: string | undefined, amount: number) => {
@@ -93,14 +109,15 @@ export function weakSpots(input: {
     if (!c || !SPEND_GROUPS.has(c.group)) return;
     const mk = t.date.slice(0, 7);
     if (!inWin.has(mk) && !(useCurrent && mk === cur)) return;
-    const cls = classify(t.description, c, input.keywords);
+    const cls = classify(t.description, c, input.keywords, { categories: input.categories, customAreas: input.customAreas });
     let a = acc.get(cls.areaId);
-    if (!a) { a = { cls, byMonth: new Map(), cats: new Set(), small: 0, smallSum: 0, payday: 0, weekend: 0, total: 0, words: new Map() }; acc.set(cls.areaId, a); }
+    if (!a) { a = { cls, byMonth: new Map(), cats: new Set(), small: 0, smallSum: 0, payday: 0, weekend: 0, total: 0, onCard: 0, words: new Map() }; acc.set(cls.areaId, a); }
     const m = a.byMonth.get(mk) ?? { amount: 0, count: 0 };
     m.amount += amount; m.count++; a.byMonth.set(mk, m);
     a.cats.add(c.id);
     if (mk === cur) return; // signals below use complete months only
     a.total += amount;
+    if (t.kind === 'expense' && input.accountType?.(t.from.accountId) === 'credit_card') a.onCard += amount;
     if (amount < small) { a.small++; a.smallSum += amount; }
     if (afterPayday(t.date)) a.payday += amount;
     if (isWeekend(t.date)) a.weekend += amount;
@@ -162,7 +179,7 @@ export function weakSpots(input: {
       areaId: a.cls.areaId, label: a.cls.label, nature: a.cls.nature, months, normal, recent, target, targetFrom, excess, accumulated, growth, monthsOver,
       smallPerMonth, smallSum: a.smallSum / N, perMonth, avgTicket: perMonth ? recent / Math.max(1, mean(counts.slice(-3))) : 0,
       paydayLift, weekendLift, share, points, score, level: score >= 3 ? 'weak' : score >= 1.5 ? 'watch' : 'ok', reasons,
-      categoryIds: [...a.cats], top, saveYear: excess * 12,
+      categoryIds: [...a.cats], top, saveYear: excess * 12, cardShare: a.total ? a.onCard / a.total : 0,
     } satisfies AreaResult;
   }).filter((x) => x.months.some((m) => m.amount > 0))
     .sort((a, b) => b.score - a.score || b.excess - a.excess || b.recent - a.recent);

@@ -85,11 +85,22 @@ export function suggestCategories(txs: Transaction[], description: string, kind:
 
 import { dataHealth } from '../domain/health';
 import { todayISO } from '../lib/dates';
+import { usePref } from './prefs';
 
-export function useHealth() {
+export const healthKey = (h: { id: string; title: string }) => `${h.id}|${h.title}`;
+
+/** Every data-health check, including the ones you dismissed. */
+export function useHealthAll() {
   const l = useLedger();
   return useMemo(() => {
     try { return dataHealth({ accounts: l.accounts, pots: l.pots, categories: l.categories, transactions: l.transactions, debts: l.debts, snapshots: l.snapshots, budgets: l.budgets, selfLoans: l.selfLoans }, todayISO()); }
     catch (e) { console.error(e); return []; }
   }, [l]);
+}
+
+/** The checks still worth showing (dismissed ones stay hidden until their numbers change). */
+export function useHealth() {
+  const all = useHealthAll();
+  const [dismissed] = usePref('healthDismissed');
+  return useMemo(() => { const d = new Set(dismissed); return all.filter((h) => !d.has(healthKey(h))); }, [all, dismissed]);
 }

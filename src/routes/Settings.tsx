@@ -9,7 +9,7 @@ import { isTauri, supportsFolderAccess } from '../sync/backends';
 import { checkForUpdate, type UpdateInfo } from '../sync/updater';
 import { PALETTES, useTheme, type Appearance } from '../app/theme';
 import { SPRING, enterExit } from '../design/motion';
-import { useHealth, useLedger } from '../app/data';
+import { healthKey, useHealth, useHealthAll, useLedger } from '../app/data';
 import { backupFileText, backupIsEncrypted, restoreFromFileText } from '../sync/backup';
 import { EncryptionPanel } from './EncryptionPanel';
 import { LockPanel } from './LockPanel';
@@ -355,6 +355,9 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
   const [suggest, setSuggest] = useState<string | null>(null);
   const [needsPerm, setNeedsPerm] = useState(false);
   const health = useHealth();
+  const healthAll = useHealthAll();
+  const [healthDismissed, setHealthDismissed] = usePref('healthDismissed');
+  const dismissedHealth = healthAll.filter((h) => healthDismissed.includes(healthKey(h)));
   useEffect(() => { void suggestedFolder().then(setSuggest); void hasSavedFolderNeedingPermission().then(setNeedsPerm); }, []);
   useEffect(() => { if (engine) void engine.listBackups().then(setBackups); }, [engine, status?.revision]);
   return (
@@ -420,16 +423,20 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
       </Section>
 
       <Section title="Data health" id="health">
-        {health.length === 0 ? <Pill tone="income">✓ Nothing to check. Totals, funds, debts and statements agree.</Pill> : (
+        {health.length === 0 ? <Pill tone="income">✓ Nothing to check.{dismissedHealth.length ? ` ${dismissedHealth.length} dismissed.` : ' Totals, funds, debts and statements agree.'}</Pill> : (<>
+          <p className="small muted" style={{ margin: 0 }}>Things in your data that look off. Fix them with Go, or Dismiss the ones you know about: a dismissed check comes back only if its numbers change.</p>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}>
             {health.map((h) => (
               <li key={h.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
                 <Pill tone={h.level === 'error' ? 'expense' : h.level === 'warn' ? 'debt' : 'neutral'}>{h.level === 'error' ? 'fix' : h.level === 'warn' ? 'check' : 'info'}</Pill>
-                <span><b>{h.title}</b><br /><span className="small muted">{h.detail}</span> <Link className="small" to={h.to}>Go →</Link></span>
+                <span style={{ flex: 1 }}><b>{h.title}</b><br /><span className="small muted">{h.detail}</span> <Link className="small" to={h.to}>Go →</Link></span>
+                <button className="btn btn-sm btn-ghost" onClick={() => void setHealthDismissed([...healthDismissed, healthKey(h)])}>Dismiss</button>
               </li>
             ))}
           </ul>
-        )}
+          <button className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={() => void setHealthDismissed([...healthDismissed, ...health.map(healthKey)])}>Dismiss all</button>
+        </>)}
+        {dismissedHealth.length > 0 && <button className="btn btn-sm btn-ghost" style={{ justifySelf: 'start' }} onClick={() => void setHealthDismissed([])}>Show the {dismissedHealth.length} dismissed again</button>}
       </Section>
     </>
   );

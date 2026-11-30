@@ -881,3 +881,28 @@ h2 { font-size: 15px; }
 .tc-stats b { font-size: 18px; }
 @media (max-width: 800px) { .tc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tc-done td { color: var(--text-2); }
+.ws-headline { margin: 0; font-size: 15px; line-height: 1.45; }
+.ws-chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgb(var(--amber) / .12); color: var(--text); }
+.ws-card-head .ws-dots { margin-left: auto; }
+.ws-why li { list-style: disc; margin-left: 16px; display: list-item; }
+.ws-cards { display: grid; gap: 10px; }
+.ws-stack { position: relative; height: 170px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; }
+.ws-col { position: relative; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; gap: 2px; }
+.ws-col em { font-style: normal; font-size: 10.5px; color: var(--text-3); }
+.ws-col b.neg { color: var(--expense); } .ws-col b.pos { color: var(--income); }
+.ws-col-bars { display: flex; gap: 3px; align-items: flex-end; height: 100%; width: 100%; justify-content: center; }
+.ws-col-spent { width: 46%; max-width: 30px; display: flex; flex-direction: column-reverse; border-radius: 5px 5px 0 0; overflow: hidden; min-height: 2px; }
+.ws-col-spent i { display: block; flex-basis: 0; min-height: 1px; }
+.ws-col-paid { width: 22%; max-width: 14px; background: var(--income); opacity: .75; border-radius: 4px 4px 0 0; min-height: 2px; }
+.ws-col.proj .ws-col-spent { opacity: .5; }
+.seg-small { background: #c0392b; } .seg-medium { background: #e08a3c; } .seg-big { background: #8e5a2b; } .seg-cuotas { background: #7b6fb0; }
+.ws-legend { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.ws-legend span { display: inline-flex; gap: 5px; align-items: center; }
+.ws-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.ws-legend i.paid { background: var(--income); opacity: .75; }
+.ws-limit { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--expense); z-index: 1; pointer-events: none; }
+.ws-limit em { position: absolute; right: 0; top: -17px; font-style: normal; font-size: 11px; color: var(--expense); background: var(--solid-surface); padding: 0 4px; border-radius: 4px; }
+.ws-cards-stats { display: flex; gap: 18px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--glass-stroke); }
+.ws-un select.input { width: 150px; }
+.ws-kw-add select.input { min-width: 0; }
+.ws-col b.faint { color: var(--text-3); }
