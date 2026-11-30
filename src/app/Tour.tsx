@@ -12,10 +12,10 @@ import { useTheme } from './theme';
 interface Step { route?: string; target?: string; title: string; body: string }
 
 export const TOUR_STEPS: Step[] = [
-  { title: 'Welcome to Aufwind', body: 'A one-minute tour of where everything lives. Use → or Enter to continue, Esc to skip. You can replay it any time from Settings → Help.' },
+  { title: 'Welcome to Northstar Economy', body: 'A one-minute tour of where everything lives. Use → or Enter to continue, Esc to skip. You can replay it any time from Settings → Help.' },
   { route: '/', target: '[data-tour="sidebar"]', title: 'Eight sections', body: 'Home, Coach, Activity, Budget, Reports, Debts & cards, Wealth and Inventory. Related pages appear as tabs at the top; some pages switch views top right.' },
   { route: '/', target: '[data-tour="kpis"]', title: 'Home: your month at a glance', body: 'Income, spending, what you saved and the free cash left. Below, each card is a stack: scroll the mouse wheel over it (or click its dots) to flip to the next view. ‹ › switches months.' },
-  { route: '/', target: '[data-tour="fab"]', title: 'Add anything in seconds', body: 'Click + or press N anywhere. Amount first, today\'s date is filled in. Paid in dollars? Switch to $ and Aufwind converts it with that day\'s BCCR rate.' },
+  { route: '/', target: '[data-tour="fab"]', title: 'Add anything in seconds', body: 'Click + or press N anywhere. Amount first, today\'s date is filled in. Paid in dollars? Switch to $ and Northstar Economy converts it with that day\'s BCCR rate.' },
   { route: '/coach', target: '[data-tour="nav-coach"]', title: 'Coach', body: 'Watches your money while the month happens: overspending pace, missing bills, impulse clusters, windfalls. Each alert says what it means and why it matters, with a few things you can do. Safe-to-spend, the next 60 days and your cooling-off list sit on the right.' },
   { route: '/transactions', target: '[data-tour="nav-activity"]', title: 'Activity', body: 'Every movement, grouped by month, with search and filters. The calendar with your bills is under Reports.' },
   { route: '/tracker', target: '[data-tour="nav-budget"]', title: 'Budget', body: 'Your workbook\'s Tracker, live: budget vs actual for every category and month. Click any budget to change it. Categories is top right. Reports has a plain-words summary of each month and the calendar with your bills.' },
@@ -24,7 +24,7 @@ export const TOUR_STEPS: Step[] = [
   { route: '/inventory', target: '[data-tour="nav-inventory"]', title: 'Inventory', body: 'Your store: products, what is in stock, prices and margins. Log a sale with Sell or Add → Sale; stock goes down by itself. Import your store Excel here.' },
   { route: '/net-worth', target: '[data-tour="search"]', title: 'Search & commands', body: 'Press Ctrl K to jump to any page or run an action (export, lock, switch theme) without the mouse.' },
   { route: '/settings', target: '[data-tour="settings"]', title: 'Settings', body: 'Themes, layout, animations, dashboard cards, exchange rates, data folder, encryption, app lock, reminders: all here, by category.' },
-  { title: 'You\'re set', body: 'Rise on what you already have. Tip: the dashboard\'s "to check" badge lists anything in your data that needs a look.' },
+  { title: 'You\'re set', body: 'Steer by what matters. Tip: the dashboard\'s "to check" badge lists anything in your data that needs a look.' },
 ];
 
 const DONE_KEY = 'aufwind.tourDone';
@@ -104,7 +104,7 @@ export function GuidedTour() {
             <button className="btn btn-ghost btn-sm" onClick={finish}>{last ? 'Close' : 'Skip tour'}</button>
             <span style={{ display: 'flex', gap: 8 }}>
               {i > 0 && <button className="btn btn-sm" onClick={() => go(-1)}>Back</button>}
-              <button className="btn btn-primary btn-sm" autoFocus onClick={() => (last ? finish() : go(1))}>{last ? 'Start using Aufwind' : 'Next'}</button>
+              <button className="btn btn-primary btn-sm" autoFocus onClick={() => (last ? finish() : go(1))}>{last ? 'Start using Northstar Economy' : 'Next'}</button>
             </span>
           </div>
         </motion.div>

@@ -316,7 +316,7 @@ function FxPanel() {
   const save = (patch: Partial<FxPrefs>) => void setFx({ ...fx, ...patch });
   return (
     <>
-      <Section title="Dollar expenses" sub="When you add an expense in dollars, Aufwind converts it to colones at the rate of the day it was made. The rate, its date and source are saved with the expense, and you can always type your own (e.g. the exact rate on your card statement).">
+      <Section title="Dollar expenses" sub="When you add an expense in dollars, Northstar Economy converts it to colones at the rate of the day it was made. The rate, its date and source are saved with the expense, and you can always type your own (e.g. the exact rate on your card statement).">
         <Row label="Where rates come from">
           <Segmented<FxPrefs['source']> label="Rate source" value={fx.source} onChange={(source) => save({ source })} options={[{ value: 'auto', label: 'BCCR, then market' }, { value: 'bccr', label: 'BCCR only' }, { value: 'market', label: 'Market only' }, { value: 'manual', label: 'I type it' }]} />
         </Row>
@@ -324,7 +324,7 @@ function FxPanel() {
           <Segmented<FxPrefs['side']> label="BCCR side" value={fx.side} onChange={(side) => save({ side })} options={[{ value: 'sell', label: 'Sell (venta)' }, { value: 'buy', label: 'Buy (compra)' }]} />
         </Row>
       </Section>
-      <Section title="BCCR web service" sub={<>The Banco Central publishes the official rate for free. Subscribe once at <b>gee.bccr.fi.cr → Indicadores → Servicio web</b>; they email you a token. Without it, Aufwind uses a free market rate, which is close to but not exactly BCCR's.</>}>
+      <Section title="BCCR web service" sub={<>The Banco Central publishes the official rate for free. Subscribe once at <b>gee.bccr.fi.cr → Indicadores → Servicio web</b>; they email you a token. Without it, Northstar Economy uses a free market rate, which is close to but not exactly BCCR's.</>}>
         <Row label="Name"><input className="input" aria-label="BCCR name" defaultValue={fx.bccrName} onBlur={(e) => save({ bccrName: e.target.value.trim() })} /></Row>
         <Row label="Email you subscribed with"><input className="input" type="email" aria-label="BCCR email" defaultValue={fx.bccrEmail} onBlur={(e) => save({ bccrEmail: e.target.value.trim() })} /></Row>
         <Row label="Token" hint="Stored in your data file (encrypted if you turned encryption on)."><input className="input" aria-label="BCCR token" defaultValue={fx.bccrToken} autoComplete="off" spellCheck={false} onBlur={(e) => save({ bccrToken: e.target.value.trim() })} /></Row>
@@ -340,9 +340,9 @@ function FxPanel() {
 function NotificationsPanel({ onMsg }: { onMsg: (m: string) => void }) {
   const [notify, setNotify] = usePref('notifyBills');
   return (
-    <Section title="Reminders" sub={isTauri() ? 'Shown in the Windows notification center while Aufwind is open or minimized.' : 'In the browser, notifications only appear while Aufwind is open in a tab.'}>
+    <Section title="Reminders" sub={isTauri() ? 'Shown in the Windows notification center while Northstar Economy is open or minimized.' : 'In the browser, notifications only appear while Northstar Economy is open in a tab.'}>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <input type="checkbox" checked={notify} onChange={async (e) => { if (e.target.checked) { const ok = await notificationsAllowed(true); if (!ok) { onMsg('Notifications are blocked. Allow them for Aufwind in your system settings.'); return; } } await setNotify(e.target.checked); }} />
+        <input type="checkbox" checked={notify} onChange={async (e) => { if (e.target.checked) { const ok = await notificationsAllowed(true); if (!ok) { onMsg('Notifications are blocked. Allow them for Northstar Economy in your system settings.'); return; } } await setNotify(e.target.checked); }} />
         Notify me about bills, card due dates and pay due today or tomorrow, and about items waiting for confirmation
       </label>
     </Section>
@@ -413,7 +413,7 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
 
       <Section title="Backup file" sub="A complete copy of your data in one file, the same format as the data folder. Restoring replaces the data on every synced device; your current data is backed up first when a folder is set.">
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={() => void run('Backup saved', async () => saveFile(`Aufwind_backup_${todayISO()}.aufwind`, await backupFileText(), 'application/json'))}>Download backup</button>
+          <button className="btn" onClick={() => void run('Backup saved', async () => saveFile(`NorthstarEconomy_backup_${todayISO()}.aufwind`, await backupFileText(), 'application/json'))}>Download backup</button>
           <label className="btn">Restore from file…<input type="file" accept=".aufwind,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f && confirm(`Replace all current data with "${f.name}"?`)) void run('Restored from file', async () => { const text = await f.text(); const pw = backupIsEncrypted(text) ? prompt('This backup is encrypted. Enter its data password:') ?? '' : undefined; return restoreFromFileText(text, pw); }); e.target.value = ''; }} /></label>
         </div>
       </Section>
@@ -456,7 +456,7 @@ function UpdatesPanel({ onMsg }: { onMsg: (m: string) => void }) {
   const [upd, setUpd] = useState<UpdateInfo | null | 'none' | 'checking'>(null);
   const [pct, setPct] = useState<number | null>(null);
   return (
-    <Section title="Updates" sub="Aufwind checks for updates on start and every 6 hours. Updates are signed; anything that fails the signature check is discarded. Your data is backed up before installing.">
+    <Section title="Updates" sub="Northstar Economy checks for updates on start and every 6 hours. Updates are signed; anything that fails the signature check is discarded. Your data is backed up before installing.">
       <Row label="Installed version"><b>{APP_VERSION}</b></Row>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button className="btn" disabled={upd === 'checking'} onClick={async () => { setUpd('checking'); try { setUpd((await checkForUpdate()) ?? 'none'); } catch (e) { setUpd(null); onMsg(`Update check failed: ${e}`); } }}>Check now</button>
@@ -485,7 +485,7 @@ function HelpPanel() {
           {keys.map(([k, v]) => <Fragment key={k}><kbd className="kbd">{k}</kbd><span>{v}</span></Fragment>)}
         </div>
       </Section>
-      <Section title="About Aufwind" sub="Rise on what you already have.">
+      <Section title="About Northstar Economy" sub="Rise on what you already have.">
         <p className="small" style={{ margin: 0 }}>Version {APP_VERSION}{isTauri() ? ' · Windows app' : ' · web'}. Your data stays on your devices and in the folder you choose; nothing is sent anywhere, except asking BCCR or the market-rate service for an exchange rate when you add a dollar expense.</p>
       </Section>
     </>
@@ -512,7 +512,7 @@ export default function Settings() {
 
   return (
     <div className="fit">
-      <PageHeader title="Settings" sub={`Aufwind ${APP_VERSION}${isTauri() ? ' · Windows app' : ' · web'}`} />
+      <PageHeader title="Settings" sub={`Northstar Economy ${APP_VERSION}${isTauri() ? ' · Windows app' : ' · web'}`} />
       <div className="settings-layout fill">
         <nav className="glass settings-cats scroll-box" aria-label="Settings categories">
           {cats.map((c) => {

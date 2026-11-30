@@ -1,4 +1,4 @@
-# Aufwind design system (v0.9)
+# Northstar Economy design system (v0.9)
 
 Calm, dense, Apple-like: warm translucent glass on a paper-coloured ground, soft spring motion, every screen fits the window.
 

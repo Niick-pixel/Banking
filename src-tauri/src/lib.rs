@@ -1,5 +1,5 @@
-//! Aufwind desktop shell. The UI is the same React app as the web version; Rust
-//! only provides safe file access to the data folder you chose (e.g. OneDrive\Aufwind).
+//! Northstar Economy desktop shell. The UI is the same React app as the web version; Rust
+//! only provides safe file access to the data folder you chose (e.g. OneDrive\Northstar Economy).
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -129,21 +129,21 @@ fn ensure_dir(dir: String) -> Result<(), String> {
     fs::create_dir_all(p).map_err(|e| e.to_string())
 }
 
-/// Suggest %OneDrive%\Colon (personal OneDrive first), else Documents\Aufwind.
+/// Suggest %OneDrive%\Colon (personal OneDrive first), else Documents\Northstar Economy.
 #[tauri::command]
 fn suggest_data_dir() -> Option<String> {
     for var in ["OneDriveConsumer", "OneDrive", "OneDriveCommercial"] {
         if let Ok(root) = std::env::var(var) {
             let p = Path::new(&root);
             if p.is_dir() {
-                return Some(p.join("Aufwind").to_string_lossy().into_owned());
+                return Some(p.join("Northstar Economy").to_string_lossy().into_owned());
             }
         }
     }
     std::env::var("USERPROFILE")
         .or_else(|_| std::env::var("HOME"))
         .ok()
-        .map(|h| Path::new(&h).join("Documents").join("Aufwind").to_string_lossy().into_owned())
+        .map(|h| Path::new(&h).join("Documents").join("Northstar Economy").to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -187,7 +187,7 @@ pub fn run() {
             device_name
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Aufwind");
+        .expect("error while running Northstar Economy");
 }
 
 #[cfg(test)]

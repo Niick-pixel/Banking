@@ -17,7 +17,7 @@ export function LockPanel() {
     if (pin !== pin2) return setMsg("The PINs don't match.");
     if (cfg?.pin && !(await checkPin(cur))) return setMsg('Current PIN is wrong.');
     save({ autoLockMinutes: cfg?.autoLockMinutes ?? 5, webauthn: cfg?.webauthn, pin: await makePin(pin) });
-    setPin(''); setPin2(''); setCur(''); setMsg('PIN saved. Aufwind locks on start and after inactivity.');
+    setPin(''); setPin2(''); setCur(''); setMsg('PIN saved. Northstar Economy locks on start and after inactivity.');
   }
   async function disable() {
     if (!(await checkPin(cur))) return setMsg('Enter your current PIN to turn the lock off.');
@@ -27,7 +27,7 @@ export function LockPanel() {
   return (
     <Glass strong style={{ display: 'grid', gap: 10 }} id="lock">
       <h2 style={{ margin: 0, fontSize: 18 }}>App lock</h2>
-      <p className="small muted" style={{ margin: 0 }}>Hides Aufwind behind a PIN on this device{bio ? ', with Windows Hello / Face ID as a shortcut' : ''}. It locks on start and after inactivity. To protect the file in OneDrive, use Encryption above.</p>
+      <p className="small muted" style={{ margin: 0 }}>Hides Northstar Economy behind a PIN on this device{bio ? ', with Windows Hello / Face ID as a shortcut' : ''}. It locks on start and after inactivity. To protect the file in OneDrive, use Encryption above.</p>
       {cfg?.pin && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <Pill tone="income">🔒 On</Pill>
         <label className="small">Auto-lock after <select className="input" style={{ width: 130, height: 34, display: 'inline-block' }} value={cfg.autoLockMinutes} onChange={(e) => save({ ...cfg, autoLockMinutes: Number(e.target.value) })}>

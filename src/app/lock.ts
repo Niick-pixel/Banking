@@ -60,8 +60,8 @@ export async function registerPlatformAuth(): Promise<NonNullable<LockConfig['we
   const cred = (await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { name: 'Aufwind' },
-      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'aufwind', displayName: 'Aufwind' },
+      rp: { name: 'Northstar Economy' },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'aufwind', displayName: 'Northstar Economy' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
       timeout: 60_000, attestation: 'none',

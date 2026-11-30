@@ -36,7 +36,7 @@ export function CommandPalette({ pages }: { pages: { to: string; label: string; 
       { id: 'statement', label: 'Enter statement balances', keywords: 'reconcile net worth bank', run: close(() => nav('/net-worth')) },
       { id: 'save', label: 'Save to data folder now', keywords: 'sync onedrive', run: close(() => void getEngine()?.syncNow()) },
       { id: 'theme', label: `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`, keywords: 'theme appearance', run: close(() => setTheme(theme === 'dark' ? 'light' : 'dark')) },
-      ...(lockEnabled() ? [{ id: 'lock', label: 'Lock Aufwind now', keywords: 'pin security', run: close(lockNow) }] : []),
+      ...(lockEnabled() ? [{ id: 'lock', label: 'Lock Northstar Economy now', keywords: 'pin security', run: close(lockNow) }] : []),
     ];
   }, [pages, qa, nav, lockNow, setTheme, theme]);
 

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* ═════════════════════════════ Aufwind design system ═════════════════════════════
+/* ═════════════════════════════ Northstar Economy design system ═════════════════════════════
    Calm, dense, Apple-like: warm translucent glass on a paper-coloured ground.
    Every colour is a token. Accents and meaning colours are "r g b" triples, so
    rgb(var(--accent) / .12) is a tint. Themes (themes.css) only swap tokens.

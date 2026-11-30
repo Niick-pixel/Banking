@@ -65,7 +65,7 @@ export async function fetchBccr(date: string, side: 'sell' | 'buy', p: Pick<FxPr
   if (!p.bccrToken || !p.bccrEmail) return null;
   const q = new URLSearchParams({
     Indicador: String(BCCR_INDICATOR[side]), FechaInicio: ddmmyyyy(minusDays(date, 7)), FechaFinal: ddmmyyyy(date),
-    Nombre: p.bccrName || 'Aufwind', SubNiveles: 'N', CorreoElectronico: p.bccrEmail, Token: p.bccrToken,
+    Nombre: p.bccrName || 'Northstar Economy', SubNiveles: 'N', CorreoElectronico: p.bccrEmail, Token: p.bccrToken,
   });
   const r = await get(`${BCCR_URL}?${q}`);
   if (!r.ok) throw new Error(`BCCR answered ${r.status}`);

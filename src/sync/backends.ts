@@ -8,7 +8,7 @@ import { BACKUP_DIR, VAULT_FILE } from './vault';
 
 export interface VaultBackend {
   kind: 'tauri' | 'folder' | 'memory';
-  /** Human-readable location, e.g. C:\Users\you\OneDrive\Aufwind */
+  /** Human-readable location, e.g. C:\Users\you\OneDrive\Northstar Economy */
   label: string;
   readMain(): Promise<string | null>;
   /** Must be atomic: readers see the old file or the new file, never half of one. */

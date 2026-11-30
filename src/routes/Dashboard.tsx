@@ -57,7 +57,7 @@ export default function Dashboard() {
   // Charts mount once the data is loaded, so they animate in instead of appearing already drawn.
   if (!l.ready) return <div className="fit" aria-busy="true" />;
   if (l.ready && !l.accounts.length) {
-    return (<><PageHeader title="Aufwind" sub="Rise on what you already have." /><Empty title="Welcome"><p className="muted" style={{ margin: 0 }}>Import your workbook to see your month at a glance.</p><Link className="btn btn-primary" to="/import">Import workbook</Link></Empty></>);
+    return (<><PageHeader title="Northstar Economy" sub="Steer your money by what matters." /><Empty title="Welcome"><p className="muted" style={{ margin: 0 }}>Import your workbook to see your month at a glance.</p><Link className="btn btn-primary" to="/import">Import workbook</Link></Empty></>);
   }
 
   // Insight charts: daily spending for the calendar (30 weeks) and the pace lines (this + last month).

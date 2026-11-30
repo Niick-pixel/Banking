@@ -78,7 +78,7 @@ export async function chooseFolder(preset?: string): Promise<void> {
     let dir = preset ?? null;
     if (!dir) {
       const { open } = await import('@tauri-apps/plugin-dialog');
-      const picked = await open({ directory: true, title: 'Where should Aufwind keep your data?', defaultPath: (await suggestedFolder()) ?? undefined });
+      const picked = await open({ directory: true, title: 'Where should Northstar Economy keep your data?', defaultPath: (await suggestedFolder()) ?? undefined });
       dir = typeof picked === 'string' ? picked : null;
     }
     if (!dir) return;

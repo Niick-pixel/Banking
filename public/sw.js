@@ -1,4 +1,4 @@
-/* Aufwind service worker: makes the installed app open offline.
+/* Northstar Economy service worker: makes the installed app open offline.
    - Built assets (hashed file names) are cache-first: they never change.
    - Pages are network-first, falling back to the cached app shell offline.
    Your financial data is never sent anywhere; it lives in IndexedDB on the device. */
