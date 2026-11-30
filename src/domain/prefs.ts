@@ -31,6 +31,10 @@ export const PREF_DEFAULTS = {
   storeMargins: { min: 0.2, max: 0.55 } as { min: number; max: number },
   /** Weak spots: your own keywords (checked before the built-in list) → spending area. */
   spendKeywords: [] as { keyword: string; areaId: string }[],
+  /** Weak spots: areas you made up yourself (send shops to them). */
+  spendAreas: [] as { id: string; label: string; nature: 'essential' | 'flexible' | 'treat' }[],
+  /** Data health checks you dismissed: "id|title", so a check comes back when its numbers change. */
+  healthDismissed: [] as string[],
 };
 
 export interface FxPrefs {

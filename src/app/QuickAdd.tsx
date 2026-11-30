@@ -13,9 +13,17 @@ import { guessCategory } from '../coach/autocat';
 import type { RateSource } from '../fx/rates';
 import { cuotaFirstDefault, todayISO } from '../lib/dates';
 import { TransactionSchema, type FxInfo, type Side, type Transaction } from '../domain/schemas';
-import { lastAuditId, newId, saveCategory, saveInstallmentPlan, saveTransaction, undoAudit } from '../db/repo';
-import { stockOf, unitsSold } from '../domain/inventory';
-import type { Category } from '../domain/schemas';
+import { lastAuditId, newId, saveAccount, saveCategory, saveInstallmentPlan, saveProduct, saveTransaction, undoAudit } from '../db/repo';
+import { restock, stockOf, unitsSold } from '../domain/inventory';
+import { ProductSchema, type Account, type Category } from '../domain/schemas';
+
+/** The account that holds money put into stock to resell (an investment): created once. */
+async function resaleAccount(accounts: Account[]): Promise<Account> {
+  const found = accounts.find((a) => a.type === 'investment' && !a.archived && /resale|reventa|stock|inventory/i.test(a.name));
+  if (found) return found;
+  const now = Date.now();
+  return saveAccount({ id: newId(), name: 'Resale stock', institution: '', type: 'investment', currency: 'CRC', openingBalance: 0, openingDate: '2000-01-01', isLiquid: false, archived: false, createdAt: now, updatedAt: now });
+}
 
 /** The Income category store sales go to: yours if you have one ("Sales", "Ventas"…), else "Store sales" is created once. */
 async function salesCategory(categories: Category[]): Promise<Category> {
@@ -25,7 +33,9 @@ async function salesCategory(categories: Category[]): Promise<Category> {
   return saveCategory({ id: newId(), name: 'Store sales', group: 'Income', discretionary: false, sortOrder: 99, archived: false, createdAt: now, updatedAt: now } as Category);
 }
 
-export type Kind = 'expense' | 'income' | 'sale' | 'transfer' | 'savings' | 'debt_payment' | 'tasa_cero';
+export type Kind = 'expense' | 'income' | 'sale' | 'investment' | 'transfer' | 'savings' | 'debt_payment' | 'tasa_cero';
+/** Sale of something that isn't in the inventory (a one-off thing you sold). */
+const OTHER = 'other';
 interface Ctx { open: (tx?: Transaction, kind?: Kind, productId?: string) => void }
 const QuickAddCtx = createContext<Ctx>({ open: () => {} });
 export const useQuickAdd = () => useContext(QuickAddCtx);
@@ -77,7 +87,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const minePot = l.pots.find((p) => p.owner === 'mine' && !p.archived);
   const firstSavings = minePot ? `${minePot.accountId}|${minePot.id}` : plc.find((p) => p.savings && ['savings', 'goal_savings'].includes(l.account.get(p.key.split('|')[0]!)?.type ?? ''))?.key ?? plc.find((p) => p.savings)?.key ?? '';
 
-  const initKind: Kind = edit?.kind === 'income' && edit.productId ? 'sale' : edit && edit.kind !== 'adjustment' ? edit.kind : startKind ?? (startProduct ? 'sale' : 'expense');
+  const initKind: Kind = edit?.kind === 'income' && (edit.productId || edit.tags.includes('sale')) ? 'sale' : edit?.kind === 'transfer' && edit.tags.includes('investment') ? 'investment' : edit && edit.kind !== 'adjustment' ? edit.kind : startKind ?? (startProduct ? 'sale' : 'expense');
   const [kind, setKind] = useState<Kind>(initKind);
   const [amountRaw, setAmountRaw] = useState(edit && 'amount' in edit ? String(edit.amount / 100) : '');
   const [description, setDescription] = useState(edit?.description ?? '');
@@ -87,7 +97,10 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const [from, setFrom] = useState(edit && 'from' in edit ? sideKey(edit.from) : spending);
   const [to, setTo] = useState(edit && 'to' in edit ? sideKey(edit.to) : firstSavings);
   // Sale: a product from the inventory. Only products in stock are offered (the one being edited counts its own units back).
-  const [productId, setProductId] = useState(edit?.productId ?? startProduct ?? '');
+  const [productId, setProductId] = useState(edit?.productId ?? (edit?.tags.includes('sale') ? OTHER : startProduct ?? ''));
+  const other = productId === OTHER;
+  const [invProduct, setInvProduct] = useState('');
+  const [invQty, setInvQty] = useState(1);
   const [qty, setQty] = useState(edit?.qty ?? 1);
   const [debtId, setDebtId] = useState(edit?.kind === 'debt_payment' ? edit.debtId : l.debts.find((d) => d.status === 'active')?.id ?? '');
   const [error, setError] = useState('');
@@ -124,10 +137,10 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
 
   const amount = usdMode ? converted : parseAmountInput(amountRaw, 'CRC');
   const wantGroups: Record<Kind, string[]> = {
-    expense: ['Fixed', 'Living', 'Discretionary', 'Debt Service'], tasa_cero: ['Fixed', 'Living', 'Discretionary'], income: ['Income'], sale: [], transfer: [], savings: ['Savings'], debt_payment: ['Debt Service'],
+    expense: ['Fixed', 'Living', 'Discretionary', 'Debt Service'], tasa_cero: ['Fixed', 'Living', 'Discretionary'], income: ['Income'], sale: [], investment: [], transfer: [], savings: ['Savings'], debt_payment: ['Debt Service'],
   };
   const cats = l.categories.filter((c) => !c.archived && wantGroups[kind].includes(c.group));
-  const txKind: Transaction['kind'] = kind === 'tasa_cero' ? 'expense' : kind === 'sale' ? 'income' : kind;
+  const txKind: Transaction['kind'] = kind === 'tasa_cero' ? 'expense' : kind === 'sale' ? 'income' : kind === 'investment' ? 'transfer' : kind;
   const sold = useMemo(() => unitsSold(l.transactions), [l.transactions]);
   const onHand = (pid: string) => { const p = l.products.find((x) => x.id === pid); return p ? stockOf(p, sold) + (edit?.productId === pid ? edit.qty ?? 1 : 0) : 0; };
   const inStock = l.products.filter((p) => !p.archived && onHand(p.id) > 0).sort((a, b) => a.name.localeCompare(b.name));
@@ -190,6 +203,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
     if (keepPlaces.current !== null) { setCategoryId(keepPlaces.current); keepPlaces.current = null; return; }
     if (kind === 'savings') { setFrom(direction === 'deposit' ? spending : firstSavings); setTo(direction === 'deposit' ? firstSavings : spending); }
     else if (kind === 'transfer') { setFrom(spending); setTo(plc.find((p) => p.key !== spending)?.key ?? ''); }
+    else if (kind === 'investment') { setFrom(firstSavings || spending); }
     else if (kind === 'tasa_cero') { const c = l.accounts.find((a) => a.type === 'credit_card' && !a.archived); setFrom(c ? `${c.id}|` : spending); }
     else { setFrom(spending); }
     setCategoryId('');
@@ -200,8 +214,9 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
     setError('');
     if (usdMode && !usd) { setError('Enter the amount in dollars, e.g. 19.99'); amountRef.current?.focus(); return; }
     if (usdMode && !rate) { setError('Enter the exchange rate (colones per dollar)'); return; }
-    if (kind === 'sale' && !product) { setError('Pick the product you sold'); return; }
-    if (kind === 'sale' && qty > onHand(productId)) { setError(`Only ${onHand(productId)} of ${product!.name} in stock`); return; }
+    if (kind === 'sale' && !product && !other) { setError('Pick the product you sold, or "Not in inventory"'); return; }
+    if ((kind === 'sale' && other || kind === 'investment') && !description.trim()) { setError(kind === 'investment' ? 'What did you buy? (description)' : 'What did you sell? (description)'); return; }
+    if (kind === 'sale' && product && qty > onHand(productId)) { setError(`Only ${onHand(productId)} of ${product!.name} in stock`); return; }
     if (!amount) { setError('Enter an amount, e.g. 12500 or 12.5k'); amountRef.current?.focus(); return; }
     if (kind === 'tasa_cero') {
       const card = l.account.get(from.split('|')[0]!);
@@ -236,8 +251,18 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
     switch (kind) {
       case 'expense': tx = { ...base, kind, from: f, amount, categoryId: categoryId || undefined }; break;
       case 'income': tx = { ...base, kind, to: f, amount, categoryId }; break;
-      case 'sale': tx = { ...base, kind: 'income', to: f, amount, categoryId: (await salesCategory(l.categories)).id, productId, qty, costEach: edit?.productId === productId && edit?.costEach !== undefined ? edit.costEach : product ? product.unitCost + product.shipping : undefined, description: base.description || product?.name || '' }; break;
+      case 'sale': tx = other ? { ...base, kind: 'income', to: f, amount, categoryId: (await salesCategory(l.categories)).id, tags: [...new Set([...base.tags, 'sale'])] } : { ...base, kind: 'income', to: f, amount, categoryId: (await salesCategory(l.categories)).id, productId, qty, costEach: edit?.productId === productId && edit?.costEach !== undefined ? edit.costEach : product ? product.unitCost + product.shipping : undefined, description: base.description || product?.name || '' }; break;
       case 'transfer': tx = { ...base, kind, from: f, to: t, amount }; break;
+      case 'investment': {
+        // Buying stock to resell: the money moves into "Resale stock" (still yours), never spending.
+        const stock = await resaleAccount(l.accounts);
+        tx = { ...base, kind: 'transfer', from: f, to: { accountId: stock.id }, amount, tags: [...new Set([...base.tags, 'investment'])] };
+        if (!edit && invProduct && invQty > 0) {
+          const p = l.products.find((x) => x.id === invProduct);
+          if (p) await saveProduct(ProductSchema.parse(restock(p, stockOf(p, sold), { date, qty: invQty, unitCost: Math.round(amount / invQty), shipping: 0 }, 'average')));
+        }
+        break;
+      }
       case 'savings': tx = { ...base, kind, direction, from: f, to: t, amount, categoryId }; break;
       case 'debt_payment': tx = { ...base, kind, from: f, amount, debtId, categoryId, interestPortion: 0 }; break;
     }
@@ -256,12 +281,13 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   }
 
   // What's still unanswered, in the order you'd answer it.
-  const needsCategory = kind !== 'transfer' && kind !== 'expense' && kind !== 'sale';
+  const needsCategory = kind !== 'transfer' && kind !== 'expense' && kind !== 'sale' && kind !== 'investment';
   const missing = [
     !amount ? (usdMode ? 'amount in dollars' : 'amount') : null,
     usdMode && !rate ? 'rate' : null,
-    kind !== 'transfer' && kind !== 'sale' && !categoryId && (needsCategory || kind === 'expense') ? 'category' : null,
-    kind === 'sale' && !product ? 'product' : null,
+    kind !== 'transfer' && kind !== 'sale' && kind !== 'investment' && !categoryId && (needsCategory || kind === 'expense') ? 'category' : null,
+    kind === 'sale' && !product && !other ? 'product' : null,
+    ((kind === 'sale' && other) || kind === 'investment') && !description.trim() ? 'description' : null,
     kind === 'debt_payment' && !debtId ? 'debt' : null,
     kind === 'tasa_cero' && l.account.get(from.split('|')[0]!)?.type !== 'credit_card' ? 'card' : null,
     (kind === 'transfer' || kind === 'savings') && (!to || to === from) ? 'where it goes' : null,
@@ -281,7 +307,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const similar = description.trim().length >= 3 ? l.transactions.filter((t) => t.kind === kind && t.description.toLowerCase().includes(description.trim().toLowerCase()) && t.id !== edit?.id) : [];
   const simAvg = similar.length ? Math.round(similar.reduce((s0, t) => s0 + ('amount' in t ? t.amount : 0), 0) / similar.length) : 0;
   const KINDS: { value: Kind; label: string; tone: 'loss' | 'win' | 'save' | 'accent' | 'amber' }[] = [
-    { value: 'expense', label: 'Expense', tone: 'loss' }, { value: 'income', label: 'Income', tone: 'win' }, ...(l.products.some((p) => !p.archived) || kind === 'sale' ? [{ value: 'sale' as Kind, label: 'Sale', tone: 'win' as const }] : []), { value: 'savings', label: 'Savings', tone: 'save' },
+    { value: 'expense', label: 'Expense', tone: 'loss' }, { value: 'income', label: 'Income', tone: 'win' }, { value: 'sale' as Kind, label: 'Sale', tone: 'win' as const }, { value: 'savings', label: 'Savings', tone: 'save' }, { value: 'investment' as Kind, label: 'Investment', tone: 'save' as const },
     { value: 'transfer', label: 'Transfer', tone: 'accent' }, { value: 'debt_payment', label: 'Debt payment', tone: 'amber' }, { value: 'tasa_cero', label: 'Tasa Cero', tone: 'amber' },
   ];
   const kindLabel = KINDS.find((k) => k.value === kind)!.label;
@@ -293,12 +319,12 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const SPENDING: AT[] = ['checking', 'cash', 'credit_card'];
   const SAVINGS: AT[] = ['savings', 'goal_savings', 'loan_fund', 'association_voluntary', 'association_cesantia', 'investment'];
   const ALL: AT[] = [...SPENDING, ...SAVINGS];
-  const fromTypes: AT[] = kind === 'tasa_cero' ? ['credit_card'] : kind === 'expense' ? SPENDING : kind === 'income' || kind === 'sale' ? ['checking', 'cash', ...SAVINGS] : kind === 'debt_payment' ? ['checking', 'cash', ...SAVINGS]
+  const fromTypes: AT[] = kind === 'tasa_cero' ? ['credit_card'] : kind === 'expense' ? SPENDING : kind === 'income' || kind === 'sale' ? ['checking', 'cash', ...SAVINGS] : kind === 'investment' ? ['checking', 'cash', 'credit_card', ...SAVINGS] : kind === 'debt_payment' ? ['checking', 'cash', ...SAVINGS]
     : kind === 'savings' ? (direction === 'deposit' ? ['checking', 'cash'] : SAVINGS) : ALL;
   const toTypes: AT[] = kind === 'savings' ? (direction === 'deposit' ? SAVINGS : ['checking', 'cash']) : ALL;
   const hasTo = kind === 'transfer' || kind === 'savings';
   const fromLabel = kind === 'income' || kind === 'sale' ? 'Into' : kind === 'tasa_cero' ? 'Card' : kind === 'savings' && direction === 'withdrawal' ? 'Take from' : 'From';
-  const fromInfo = kind === 'income' || kind === 'sale' ? 'The account the money landed in.' : kind === 'tasa_cero' ? 'The card the purchase was made with.' : 'Where the money came out of. Card purchases: pick the card, so its balance stays right.';
+  const fromInfo = kind === 'investment' ? 'Where the money came from, usually your savings.' : kind === 'income' || kind === 'sale' ? 'The account the money landed in.' : kind === 'tasa_cero' ? 'The card the purchase was made with.' : 'Where the money came out of. Card purchases: pick the card, so its balance stays right.';
   const fromNote = kind === 'tasa_cero' ? 'only credit cards' : kind === 'expense' ? 'savings accounts: use Savings → Take out' : kind === 'savings' ? (direction === 'deposit' ? 'only everyday accounts' : 'only savings accounts') : undefined;
   const toNote = kind === 'savings' ? (direction === 'deposit' ? 'only savings accounts' : 'only everyday accounts') : undefined;
   const fromFunds = (kind === 'savings' && direction === 'withdrawal') || kind === 'transfer' || kind === 'debt_payment' || (kind === 'income' && l.pots.some((p) => p.accountId === accOf(from)))
@@ -390,12 +416,16 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
             <div className="qa-sale">
               <div className="chipgroup-head">
                 <span className="chipgroup-label">Product</span>
-                {!product && <span className="req">required</span>}
-                <InfoTip text="Only products in stock are listed. Saving the sale takes the units out of stock; deleting it puts them back. Manage stock in Inventory." />
+                {!product && !other && <span className="req">required</span>}
+                <InfoTip text="Only products in stock are listed, plus 'Not in inventory' for anything else you sold (type what it was in Description). Saving the sale takes the units out of stock; deleting it puts them back. Manage stock in Inventory." />
                 <span className="chipgroup-aside">{inStock.length} in stock</span>
               </div>
-              {inStock.length === 0 && !product ? <p className="small muted" style={{ margin: 0 }}>Nothing in stock. Add units in <b>Inventory</b>.</p> : (
+              {(
                 <div className="qa-cat-box scroll-box" role="radiogroup" aria-label="Product">
+                  <button type="button" role="radio" aria-checked={other} className={`qa-prod ${other ? 'on' : ''}`} onClick={() => setProductId(OTHER)}>
+                    <span className="qa-prod-name">Not in inventory</span>
+                    <span className="small faint">Something else you sold: type what it was below</span>
+                  </button>
                   {[...inStock, ...(product && !inStock.includes(product) ? [product] : [])].map((p) => (
                     <button key={p.id} type="button" role="radio" aria-checked={productId === p.id} className={`qa-prod ${productId === p.id ? 'on' : ''}`} onClick={() => { setProductId(p.id); setQty((q) => Math.min(q, Math.max(1, onHand(p.id)))); }}>
                       <span className="qa-prod-name">{p.name}</span>
@@ -414,6 +444,15 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
                   <span className="small faint">of {onHand(productId)} in stock</span>
                 </div>
               )}
+            </div>
+          ) : kind === 'investment' ? (
+            <div className="qa-sale">
+              <div className="qa-note group"><span className="label">Investment</span><span className="small">Something you bought to resell, usually with savings. The money moves into "Resale stock", so it still counts as yours (Wealth) and is never spending. When you sell, log a Sale.</span></div>
+              {l.products.some((p) => !p.archived) && (<>
+                <ChipGroup<string> size="sm" label="Add to inventory (optional)" value={invProduct || null} allowNone onChange={(v) => setInvProduct(v ?? '')} info="Adds the units to that product's stock, at this cost per unit (averaged with what's on the shelf)."
+                  options={l.products.filter((p) => !p.archived).map((p) => ({ value: p.id, label: p.name }))} />
+                {invProduct && <div className="qa-qty"><span className="label">Units</span><button type="button" className="btn btn-sm" aria-label="One less" disabled={invQty <= 1} onClick={() => setInvQty((q) => Math.max(1, q - 1))}>−</button><b aria-live="polite">{invQty}</b><button type="button" className="btn btn-sm" aria-label="One more" onClick={() => setInvQty((q) => q + 1)}>+</button>{amount ? <span className="small faint">{formatMoney(Math.round(amount / invQty), 'CRC')} each</span> : null}</div>}
+              </>)}
             </div>
           ) : kind === 'transfer' ? (
             <div className="qa-note group"><span className="label">Category · derived</span><span className="small">Transfers between your own accounts are neither income nor spending, so they have no category.</span>
@@ -475,7 +514,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
             <span className="label">This movement</span>
             <span className="qa-big money" style={{ color: kind === 'income' || kind === 'sale' ? 'var(--income)' : kind === 'expense' ? 'var(--expense)' : kind === 'savings' ? 'var(--savings)' : kind === 'debt_payment' ? 'var(--debt)' : 'var(--text)' }}>{amount ? formatMoney(amount, 'CRC') : '₡—'}</span>
             <span className="small faint">{kindLabel} · {date.split('-').reverse().join('/')} · {plc.find((p) => p.key === from)?.label ?? '—'}{(kind === 'transfer' || kind === 'savings') && to ? ` → ${plc.find((p) => p.key === to)?.label}` : ''}</span>
-            <span className="small faint">{kind === 'sale' ? (product ? `${qty} × ${product.name}` : 'No product yet') : categoryId ? l.category.get(categoryId)?.name : kind === 'transfer' ? 'No category · derived' : 'No category yet'}</span>
+            <span className="small faint">{kind === 'investment' ? 'Into Resale stock · not spending' : kind === 'sale' ? (product ? `${qty} × ${product.name}` : other ? 'Not in inventory' : 'No product yet') : categoryId ? l.category.get(categoryId)?.name : kind === 'transfer' ? 'No category · derived' : 'No category yet'}</span>
             {kind === 'sale' && product && amount ? <span className="small">Profit <b className="money" style={{ color: 'var(--income)' }}>{formatMoney(amount - (product.unitCost + product.shipping) * qty, 'CRC')}</b> <span className="derived">· price − cost − shipping</span></span> : null}
             {kind === 'tasa_cero' && amount ? <span className="small">{months} cuotas of <b className="money">{formatMoney(Math.round(amount / months), 'CRC')}</b> <span className="derived">· derived</span>, {firstCharge.split('-').reverse().join('/')} to {(() => { const [y, m, d] = firstCharge.split('-').map(Number) as [number, number, number]; const i = y * 12 + m - 1 + months - 1; return `${String(d).padStart(2, '0')}/${String((i % 12) + 1).padStart(2, '0')}/${Math.floor(i / 12)}`; })()}</span> : null}
           </div>
