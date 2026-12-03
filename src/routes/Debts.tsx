@@ -9,7 +9,7 @@ import { debtStatus } from '../domain/ledger';
 import { accelerate, amortize, debtServiceRatio, nextPaymentDate, payoffStrategy, scenarios, selfLoanProgress } from '../domain/debts';
 import { commitmentForMonth } from '../domain/installments';
 import { budgetFor } from '../domain/tracker';
-import { newId, saveDebt, saveSelfLoan } from '../db/repo';
+import { deleteTransaction, newId, saveDebt, saveSelfLoan } from '../db/repo';
 import type { Debt, SelfLoan } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
@@ -131,6 +131,37 @@ export default function Debts() {
   );
 }
 
+/** Every payment logged against this debt, so a wrong or test one can be found and removed. */
+function PaymentsLogged({ debt }: { debt: Debt }) {
+  const l = useLedger();
+  type Row = { id: string; date: string; label: string; from: string; amount: number; del: () => void };
+  const rows: Row[] = [
+    ...l.transactions.flatMap((t): Row[] => t.kind === 'debt_payment' && t.debtId === debt.id ? [{
+      id: t.id, date: t.date, label: t.description || 'Payment', amount: t.amount,
+      from: `${l.account.get(t.from.accountId)?.name ?? ''}${t.from.potId ? ` · ${l.pot.get(t.from.potId)?.name ?? ''}` : ''}`,
+      del: () => { void deleteTransaction(t.id); },
+    }] : []),
+    ...(debt.adjustments ?? []).map((x) => ({ id: x.id, date: x.date, label: x.note || 'Paid before tracking', from: 'no money moved in the app', amount: x.amount,
+      del: () => { void saveDebt({ ...debt, adjustments: (debt.adjustments ?? []).filter((y) => y.id !== x.id) }); } })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  if (!rows.length) return <p className="small muted" style={{ margin: 0 }}>No payments logged yet, so you owe the full {formatMoney(debt.originalAmount, 'CRC')}.</p>;
+  const total = rows.reduce((s0, r) => s0 + r.amount, 0);
+  return (
+    <details className="debt-pays">
+      <summary><b>Payments logged</b> <span className="small muted">{rows.length} · {formatMoney(total, 'CRC')} paid · tap to check them</span></summary>
+      <p className="small muted" style={{ margin: '6px 0' }}>Still owed = {formatMoney(debt.originalAmount, 'CRC')} borrowed − what these payments paid off{debt.annualRateBps ? ' (the interest part of each payment does not lower it)' : ''}. If one never happened (a test, a duplicate), delete it: the debt and the account or fund it came from go back.</p>
+      <ul>{rows.map((r) => (
+        <li key={r.id}>
+          <span className="small faint">{formatDateCR(r.date)}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>{r.label}<span className="small faint"> · {r.from}</span></span>
+          <b className="money">{formatMoney(r.amount, 'CRC')}</b>
+          <button className="btn btn-sm btn-ghost" onClick={() => { if (confirm(`Delete this ${formatMoney(r.amount, 'CRC')} payment from ${formatDateCR(r.date)}? Only if the money was never sent.`)) r.del(); }}>Didn't happen · delete</button>
+        </li>
+      ))}</ul>
+    </details>
+  );
+}
+
 function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: ReturnType<typeof amortize> | null; avgIncome: number; onSheet: (s: SheetState) => void }) {
   const l = useLedger();
   const today = todayISO();
@@ -154,7 +185,7 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
           <div className="small muted">{{ family: 'Family', bank: 'Bank', credit_card: 'Credit card', financing: 'Financing' }[debt.kind]} · {(debt.annualRateBps / 100).toFixed(2)}% a year{debt.annualRateBps === 0 && ' (no interest)'} · original {formatMoney(debt.originalAmount, 'CRC')}</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-primary btn-sm" onClick={() => onSheet({ kind: 'pay', debt })}>Record payment</button>
+          <button className="btn btn-primary btn-sm" title="Log money you actually sent. It lowers what you owe and takes the money out of your account or fund." onClick={() => onSheet({ kind: 'pay', debt })}>I paid…</button>
           <button className="btn btn-sm" onClick={() => onSheet({ kind: 'confirm', debt })}>Confirm balance</button>
           <button className="btn btn-sm btn-ghost" onClick={() => onSheet({ kind: 'edit', debt })}>Edit</button>
         </div>
@@ -172,6 +203,7 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-sm" onClick={() => onSheet({ kind: 'pay', debt })}>Log the missing payment</button>
             <button className="btn btn-sm" onClick={() => onSheet({ kind: 'adjust', debt, gap: st.gapVsConfirmed })}>It was paid before tracking (no money moved now)</button>
+            <button className="btn btn-sm btn-ghost" onClick={() => void saveDebt({ ...debt, confirmedBalance: { date: today, amount: st.balance } })}>The app is right: I owe {formatMoney(st.balance, 'CRC')}</button>
           </div>
         </div>
       )}
@@ -184,6 +216,8 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
         <div><div className="muted">Interest still to pay</div><b className="money">{payoff && !payoff.never ? formatMoney(payoff.totalInterest, 'CRC') : '—'}</b></div>
         {fund && <div><div className="muted">Set aside in {fund.name}</div><b className="money" style={{ color: `var(--${fund.owner})` }}>{formatMoney(fundBal, 'CRC')}</b></div>}
       </div>
+
+      <PaymentsLogged debt={debt} />
 
       {st.balance > 0 && (
         <details open={showScen} onToggle={(e) => setShowScen((e.target as HTMLDetailsElement).open)}>
