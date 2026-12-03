@@ -56,6 +56,7 @@ I'm not recommending native SwiftUI. You live on Windows, and the web version ca
 26. ✅ **v0.13: renamed to Northstar Economy**: name, tagline, window title, installer, Start menu, publisher, sidebar, tour, lock screen, notifications, exports and docs; new north-star icon (docs/brand/northstar-icon.png). Internal ids stay (app identifier cr.aufwind.finance, IndexedDB name, storage keys, the .aufwind data and backup files), so data, sync and updates carry over.
 27. ✅ **v0.13.2: final logo**: the navy north-star logo replaces the generated icon everywhere (desktop app, installer, taskbar, Start menu, web app, favicon); source docs/brand/northstar-icon.png.
 28. ✅ **v0.13.3: debts you can audit**: each debt lists every payment logged (and pre-tracking corrections) with "Didn't happen · delete"; "Record payment" is now "I paid…" with a warning to log only money actually sent; the confirmed-balance gap gets "The app is right" to accept the ledger figure.
+29. ✅ **v0.13.4: clearer loan fund card**: "Already saved for it" / "Still to save", and a line spelling out owed = already saved + still to save (not extra debt).
 12. **Windows desktop**: Tauri installer, signed OTA updates, data vault in a cloud-synced folder. See `DESKTOP_PLAN.md` (D1–D6).
 
 ## Workbook findings & open questions

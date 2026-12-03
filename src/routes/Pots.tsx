@@ -78,13 +78,13 @@ export default function Pots() {
             </div>
             <div className="fund-debt-stats small">
               <div><div className="muted">Still owed</div><b className="money">{formatMoney(f.owed, 'CRC')}</b></div>
-              <div><div className="muted">Set aside</div><b className="money" style={{ color: `var(--${pot.owner})` }}>{formatMoney(f.setAside, 'CRC')}</b></div>
-              <div><div className="muted">Still to set aside</div><b className="money">{formatMoney(f.toSetAside, 'CRC')}</b></div>
+              <div><div className="muted">Already saved for it</div><b className="money" style={{ color: `var(--${pot.owner})` }}>{formatMoney(f.setAside, 'CRC')}</b></div>
+              <div><div className="muted">Still to save</div><b className="money">{formatMoney(f.toSetAside, 'CRC')}</b></div>
               <div><div className="muted">Monthly set-aside</div><b className="money">{plan ? formatMoney(plan, 'CRC') : '—'}</b></div>
               <div><div className="muted">Can pay in full by</div><b>{f.payInFullBy ? formatDateCR(f.payInFullBy) : '—'}</b></div>
             </div>
             <div className="bar" style={{ height: 8 }} role="img" aria-label={`${Math.round(f.covered * 100)}% covered`}><span style={{ width: `${f.covered * 100}%`, background: `var(--chart-${pot.owner === 'hers' ? 'hers' : 'mine'})` }} /></div>
-            <div className="small muted">{Math.round(f.covered * 100)}% covered <InfoTip text="Paying from the fund lowers both the fund and the debt in one step, so it's never counted as spending twice." /></div>
+            <div className="small muted">You owe {formatMoney(f.owed, 'CRC')} = {formatMoney(f.setAside, 'CRC')} already saved in {pot.name} + {formatMoney(f.toSetAside, 'CRC')} still to save ({Math.round(f.covered * 100)}% covered). Not extra debt. <InfoTip text="Paying from the fund lowers both the fund and the debt in one step, so it's never counted as spending twice." /></div>
           </Glass>
         );
       })}
