@@ -51,6 +51,7 @@ export function PayDebtForm({ debt, defaultAmount, onDone }: { debt: Debt; defau
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(); }} style={{ display: 'grid', gap: 12 }}>
       <p className="muted small" style={{ margin: 0 }}>Still owed: <b className="money">{formatMoney(st.balance, 'CRC')}</b></p>
+      <p className="small" style={{ margin: 0, padding: '8px 10px', borderRadius: 10, background: 'rgb(var(--amber) / .1)' }}>Log this only when the money has actually been sent. It lowers what you owe and takes the money out of the account or fund you pick below.</p>
       <div className="field"><label htmlFor="pd-amt">Amount paid</label><input id="pd-amt" data-autofocus className="input input-amount" inputMode="decimal" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
       <div className="grid2">
         <div className="field"><label htmlFor="pd-from">Paid from</label>

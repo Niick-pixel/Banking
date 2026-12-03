@@ -907,3 +907,6 @@ h2 { font-size: 15px; }
 .ws-un select.input { width: 150px; }
 .ws-kw-add select.input { min-width: 0; }
 .ws-col b.faint { color: var(--text-3); }
+.debt-pays summary { cursor: pointer; }
+.debt-pays ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.debt-pays li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--glass-stroke); }
