@@ -200,3 +200,12 @@ body { font-size: 13px; letter-spacing: -0.006em; }
   .health { flex-direction: column; align-items: flex-start; }
   .h-cats li { grid-template-columns: 10px minmax(0, 1fr) auto; } .h-cats .st { display: none; }
 }
+
+/* Funds: what lowered a debt */
+.fund-offs { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-group); background: rgb(var(--shadow-rgb) / .03); border: 1px solid var(--glass-stroke); }
+.fund-offs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fund-offs li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.fund-offs li > span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Studio: selected chips are an ink pill, so their text is the paper colour (no coloured text on black). */
+:root[data-palette="studio"] .chipopt.on, :root[data-palette="studio"] .chipopt.on .chipopt-label { color: var(--on-ink); }
+:root[data-palette="studio"] .chipopt.on .chip-key { color: var(--on-ink); border-color: color-mix(in srgb, var(--on-ink) 40%, transparent); background: transparent; }

@@ -68,6 +68,8 @@ export default function Shell() {
   const [suggest, setSuggest] = useState<string | null>(null);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => { const on = (e: Event) => setNote((e as CustomEvent<string>).detail); window.addEventListener('northstar:toast', on); return () => window.removeEventListener('northstar:toast', on); }, []);
   const [notify] = usePref('notifyBills');
   const today = todayISO();
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
@@ -166,6 +168,7 @@ export default function Shell() {
         {SECTIONS.map((s) => { const Icon = s.icon; return <NavLink key={s.id} to={entry(s)} end className={`tab ${current?.id === s.id ? 'active' : ''}`}><Icon size={18} aria-hidden />{s.label.split(' ')[0]}</NavLink>; })}
         <NavLink to="/settings" className="tab"><SettingsIcon size={18} aria-hidden />Settings</NavLink>
       </nav>
+      {note && <Toast message={note} onDone={() => setNote(null)} />}
       {update && <Toast message={`Update ${update.version} is ready`} action="Install & restart" onAction={() => void update.install()} onDone={() => setUpdate(null)} />}
       <CommandPalette pages={ALL_PAGES} />
       <GuidedTour />

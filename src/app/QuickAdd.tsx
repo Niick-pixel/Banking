@@ -1,3 +1,4 @@
+import { debtStatus } from '../domain/ledger';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Sheet, Toast } from '../ui/Sheet';
 import { Segmented } from '../design/components';
@@ -126,6 +127,8 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const [months, setMonths] = useState(6);
   const [firstCharge, setFirstCharge] = useState(cuotaFirstDefault(todayISO()));
   const [toast, setToast] = useState<{ msg: string; auditId?: number } | null>(null);
+  /** Shown by the app after this window closes, so the confirmation isn't lost. */
+  const announce = (msg: string) => window.dispatchEvent(new CustomEvent('northstar:toast', { detail: msg }));
   const amountRef = useRef<HTMLInputElement>(null);
   const coach = useCoach();
 
@@ -316,6 +319,8 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
         const d = l.debts.find((x) => x.id === splitWith.slice(5))!;
         const cat = d.categoryId ?? l.categories.find((c) => c.group === 'Debt Service' && !c.archived)?.id;
         await saveTransaction(TransactionSchema.parse({ ...common, kind: 'debt_payment', from: f, amount: share, debtId: d.id, categoryId: cat, interestPortion: 0, description: `${d.creditor.split(/\s[-–]\s/)[0]}'s part: ${what}` }));
+        const before = debtStatus(d, l.transactions.filter((t) => !(edit?.linkId && t.linkId === edit.linkId && t.id !== edit.id))).balance;
+        announce(`${formatMoney(share, 'CRC')} taken off what you owe ${d.creditor.split(/\s[-–]\s/)[0]}. You now owe ${formatMoney(Math.max(0, before - share), 'CRC')}.`);
       } else {
         // They'll pay you back: it goes to Money I lent.
         const person = splitWith === 'lend:new' ? newPerson.trim() : splitWith.slice(5);
@@ -323,6 +328,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
         let lending = l.lendings.find((x) => x.status === 'open' && x.person.trim().toLowerCase() === person.toLowerCase());
         if (!lending) { lending = { id: newId(), person, description: 'Shared purchases', currency: 'CRC', lentOn: date, status: 'open', notes: '', createdAt: now2, updatedAt: now2 }; await saveLending(lending); }
         await saveTransaction(TransactionSchema.parse({ ...common, kind: 'transfer', from: f, to: { accountId: rec.id }, amount: share, lendingId: lending.id, description: `${person}'s part: ${what}` }));
+        announce(`${formatMoney(share, 'CRC')} added to what ${person} owes you (Money I lent).`);
       }
     }
     const auditId = await lastAuditId();
