@@ -92,7 +92,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const [kind, setKind] = useState<Kind>(initKind);
   const [amountRaw, setAmountRaw] = useState(edit && 'amount' in edit ? String(edit.amount / 100) : '');
   const [description, setDescription] = useState(edit?.description ?? '');
-  const [categoryId, setCategoryId] = useState(edit && 'categoryId' in edit ? edit.categoryId ?? '' : '');
+  const [categoryId, setCategoryId] = useState(edit && 'categoryId' in edit ? edit.categoryId ?? (edit.kind === 'expense' ? edit.splits?.find((x) => !x.note && !x.unneeded)?.categoryId ?? edit.splits?.[0]?.categoryId ?? '' : '') : '');
   const [date, setDate] = useState(edit?.date ?? todayISO());
   const [direction, setDirection] = useState<'deposit' | 'withdrawal'>(edit?.kind === 'savings' ? edit.direction : 'deposit');
   const [from, setFrom] = useState(edit && 'from' in edit ? sideKey(edit.from) : spending);
@@ -104,8 +104,18 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const [splitWith, setSplitWith] = useState('');
   const [shareRaw, setShareRaw] = useState('');
   const [newPerson, setNewPerson] = useState('');
+  // Itemized purchase: lines with their own category, and a "didn't need it" flag for the weak-spots analysis.
+  type Item = { id: string; name: string; raw: string; cat: string; unneeded: boolean };
+  const initItems = (): Item[] => edit?.kind === 'expense' && edit.splits?.some((x) => x.note || x.unneeded) ? edit.splits.filter((x) => x.note || x.unneeded).map((x) => ({ id: newId(), name: x.note ?? '', raw: String(x.amount / 100), cat: x.categoryId, unneeded: !!x.unneeded })) : [];
+  const [items, setItems] = useState<Item[]>(initItems);
+  const [showItems, setShowItems] = useState(items.length > 0);
+  const setItem = (id: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   const [invProduct, setInvProduct] = useState('');
   const share = parseAmountInput(shareRaw, 'CRC') ?? 0;
+  const itemAmt = (i: { raw: string }) => parseAmountInput(i.raw, 'CRC') ?? 0;
+  const liveItems = kind === 'expense' && showItems ? items.filter((i) => itemAmt(i) > 0) : [];
+  const itemsTotal = liveItems.reduce((s0, i) => s0 + itemAmt(i), 0);
+  const unneededTotal = liveItems.filter((i) => i.unneeded).reduce((s0, i) => s0 + itemAmt(i), 0);
   const splitDebts = l.debts.filter((d) => d.status !== 'paid' && d.kind === 'family');
   const splitPeople = [...new Set(l.lendings.filter((x) => x.status === 'open').map((x) => x.person.trim()))];
   const [invQty, setInvQty] = useState(1);
@@ -257,7 +267,13 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
     const f = keySide(from), t = keySide(to);
     let tx: unknown;
     switch (kind) {
-      case 'expense': tx = { ...base, kind, from: f, amount: splitWith && share ? amount - share : amount, categoryId: categoryId || undefined, linkId: splitWith && share ? (edit?.linkId ?? newId()) : edit?.linkId }; break;
+      case 'expense': {
+        const mine = splitWith && share ? amount - share : amount;
+        const rest = mine - itemsTotal;
+        const splits = liveItems.length ? [...liveItems.map((i) => ({ categoryId: i.cat || categoryId, amount: itemAmt(i), note: i.name.trim() || undefined, unneeded: i.unneeded || undefined })), ...(rest > 0 ? [{ categoryId, amount: rest }] : [])] : undefined;
+        tx = { ...base, kind, from: f, amount: mine, ...(splits ? { splits, categoryId: undefined } : { categoryId: categoryId || undefined }), linkId: splitWith && share ? (edit?.linkId ?? newId()) : edit?.linkId };
+        break;
+      }
       case 'income': tx = { ...base, kind, to: f, amount, categoryId }; break;
       case 'sale': tx = other ? { ...base, kind: 'income', to: f, amount, categoryId: (await salesCategory(l.categories)).id, tags: [...new Set([...base.tags, 'sale'])] } : { ...base, kind: 'income', to: f, amount, categoryId: (await salesCategory(l.categories)).id, productId, qty, costEach: edit?.productId === productId && edit?.costEach !== undefined ? edit.costEach : product ? product.unitCost + product.shipping : undefined, description: base.description || product?.name || '' }; break;
       case 'transfer': tx = { ...base, kind, from: f, to: t, amount }; break;
@@ -278,6 +294,12 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
     if (!parsed.success) {
       const msg = parsed.error.issues.map((i) => (i.path.join('.') === 'categoryId' ? 'Pick a category' : i.path[0] === 'debtId' ? 'Pick a debt' : i.message)).join(' · ');
       setError(msg); return;
+    }
+    if (kind === 'expense' && liveItems.length) {
+      const mine = splitWith && share ? amount - share : amount;
+      if (itemsTotal > mine) { setError(`The items add up to ${formatMoney(itemsTotal, 'CRC')}, more than ${formatMoney(mine, 'CRC')}`); return; }
+      if (liveItems.some((i) => !i.cat) && !categoryId) { setError('Pick a category (it is used for the items without their own)'); return; }
+      if (itemsTotal < mine && !categoryId) { setError('Pick a category for the rest of the purchase'); return; }
     }
     if (splitWith && share && kind === 'expense') {
       if (share >= amount) { setError('Their part must be less than the total'); return; }
@@ -305,7 +327,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
     }
     const auditId = await lastAuditId();
     if (again) {
-      setAmountRaw(''); setUsdRaw(''); setDescription(''); setCategoryId(''); setProductId(''); setQty(1); lastFill.current = ''; setSplitWith(''); setShareRaw('');
+      setAmountRaw(''); setUsdRaw(''); setDescription(''); setCategoryId(''); setProductId(''); setQty(1); lastFill.current = ''; setSplitWith(''); setShareRaw(''); setItems([]); setShowItems(false);
       setToast({ msg: `Saved ${formatMoney(amount, 'CRC')}${fx ? ` (${formatMoney(fx.amount as Minor, 'USD')})` : ''}`, auditId });
       amountRef.current?.focus();
     } else onDone();
@@ -316,7 +338,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const missing = [
     !amount ? (usdMode ? 'amount in dollars' : 'amount') : null,
     usdMode && !rate ? 'rate' : null,
-    kind !== 'transfer' && kind !== 'sale' && kind !== 'investment' && !categoryId && (needsCategory || kind === 'expense') ? 'category' : null,
+    kind !== 'transfer' && kind !== 'sale' && kind !== 'investment' && !categoryId && !(kind === 'expense' && liveItems.length && liveItems.every((i) => i.cat) && amount && itemsTotal >= amount - (splitWith ? share : 0)) && (needsCategory || kind === 'expense') ? 'category' : null,
     kind === 'sale' && !product && !other ? 'product' : null,
     ((kind === 'sale' && other) || kind === 'investment') && !description.trim() ? 'description' : null,
     kind === 'debt_payment' && !debtId ? 'debt' : null,
@@ -387,7 +409,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
       actions={<span className="small faint key-hint" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><kbd>Tab</kbd> next <kbd>1–9</kbd> pick <kbd>Esc</kbd> close</span>}
       strip={strip} footer={footer}>
       {!l.accounts.length ? <p className="muted">Add an account or import your workbook first.</p> : (
-      <form className="qa-grid" onSubmit={(e) => { e.preventDefault(); tryCommit(false); }}
+      <form className={`qa-grid ${kind === 'expense' && showItems ? 'has-items' : ''}`} onSubmit={(e) => { e.preventDefault(); tryCommit(false); }}
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return;
           if (e.shiftKey && !edit) { e.preventDefault(); tryCommit(true); return; }
@@ -426,6 +448,9 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
             <label htmlFor="qa-desc">Description <InfoTip text="A few words to recognise it later, like the shop. It also teaches the app which category to suggest." /></label>
             <input id="qa-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Walmart, Uber, rent…" />
           </div>
+          {kind === 'expense' && !showItems && (
+            <button type="button" className="btn btn-sm qa-items-toggle" onClick={() => { setShowItems(true); if (!items.length) setItems([{ id: newId(), name: '', raw: '', cat: '', unneeded: true }]); }}>＋ Break it down into items <span className="small faint">(flag what you didn't need)</span></button>
+          )}
           {kind === 'expense' && (
             <div className="qa-split group">
               <ChipGroup<string> size="sm" label="Part of it was for…" value={splitWith || null} allowNone onChange={(v) => { setSplitWith(v ?? ''); if (v && !shareRaw && amount) setShareRaw(String(Math.round(amount / 2) / 100)); }}
@@ -567,6 +592,34 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
             {kind === 'tasa_cero' && amount ? <span className="small">{months} cuotas of <b className="money">{formatMoney(Math.round(amount / months), 'CRC')}</b> <span className="derived">· derived</span>, {firstCharge.split('-').reverse().join('/')} to {(() => { const [y, m, d] = firstCharge.split('-').map(Number) as [number, number, number]; const i = y * 12 + m - 1 + months - 1; return `${String(d).padStart(2, '0')}/${String((i % 12) + 1).padStart(2, '0')}/${Math.floor(i / 12)}`; })()}</span> : null}
           </div>
         </div>
+        {kind === 'expense' && showItems && (
+          <div className="qa-items group" role="group" aria-label="Items in this purchase">
+            <div className="qa-items-head">
+              <span className="label">Items</span>
+              <span className="small faint">Add the things worth tracking (candies, snacks…). Whatever you don't list stays in {l.category.get(categoryId)?.name ?? 'the main category'}.</span>
+              <button type="button" className="btn btn-sm btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => { setItems([]); setShowItems(false); }}>Remove breakdown</button>
+            </div>
+            <div className="qa-items-rows">
+              {items.map((i, k) => (
+                <div key={i.id} className={`qa-item ${i.unneeded ? 'unneeded' : ''}`}>
+                  <input className="input" aria-label={`Item ${k + 1}`} placeholder="Item, e.g. candies" value={i.name} onChange={(e) => setItem(i.id, { name: e.target.value })} />
+                  <input className="input num" aria-label={`Amount of item ${k + 1}`} placeholder="₡0" inputMode="decimal" value={i.raw} onChange={(e) => setItem(i.id, { raw: e.target.value })} />
+                  <select className="input" aria-label={`Category of item ${k + 1}`} value={i.cat} onChange={(e) => setItem(i.id, { cat: e.target.value })}>
+                    <option value="">{l.category.get(categoryId)?.name ? `Same: ${l.category.get(categoryId)!.name}` : 'Category…'}</option>
+                    {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <label className="qa-item-flag"><input type="checkbox" checked={i.unneeded} onChange={(e) => setItem(i.id, { unneeded: e.target.checked })} /> Didn't need it</label>
+                  <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove item ${k + 1}`} onClick={() => setItems((xs) => xs.filter((x) => x.id !== i.id))}>×</button>
+                </div>
+              ))}
+            </div>
+            <div className="qa-items-foot small">
+              <button type="button" className="btn btn-sm" onClick={() => setItems((xs) => [...xs, { id: newId(), name: '', raw: '', cat: '', unneeded: true }])}>＋ Item</button>
+              <span>Items <b className="money">{formatMoney(itemsTotal, 'CRC')}</b>{unneededTotal > 0 && <> · didn't need <b className="money" style={{ color: 'var(--expense)' }}>{formatMoney(unneededTotal, 'CRC')}</b></>}{amount ? <> · rest <b className="money">{formatMoney(Math.max(0, amount - (splitWith ? share : 0) - itemsTotal), 'CRC')}</b> in {l.category.get(categoryId)?.name ?? '—'}</> : null}</span>
+              {!amount && itemsTotal > 0 && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAmountRaw(String(itemsTotal / 100))}>Use items total as the amount</button>}
+            </div>
+          </div>
+        )}
         <button type="submit" hidden aria-hidden tabIndex={-1} />
         {toast && <Toast message={toast.msg} action={toast.auditId ? 'Undo' : undefined} onAction={() => toast.auditId && void undoAudit(toast.auditId)} onDone={() => setToast(null)} />}
       </form>)}

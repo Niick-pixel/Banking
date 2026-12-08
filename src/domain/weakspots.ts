@@ -82,6 +82,8 @@ export interface WeakReport {
   window: string[]; current?: string; areas: AreaResult[];
   deficitMonths: number; shortfall: number; overBudget: number; spendingPerMonth: number; incomePerMonth: number;
   unclassified: { name: string; amount: number; count: number }[];
+  /** Items you flagged "didn't need it" when you broke a purchase down. */
+  unneeded: { months: { month: string; amount: number }[]; perMonth: number; thisMonth: number; top: { name: string; amount: number; count: number }[] };
 }
 
 type MonthFlow = { income: number; freeCash: number };
@@ -104,12 +106,14 @@ export function weakSpots(input: {
   type Acc = { cls: Classified; byMonth: Map<string, { amount: number; count: number }>; cats: Set<string>; small: number; smallSum: number; payday: number; weekend: number; total: number; onCard: number; words: Map<string, { amount: number; count: number }> };
   const acc = new Map<string, Acc>();
   const unclassified = new Map<string, { amount: number; count: number }>();
-  const add = (t: Transaction, categoryId: string | undefined, amount: number) => {
+  const unneededBy = new Map<string, number>();
+  const unneededItems = new Map<string, { name: string; amount: number; count: number }>();
+  const add = (t: Transaction, categoryId: string | undefined, amount: number, item?: string) => {
     const c = categoryId ? cat.get(categoryId) : undefined;
     if (!c || !SPEND_GROUPS.has(c.group)) return;
     const mk = t.date.slice(0, 7);
     if (!inWin.has(mk) && !(useCurrent && mk === cur)) return;
-    const cls = classify(t.description, c, input.keywords, { categories: input.categories, customAreas: input.customAreas });
+    const cls = classify(item || t.description, c, input.keywords, { categories: input.categories, customAreas: input.customAreas });
     let a = acc.get(cls.areaId);
     if (!a) { a = { cls, byMonth: new Map(), cats: new Set(), small: 0, smallSum: 0, payday: 0, weekend: 0, total: 0, onCard: 0, words: new Map() }; acc.set(cls.areaId, a); }
     const m = a.byMonth.get(mk) ?? { amount: 0, count: 0 };
@@ -121,7 +125,7 @@ export function weakSpots(input: {
     if (amount < small) { a.small++; a.smallSum += amount; }
     if (afterPayday(t.date)) a.payday += amount;
     if (isWeekend(t.date)) a.weekend += amount;
-    const raw = (t.description || c.name).trim().replace(/\s+·\s+cuota.*$/i, '');
+    const raw = (item || t.description || c.name).trim().replace(/\s+·\s+cuota.*$/i, '');
     // Lump rows from the workbook ("July total — migrated …") aren't a merchant.
     const lump = /\b(total|totals)\b.*\b(migrated|migrado|imported)\b|^(january|february|march|april|may|june|july|august|september|october|november|december)\s+total\b/i.test(raw);
     const name = lump ? 'Monthly totals (imported)' : raw;
@@ -133,7 +137,16 @@ export function weakSpots(input: {
   };
   for (const t of input.transactions) {
     if (t.kind !== 'expense' || t.currency !== 'CRC') continue;
-    if (t.splits?.length) for (const s of t.splits) add(t, s.categoryId, s.amount);
+    if (t.splits?.length) for (const s of t.splits) {
+      add(t, s.categoryId, s.amount, s.note);
+      if (s.unneeded) {
+        const mk = t.date.slice(0, 7);
+        if (!inWin.has(mk) && mk !== cur) continue;
+        const name = (s.note || t.description || 'item').trim();
+        const u = unneededBy.get(mk) ?? 0; unneededBy.set(mk, u + s.amount);
+        if (mk !== cur) { const w = unneededItems.get(name.toLowerCase()) ?? { name, amount: 0, count: 0 }; w.amount += s.amount; w.count++; unneededItems.set(name.toLowerCase(), w); }
+      }
+    }
     else add(t, t.categoryId, t.amount);
   }
 
@@ -198,6 +211,12 @@ export function weakSpots(input: {
   return {
     window, current: useCurrent ? cur : undefined, areas, deficitMonths, shortfall, overBudget,
     spendingPerMonth: mean(window.map((m) => totalBy.get(m) ?? 0)), incomePerMonth: mean(incomes),
+    unneeded: {
+      months: window.map((m) => ({ month: m, amount: unneededBy.get(m) ?? 0 })),
+      perMonth: mean(window.map((m) => unneededBy.get(m) ?? 0)),
+      thisMonth: unneededBy.get(cur) ?? 0,
+      top: [...unneededItems.values()].sort((a, b) => b.amount - a.amount).slice(0, 6),
+    },
     unclassified: [...unclassified].map(([name, v]) => ({ name, ...v, amount: v.amount / N })).sort((a, b) => b.amount - a.amount).slice(0, 12),
   };
 }

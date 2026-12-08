@@ -29,6 +29,7 @@ export const PLAIN: Record<string, Plain> = {
   R19: { means: 'A bill due in the next few days will leave your balance under your cushion.', matters: 'Move money in before it is due, or make sure it is covered.' },
   R20: { means: 'Year-end costs (marchamo, December) are coming and their fund is behind.', matters: 'A little each month now avoids one big hit in December.' },
   R22: { means: 'One type of purchase keeps costing more than your normal or your budget.', matters: 'This is where the money leaks. Fixing one area is easier than trimming everything a little.' },
+  R23: { means: 'Things you marked "didn\'t need it" when you broke down a purchase are adding up.', matters: 'Small extras at the supermarket or the store are the easiest money to keep: you already know they were optional.' },
   R21: { means: 'Something went well.', matters: 'Keep doing what got you here.' },
 };
 
