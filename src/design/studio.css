@@ -209,3 +209,24 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 /* Studio: selected chips are an ink pill, so their text is the paper colour (no coloured text on black). */
 :root[data-palette="studio"] .chipopt.on, :root[data-palette="studio"] .chipopt.on .chipopt-label { color: var(--on-ink); }
 :root[data-palette="studio"] .chipopt.on .chip-key { color: var(--on-ink); border-color: color-mix(in srgb, var(--on-ink) 40%, transparent); background: transparent; }
+
+/* Inventory → Sales report */
+.page-scroll-inner { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.inv-report { display: grid; gap: 14px; padding-bottom: 6px; }
+.inv-report-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inv-report-period { font-size: 15px; min-width: 120px; text-align: center; }
+.inv-report-kpis { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.inv-report-kpis .home-card { gap: 6px; }
+.kpi-big { font-size: 24px; font-weight: 760; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.inv-report-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.inv-report-table td:first-child { min-width: 220px; }
+.inv-report-table td.num, .inv-report-table th.num { white-space: nowrap; }
+.inv-report-table .scroll-box { max-height: 520px; overflow-x: auto; }
+.inv-report-total td { font-weight: 700; border-top: 2px solid var(--glass-stroke); }
+.cap-cell { display: inline-flex; align-items: center; gap: 6px; }
+.cap-cell .bar { width: 44px; height: 5px; }
+@container (max-width: 1100px) { .inv-report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .inv-report-grid { grid-template-columns: minmax(0, 1fr); } }
+.inv-tools { flex-wrap: wrap; }
+.inv-tools > input[type="search"] { flex: 1 1 220px; min-width: 180px; width: auto; }
+.inv-tools .chipgroup-tray .chipopt { flex: 0 0 auto; }
+.inv-tools .chipopt-label { white-space: nowrap; overflow: visible; text-overflow: clip; }

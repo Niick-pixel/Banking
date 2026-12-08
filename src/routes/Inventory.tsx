@@ -5,7 +5,8 @@
  * Stock goes down by itself when you log a Sale and comes back if you delete it.
  */
 import { useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Columns3, Minus, PackagePlus, Plus, ShoppingBag, Trash2, Upload } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Columns3, Minus, PackagePlus, Plus, ShoppingBag, Upload } from 'lucide-react';
+import { SalesReport } from './InventoryReport';
 import { useLedger } from '../app/data';
 import { usePref } from '../app/prefs';
 import { usePersisted } from '../app/persist';
@@ -23,7 +24,7 @@ import { formatDateCR, todayISO } from '../lib/dates';
 
 const crc = (n: number) => formatMoney(n, 'CRC');
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-type Show = 'all' | 'in' | 'out';
+type Show = 'all' | 'in' | 'out' | 'archived';
 
 /** Columns like the workbook. `edit` columns are typed into; the rest are calculated. */
 const COLS = [
@@ -51,6 +52,7 @@ export default function Inventory() {
   const qa = useQuickAdd();
   const [margins, setMargins] = usePref('storeMargins');
   const [show, setShow] = usePersisted<Show>('inv.show', 'all');
+  const [view, setView] = usePersisted<'products' | 'report'>('inv.view', 'products');
   const [cols, setCols] = usePersisted<ColId[]>('inv.cols', DEFAULT_COLS);
   const [sort, setSort] = usePersisted<{ by: ColId; desc: boolean }>('inv.sort', { by: 'code', desc: false });
   const [cat, setCat] = useState<string | null>(null);
@@ -62,14 +64,16 @@ export default function Inventory() {
   const [focusId, setFocusId] = useState<string | null>(null);
   const sold = useMemo(() => unitsSold(l.transactions), [l.transactions]);
   const products = l.products.filter((p) => !p.archived);
+  const archivedList = l.products.filter((p) => p.archived);
+  const listed = show === 'archived' ? archivedList : products;
   const categories = [...new Set(products.map((p) => p.category.trim()).filter(Boolean))].sort();
   const visible = COLS.filter((c) => ('always' in c && c.always) || cols.includes(c.id));
 
-  const rows = products.map((p) => {
+  const rows = listed.map((p) => {
     const stock = stockOf(p, sold), m = productMath(p, margins);
     const v: Record<ColId, number | string> = { code: p.code, name: p.name, category: p.category, unitCost: p.unitCost, shipping: p.shipping, totalCost: m.totalCost, price: p.price, margin: m.margin, marginPct: m.marginPct, minPrice: m.minPrice, maxPrice: m.maxPrice, stock, value: Math.max(0, stock) * m.totalCost, sold: sold.get(p.id) ?? 0, notes: p.notes };
     return { p, stock, m, v };
-  }).filter((r) => (show === 'all' || (show === 'in' ? r.stock > 0 : r.stock <= 0)) && (!cat || r.p.category.trim() === cat)
+  }).filter((r) => (show === 'all' || show === 'archived' || (show === 'in' ? r.stock > 0 : r.stock <= 0)) && (!cat || r.p.category.trim() === cat)
     && (!q.trim() || `${r.p.code} ${r.p.name} ${r.p.category} ${r.p.notes}`.toLowerCase().includes(q.trim().toLowerCase())))
     .sort((a, b) => {
       const x = a.v[sort.by], y = b.v[sort.by];
@@ -98,6 +102,10 @@ export default function Inventory() {
       return;
     }
     if (JSON.stringify(next) !== JSON.stringify(p)) await saveProduct(ProductSchema.parse(next));
+  }
+  async function archive(list: Product[], on: boolean) {
+    for (const p of list) await saveProduct({ ...p, archived: on, updatedAt: Date.now() });
+    setToast(on ? `${list.length === 1 ? `"${list[0]!.name}"` : `${list.length} products`} archived: hidden from the list and from Sell. Show → Archived brings them back.` : `"${list[0]!.name}" is back in your list.`);
   }
   async function addRow() {
     const now = Date.now();
@@ -130,12 +138,16 @@ export default function Inventory() {
 
   return (
     <div className="fit">
-      <PageHeader title="Inventory" sub="Click any cell to change it, like in Excel. Costs, margins and price range update by themselves.">
-        <label className="btn" style={{ cursor: 'pointer' }}><Upload size={15} /> Import Excel
+      <PageHeader title="Inventory" sub={view === 'report' ? 'Sales of your goods: what you sold vs the max suggested price.' : 'Click any cell to change it, like in Excel. Costs, margins and price range update by themselves.'}>
+        <div className="segmented" role="group" aria-label="Inventory view">
+          {(['products', 'report'] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{view === v && <span className="seg-pill" />}{v === 'products' ? 'Products' : 'Sales report'}</button>)}
+        </div>
+        {view === 'products' && <><label className="btn" style={{ cursor: 'pointer' }}><Upload size={15} /> Import Excel
           <input type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
         </label>
-        <button className="btn btn-primary" onClick={() => void addRow()}><Plus size={15} /> Product</button>
+        <button className="btn btn-primary" onClick={() => void addRow()}><Plus size={15} /> Product</button></>}
       </PageHeader>
+      {view === 'report' ? <div className="page-scroll-inner"><SalesReport /></div> : <>
       {err && <Glass strong pad={12} role="alert" style={{ color: 'var(--expense)', flex: 'none' }}>{err}</Glass>}
 
       <div className="inv-kpis">
@@ -155,7 +167,8 @@ export default function Inventory() {
           <div className="inv-tools">
             <input className="input" type="search" placeholder="Search code, product, category, notes…" aria-label="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
             <ChipGroup<Show> inline compact size="sm" label="Show" value={show} onChange={(v) => v && setShow(v)}
-              options={[{ value: 'all', label: `All ${products.length}` }, { value: 'in', label: 'In stock' }, { value: 'out', label: 'Out of stock' }]} />
+              options={[{ value: 'all', label: `All ${products.length}` }, { value: 'in', label: 'In stock' }, { value: 'out', label: 'Out of stock' }, { value: 'archived', label: `Archived ${archivedList.length}` }]} />
+            {show === 'out' && rows.length > 0 && <button className="btn btn-sm" title="Hide every product with no stock. Nothing is deleted." onClick={() => { if (confirm(`Archive ${rows.length} products with no stock? They stay saved under Show → Archived, with their sales.`)) void archive(rows.map((r) => r.p), true); }}><Archive size={14} /> Archive all {rows.length}</button>}
             <span style={{ position: 'relative' }}>
               <button className="btn btn-sm" aria-expanded={pickCols} onClick={() => setPickCols((x) => !x)}><Columns3 size={14} /> Columns</button>
               {pickCols && (
@@ -185,7 +198,7 @@ export default function Inventory() {
                   <th><span className="sr-only">Actions</span></th>
                 </tr></thead>
                 <tbody>{rows.map((r) => (
-                  <tr key={r.p.id} className={r.stock <= 0 ? 'inv-out' : ''}>
+                  <tr key={r.p.id} className={r.stock <= 0 || r.p.archived ? 'inv-out' : ''}>
                     {visible.map((c) => (
                       <td key={c.id} className={`${'num' in c && c.num ? 'num' : ''} ${c.id === 'stock' ? 'inv-stock-cell' : ''}`}>
                         {c.id === 'stock' ? (
@@ -198,14 +211,18 @@ export default function Inventory() {
                       </td>
                     ))}
                     <td className="inv-actions-cell"><span className="inv-actions">
-                      <button type="button" className="btn btn-sm btn-primary" disabled={r.stock <= 0} onClick={() => qa.open(undefined, 'sale', r.p.id)}>Sell</button>
-                      <button type="button" className="btn btn-sm" title="A new shipment: units and what they cost" onClick={() => setRestockOf(r.p)}><PackagePlus size={14} /> Restock</button>
-                      <button type="button" className="btn btn-sm btn-ghost" aria-label={`Remove ${r.p.name}`} title="Remove product (sales history stays)" onClick={() => { if (confirm(`Remove "${r.p.name}"? Its past sales stay in Activity.`)) void saveProduct({ ...r.p, archived: true }); }}><Trash2 size={14} /></button>
+                      {r.p.archived ? (
+                        <button type="button" className="btn btn-sm" onClick={() => void archive([r.p], false)}><ArchiveRestore size={14} /> Restore</button>
+                      ) : (<>
+                        <button type="button" className="btn btn-sm btn-primary" disabled={r.stock <= 0} onClick={() => qa.open(undefined, 'sale', r.p.id)}>Sell</button>
+                        <button type="button" className="btn btn-sm" title="A new shipment: units and what they cost" onClick={() => setRestockOf(r.p)}><PackagePlus size={14} /> Restock</button>
+                        <button type="button" className="btn btn-sm btn-ghost" aria-label={`Archive ${r.p.name}`} title="Archive: hide it without deleting (sales and stock history stay)" onClick={() => void archive([r.p], true)}><Archive size={14} /></button>
+                      </>)}
                     </span></td>
                   </tr>
                 ))}</tbody>
               </table>
-              {rows.length === 0 && <p className="small muted" style={{ padding: 12 }}>Nothing matches.</p>}
+              {rows.length === 0 && <p className="small muted" style={{ padding: 12 }}>{show === 'archived' ? 'Nothing archived. Archive a product (box icon) to hide it without deleting it.' : 'Nothing matches.'}</p>}
               <button type="button" className="btn btn-ghost btn-sm" style={{ margin: 8 }} onClick={() => void addRow()}><Plus size={14} /> Add a row</button>
             </div>
           )}
@@ -227,6 +244,7 @@ export default function Inventory() {
         </Glass>
       </div>
 
+      </>}
       <Sheet open={!!restockOf} onClose={() => setRestockOf(null)} title={restockOf ? `Restock ${restockOf.name}` : ''}>
         {restockOf && <RestockForm product={restockOf} onHand={stockOf(restockOf, sold)} onDone={(msg) => { setRestockOf(null); if (msg) setToast(msg); }} />}
       </Sheet>
