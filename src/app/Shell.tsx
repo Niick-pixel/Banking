@@ -1,7 +1,7 @@
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Search, Settings as SettingsIcon, Plus } from 'lucide-react';
+import { Search, Settings as SettingsIcon, Plus, Sparkles } from 'lucide-react';
 import { useSync, chooseFolder, suggestedFolder } from '../sync';
 import { isTauri } from '../sync/backends';
 import { checkForUpdate, type UpdateInfo } from '../sync/updater';
@@ -14,7 +14,9 @@ import { CommandPalette } from './CommandPalette';
 import { todayISO } from '../lib/dates';
 import { useQuickAdd } from './QuickAdd';
 import { postDueCuotas, postDueRecurring, fixPaydaySavingsRules } from '../db/repo';
-import { Aurora, GlassDefs } from '../design/components';
+import { Aurora, GlassDefs, shortMoney } from '../design/components';
+import { useLedger } from './data';
+import { useCoach } from './coach';
 import { ALL_PAGES, canonicalPath, SECTIONS, SETTINGS_PATHS, sectionFor } from './nav';
 import { GuidedTour } from './Tour';
 import { NotificationBell } from './Notifications';
@@ -86,6 +88,9 @@ export default function Shell() {
     const every = setInterval(run, 6 * 3600_000);
     return () => { clearTimeout(first); clearInterval(every); };
   }, []);
+  const coach = useCoach();
+  const badges: Record<string, number> = { coach: coach?.run?.dispatch.inbox.filter((i) => i.severity === 'warning' || i.severity === 'critical').length ?? 0, activity: pending.length };
+  const openPalette = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
   const current = sectionFor(loc.pathname);
   // Each section reopens on the tab you used last (e.g. Activity → Calendar).
   useEffect(() => { if (current && current.pages.some((p) => p.to === loc.pathname)) writePersisted(`lastPage.${current.id}`, loc.pathname); }, [current, loc.pathname]);
@@ -104,31 +109,31 @@ export default function Shell() {
       <div className="shell">
         <nav className="glass sidebar" aria-label="Main" data-tour="sidebar">
           <Link to="/" className="brand">
-            <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={26} height={26} style={{ borderRadius: 7 }} />
-            <span>Northstar Economy<small className="brand-tag">Steer your money by what matters</small></span>
+            <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={30} height={30} />
+            <span>Northstar<small className="brand-tag">Economy · Personal · CRC</small></span>
           </Link>
           <ul className="nav-sections">
             {SECTIONS.map((s) => {
               const active = current?.id === s.id;
               const Icon = s.icon;
+              const n = badges[s.id] ?? 0;
               return (
                 <li key={s.id}>
                   <NavLink to={entry(s)} end title={s.blurb} className={`nav-item ${active ? 'active' : ''}`} data-tour={`nav-${s.id}`} aria-current={active ? 'page' : undefined}>
                     {active && <motion.span layoutId="nav-pill" className="nav-pill" transition={SPRING.snappy} />}
-                    <Icon size={19} strokeWidth={1.9} aria-hidden style={{ position: 'relative' }} />
+                    <Icon size={17} strokeWidth={1.9} aria-hidden style={{ position: 'relative' }} />
                     <span style={{ position: 'relative', display: 'grid' }}>{s.label}<small className="nav-blurb">{s.blurb}</small></span>
+                    {n > 0 && <span className="nav-badge" aria-label={`${n} need attention`}>{n}</span>}
                   </NavLink>
                 </li>
               );
             })}
           </ul>
+          <SidebarAccounts syncText={syncText} syncDot={syncDot} />
           <div className="sidebar-bottom">
-            <button className="nav-item nav-search" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))} data-tour="search">
-              <Search size={18} aria-hidden /> <span>Search</span> <kbd>Ctrl K</kbd>
-            </button>
             <Link to="/settings" title={syncText} className={`nav-item ${inSettings ? 'active' : ''}`} data-tour="settings" aria-current={inSettings ? 'page' : undefined}>
               {inSettings && <motion.span layoutId="nav-pill" className="nav-pill" transition={SPRING.snappy} />}
-              <SettingsIcon size={19} strokeWidth={1.9} aria-hidden style={{ position: 'relative' }} />
+              <SettingsIcon size={17} strokeWidth={1.9} aria-hidden style={{ position: 'relative' }} />
               <span style={{ position: 'relative', display: 'grid' }}>Settings</span>
               {syncAttention && <span className="sync-dot" style={{ background: syncDot }} title={syncText} role="img" aria-label={syncText} />}
             </Link>
@@ -143,7 +148,17 @@ export default function Shell() {
               <button className="btn btn-ghost btn-sm" onClick={() => setDismissed(true)}>Later</button>
             </div>
           )}
-          <div className="topbar"><SectionTabs /><div className="topbar-tools"><FxCalc /><NotificationBell /></div></div>
+          <div className="topbar">
+            <button className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
+              <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
+            </button>
+            <SectionTabs />
+            <div className="topbar-tools">
+              <Link to="/coach" className="btn ask-coach"><Sparkles size={15} aria-hidden /> Ask Coach</Link>
+              <FxCalc /><NotificationBell />
+              <button className="btn btn-ink" aria-label="Add a movement (shortcut N)" data-tour="fab" onClick={() => qa.open()}><Plus size={16} strokeWidth={2.4} aria-hidden /> Add</button>
+            </div>
+          </div>
           <AnimatedOutlet />
         </main>
       </div>
@@ -154,7 +169,36 @@ export default function Shell() {
       {update && <Toast message={`Update ${update.version} is ready`} action="Install & restart" onAction={() => void update.install()} onDone={() => setUpdate(null)} />}
       <CommandPalette pages={ALL_PAGES} />
       <GuidedTour />
-      <button className="fab" aria-label="Quick add (shortcut N)" data-tour="fab" onClick={() => qa.open()}><Plus size={28} strokeWidth={2.2} /></button>
+      <button className="fab fab-mobile" aria-label="Quick add (shortcut N)" onClick={() => qa.open()}><Plus size={28} strokeWidth={2.2} /></button>
     </>
+  );
+}
+
+/** Your main accounts and what's in them, like the bank list at the bottom of a banking app. */
+function SidebarAccounts({ syncText, syncDot }: { syncText: string; syncDot: string }) {
+  const l = useLedger();
+  const list = l.accounts.filter((a) => !a.archived && a.type !== 'receivable')
+    .map((a) => ({ a, bal: l.balances.get(a.id)?.total ?? 0 }))
+    .filter((x) => x.bal !== 0 || x.a.type !== 'credit_card')
+    .sort((x, y) => Number(y.a.isLiquid) - Number(x.a.isLiquid) || Math.abs(y.bal) - Math.abs(x.bal))
+    .slice(0, 4);
+  if (!list.length) return null;
+  const TYPE: Record<string, string> = { checking: 'Checking', savings: 'Savings', goal_savings: 'Goal savings', cash: 'Cash', credit_card: 'Card', association_voluntary: 'Association', association_cesantia: 'Cesantía', investment: 'Investment', loan_fund: 'Loan fund' };
+  return (
+    <div className="side-accounts">
+      <div className="side-accounts-h"><span>Accounts</span><Link to="/accounts" aria-label="All accounts">+</Link></div>
+      <ul>
+        {list.map(({ a, bal }, i) => (
+          <li key={a.id}>
+            <Link to="/accounts">
+              <span className={`acc-avatar c${i % 4}`} aria-hidden>{a.name.replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '•'}</span>
+              <span className="acc-name"><b>{a.name}</b><small>{TYPE[a.type] ?? a.type}{a.currency === 'USD' ? ' · USD' : ''}</small></span>
+              <span className="acc-bal">{shortMoney(bal, a.currency)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <div className="side-sync"><i style={{ background: syncDot }} aria-hidden />{syncText}</div>
+    </div>
   );
 }

@@ -107,3 +107,11 @@ export function SectionTitle({ children, sub }: { children: ReactNode; sub?: Rea
     </div>
   );
 }
+
+/** ₡182.4k / ₡1.2M / $950: for tight places (sidebar, chips). */
+export function shortMoney(minor: number, currency: Currency = 'CRC'): string {
+  const v = Math.abs(minor) / 100;
+  const sym = currency === 'USD' ? '$' : '₡';
+  const body = v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e5 ? 0 : 1)}k` : v.toFixed(0);
+  return `${minor < 0 ? '−' : ''}${sym}${body}`;
+}

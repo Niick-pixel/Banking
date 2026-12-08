@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 
 export type ThemePref = 'auto' | 'light' | 'dark';
 export type TransparencyPref = 'auto' | 'frosted' | 'reduced';
-export type ThemeId = 'paper' | 'graphite' | 'sage' | 'terracotta' | 'ledger';
+export type ThemeId = 'studio' | 'paper' | 'graphite' | 'sage' | 'terracotta' | 'ledger';
 /** @deprecated kept so older settings code compiles; every theme now has a light and a dark side. */
 export type LightPalette = ThemeId;
 export type DarkPalette = ThemeId;
@@ -30,6 +30,7 @@ export interface Appearance {
 }
 
 export const PALETTES: { id: ThemeId; name: string; blurb: string; light: string[]; dark: string[] }[] = [
+  { id: 'studio', name: 'Studio', blurb: 'White cards, black pills, pastel tiles (default)', light: ['#eceeeb', '#ffffff', '#1e6e34', '#111412'], dark: ['#0c0e0d', '#17191a', '#7cce8c', '#eef1ee'] },
   { id: 'paper', name: 'Paper', blurb: 'Warm paper with amber ink', light: ['#e9e2d4', '#f6f1e6', '#8a5205', '#241b12'], dark: ['#131009', '#1d1811', '#e9a63f', '#f3e7d3'] },
   { id: 'graphite', name: 'Graphite', blurb: 'Neutral grey, slate blue', light: ['#e3e3e0', '#f3f3f0', '#2e5496', '#1b1d20'], dark: ['#111214', '#1a1b1e', '#8cace8', '#ececea'] },
   { id: 'sage', name: 'Sage', blurb: 'Soft green-grey', light: ['#e1e5da', '#f1f3ec', '#286442', '#1a231b'], dark: ['#0e120e', '#171c17', '#80c494', '#e6eee3'] },
@@ -37,7 +38,7 @@ export const PALETTES: { id: ThemeId; name: string; blurb: string; light: string
   { id: 'ledger', name: 'Ledger', blurb: 'Ink blue on grey paper', light: ['#e2e4df', '#f3f3ee', '#165476', '#142029'], dark: ['#0c1114', '#141b20', '#70b2d6', '#e3ecf1'] },
 ];
 
-const DEFAULTS: Appearance = { mode: 'auto', palette: 'paper', transparency: 'auto', density: 'comfortable', width: 'full', uiScale: 0, motion: 'smooth', keyHints: false };
+const DEFAULTS: Appearance = { mode: 'auto', palette: 'studio', transparency: 'auto', density: 'comfortable', width: 'full', uiScale: 0, motion: 'smooth', keyHints: false };
 const KEY = 'aufwind.appearance';
 
 function load(): Appearance {
@@ -49,7 +50,9 @@ function load(): Appearance {
     // Older theme choices → the closest new theme.
     const MAP: Record<string, ThemeId> = { latte: 'paper', dune: 'paper', aurora: 'graphite', paper: 'paper', glacier: 'sage', sage: 'sage', midnight: 'graphite', graphite: 'graphite', ember: 'terracotta', espresso: 'terracotta', updraft: 'ledger', ocean: 'ledger' };
     const legacy = a as Appearance & { light?: string; dark?: string };
-    if (!PALETTES.some((p) => p.id === a.palette)) a.palette = MAP[(prefersDark() ? legacy.dark : legacy.light) ?? ''] ?? 'paper';
+    if (!PALETTES.some((p) => p.id === a.palette)) a.palette = MAP[(prefersDark() ? legacy.dark : legacy.light) ?? ''] ?? 'studio';
+    // 0.14 redesign: everyone moves to Studio once; other themes stay selectable in Settings.
+    if (!localStorage.getItem('northstar.studio')) { a.palette = 'studio'; localStorage.setItem('northstar.studio', '1'); }
     return a;
   } catch { return DEFAULTS; }
 }
