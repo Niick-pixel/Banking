@@ -134,7 +134,7 @@ export default function Dashboard() {
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 19 ? 'Good afternoon' : 'Good evening';
-  const ringColor = health.label === 'Good' ? 'rgb(var(--win))' : health.label === 'Fair' ? 'rgb(var(--amber))' : 'rgb(var(--loss))';
+  const ringColor = 'var(--tile)';
   const C = 2 * Math.PI * 44;
 
   return (
@@ -169,17 +169,17 @@ export default function Dashboard() {
         </section>
 
         <div className="h-tiles span-7" data-tour="kpis">
-          <Link to="/net-worth" className="h-tile green">
+          <Link to="/net-worth" className="h-tile t1">
             <span className="t-top">Available now<span className="t-ico"><Wallet size={15} aria-hidden /></span></span>
             <span className="t-val">{crc(liquid)}</span>
             <span className="t-foot">{run ? <><span className="chip-w">{shortMoney(run.safe.value)}</span> safe to spend until {dm(run.safe.until)}</> : 'in liquid accounts'}</span>
           </Link>
-          <Link to="/reports" className="h-tile pink">
+          <Link to="/reports" className="h-tile t2">
             <span className="t-top">Spent in {MN[month - 1]}<span className="t-ico"><Flame size={15} aria-hidden /></span></span>
             <span className="t-val">{crc(spent)}</span>
             <span className="t-foot">{spentDelta !== undefined ? <><span className="chip-w">{spentDelta >= 0 ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}{Math.abs(spentDelta * 100).toFixed(1)}%</span> vs same day in {MS[Number(shift(mk, -1).slice(5)) - 1]}</> : `${sum.insights.length ? '' : 'no spending yet'}`}</span>
           </Link>
-          <Link to="/debts" className="h-tile orange">
+          <Link to="/debts" className="h-tile t3">
             <span className="t-top">Owed on cards<span className="t-ico"><CreditCard size={15} aria-hidden /></span></span>
             <span className="t-val">{crc(owed)}</span>
             <span className="t-foot">{nextCard ? <><span className="chip-w">{nextCard.daysToDue === 0 ? 'due today' : `${nextCard.daysToDue} days`}</span> {nextCard.account.name}</> : 'no card payment due'}{usdOwed > 0 && <> · +{formatMoney(usdOwed, 'USD')}</>}</span>
@@ -206,7 +206,7 @@ export default function Dashboard() {
                 <CartesianGrid vertical={false} stroke={grid} strokeDasharray="3 4" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 11 }} interval={0} />
                 <YAxis tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 11 }} width={48} tickFormatter={(v: number) => shortMoney(v)} />
-                {fcRows.length > 0 && <ReferenceArea ifOverflow="visible" x1={fcRows[0]!.label} x2={fcRows.at(-1)!.label} fill="rgb(var(--win) / .06)" stroke="rgb(var(--win) / .35)" strokeDasharray="4 4" label={{ value: 'FORECAST', position: 'insideTopRight', fill: 'rgb(var(--win))', fontSize: 10, fontWeight: 700 }} />}
+                {fcRows.length > 0 && <ReferenceArea ifOverflow="visible" x1={fcRows[0]!.label} x2={fcRows.at(-1)!.label} fill="color-mix(in srgb, var(--tile) 6%, transparent)" stroke="color-mix(in srgb, var(--tile) 40%, transparent)" strokeDasharray="4 4" label={{ value: 'FORECAST', position: 'insideTopRight', fill: 'var(--tile)', fontSize: 10, fontWeight: 700 }} />}
                 <Tooltip formatter={(v: number, n: string) => [crc(v), n]} labelFormatter={(_, p) => (p?.[0]?.payload as FlowRow | undefined)?.title ?? ''} contentStyle={{ background: 'var(--bg-raised)', border: '1px solid var(--glass-stroke)', borderRadius: 12, fontSize: 12 }} cursor={{ fill: 'rgb(var(--shadow-rgb) / .04)' }} />
                 <Bar dataKey="in" name="Money in" radius={[6, 6, 6, 6]} maxBarSize={18}>{flow.map((r) => <Cell key={r.label} fill={r.fc ? 'url(#hatch-in)' : cIn} stroke={r.fc ? cIn : undefined} strokeDasharray={r.fc ? '3 3' : undefined} />)}</Bar>
                 <Bar dataKey="out" name="Money out" radius={[6, 6, 6, 6]} maxBarSize={18}>{flow.map((r) => <Cell key={r.label} fill={r.fc ? 'url(#hatch-out)' : cOut} stroke={r.fc ? cOut : undefined} strokeDasharray={r.fc ? '3 3' : undefined} />)}</Bar>

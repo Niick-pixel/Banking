@@ -99,27 +99,19 @@
 ::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
 ::-webkit-scrollbar-corner { background: transparent; }
 
-/* ── Studio (default since 0.14): soft grey ground, white cards, black pills, pastel tiles ── */
+/* ── Studio (default since 0.14): soft grey ground, white cards, black pills, tiles in ink ── */
 :root[data-palette="studio"][data-theme="light"] {
   --bg: #eceeeb; --bg-raised: #ffffff; --text: #111412; --text-dim: #4a514b; --text-faint: #626a63;
   --glass-fill: #ffffff; --glass-fill-strong: #ffffff; --glass-stroke: rgba(17, 24, 18, .07); --glass-edge: transparent;
   --shadow-rgb: 22 32 24; --accent: 30 110 52; --on-accent: #ffffff;
+  --tile: #141714; --on-tile: #ffffff;
   --win: 28 118 52; --loss: 178 42 82; --amber: 158 84 10; --save: 30 104 118; --hers-rgb: 184 64 128; --mine-rgb: 52 84 168;
-  --tile-green: linear-gradient(150deg, #57a95c 0%, #84c886 100%);
-  --tile-pink: linear-gradient(150deg, #d2649f 0%, #eca3c7 100%);
-  --tile-orange: linear-gradient(150deg, #e0823a 0%, #f2b475 100%);
-  --cat-1: #141714; --cat-2: #3e8e46; --cat-3: #df8fb8; --cat-4: #e7a35a; --cat-5: #c9cdc9;
-  --money-in: #2f7d3a; --money-out: #e29ac0;
 }
 :root[data-palette="studio"][data-theme="dark"] {
   color-scheme: dark;
   --bg: #0c0e0d; --bg-raised: #17191a; --text: #eef1ee; --text-dim: #b4bbb5; --text-faint: #99a19a;
   --glass-fill: #161918; --glass-fill-strong: #1b1f1d; --glass-stroke: rgba(255, 255, 255, .07); --glass-edge: transparent;
   --shadow-rgb: 0 0 0; --accent: 124 206 140; --on-accent: #0a120c;
+  --tile: #e9ece9; --on-tile: #111412;
   --win: 120 204 136; --loss: 240 128 166; --amber: 232 170 92; --save: 110 190 200; --hers-rgb: 232 130 184; --mine-rgb: 140 168 236;
-  --tile-green: linear-gradient(150deg, #2f6e35 0%, #4f9a55 100%);
-  --tile-pink: linear-gradient(150deg, #8f3a68 0%, #c1689a 100%);
-  --tile-orange: linear-gradient(150deg, #9c5320 0%, #cc8346 100%);
-  --cat-1: #eef1ee; --cat-2: #5cb466; --cat-3: #e08fbd; --cat-4: #e7a35a; --cat-5: #4a504b;
-  --money-in: #5cb466; --money-out: #d77fb0;
 }
