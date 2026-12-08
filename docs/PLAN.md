@@ -57,6 +57,7 @@ I'm not recommending native SwiftUI. You live on Windows, and the web version ca
 27. ✅ **v0.13.2: final logo**: the navy north-star logo replaces the generated icon everywhere (desktop app, installer, taskbar, Start menu, web app, favicon); source docs/brand/northstar-icon.png.
 28. ✅ **v0.13.3: debts you can audit**: each debt lists every payment logged (and pre-tracking corrections) with "Didn't happen · delete"; "Record payment" is now "I paid…" with a warning to log only money actually sent; the confirmed-balance gap gets "The app is right" to accept the ledger figure.
 29. ✅ **v0.13.4: clearer loan fund card**: "Already saved for it" / "Still to save", and a line spelling out owed = already saved + still to save (not extra debt).
+30. ✅ **v0.13.5: part of a purchase was for someone else**: on an expense, "Part of it was for…" → "Owe less to <creditor>" (their part becomes a debt payment made with the same card/account, no cash moves) or "<person> owes me" (their part goes to Money I lent). The card is still charged the full amount; only your part counts as spending.
 12. **Windows desktop**: Tauri installer, signed OTA updates, data vault in a cloud-synced folder. See `DESKTOP_PLAN.md` (D1–D6).
 
 ## Workbook findings & open questions

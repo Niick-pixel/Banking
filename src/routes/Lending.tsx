@@ -19,7 +19,7 @@ import { formatDateCR, todayISO } from '../lib/dates';
 const crc = (n: number) => formatMoney(n, 'CRC');
 type SheetState = { kind: 'lend'; person?: string } | { kind: 'repay'; s: LendingStatus } | { kind: 'edit'; s: LendingStatus } | null;
 
-async function ensureLentAccount(accounts: Account[]): Promise<Account> {
+export async function ensureLentAccount(accounts: Account[]): Promise<Account> {
   const found = lentAccount(accounts);
   if (found) return found;
   const now = Date.now();
