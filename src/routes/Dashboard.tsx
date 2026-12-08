@@ -1,263 +1,301 @@
+/**
+ * Home: the month at a glance, laid out like a modern finance dashboard.
+ *   1. Money health (score ring, cushion, what to watch) + three pastel tiles
+ *   2. Cash flow by week (with the next 3 weeks forecast) + what needs attention
+ *   3. Upcoming bills (14 days) + spending by category against budget
+ */
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Bar, BarChart, Cell, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useHealth, useLedger } from '../app/data';
+import { Link, useNavigate } from 'react-router-dom';
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CreditCard, FileText, Landmark, Lightbulb, PiggyBank, Repeat, ShoppingBag, Trophy, Wallet, Flame, Info, ListChecks } from 'lucide-react';
+import { useLedger } from '../app/data';
 import { usePref } from '../app/prefs';
 import { useCssVar } from '../app/theme';
-import { useQuickAdd } from '../app/QuickAdd';
-import { Glass, Money, Pill } from '../design/components';
-import { GroupDonut, IncomeExpenseChart } from '../design/components/charts';
 import { Empty, PageHeader } from '../ui/Sheet';
 import { monthSummary } from '../domain/insights';
-import { computeTracker, budgetFor } from '../domain/tracker';
-import { debtStatus } from '../domain/ledger';
+import { budgetFor } from '../domain/tracker';
 import { emergencyFund, netWorthSeries } from '../domain/networth';
 import { formatMoney } from '../lib/money';
-import { formatDateCR, todayISO } from '../lib/dates';
+import { todayISO } from '../lib/dates';
 import { useEssentials } from './NetWorth';
-import { useCalendar, usePendingReminders } from '../app/useRecurring';
+import { useCalendar } from '../app/useRecurring';
 import { useCoach } from '../app/coach';
-import { CoachTop } from './Coach';
-import { CardsWidget, useCards } from './CardsWidget';
-import { SetupChecklist, useSetup } from './Setup';
-import { InfoTip } from '../design/components/InfoTip';
-import { Deck, type DeckView } from '../design/components/Deck';
-import { MonthWaterfall, SpendingCalendar, SpendingPace } from '../design/components/insightCharts';
-import { SPEND_GROUPS, cumulative, dailySpending, monthWaterfall } from '../domain/spending';
+import { useCards } from './CardsWidget';
+import { useSetup } from './Setup';
+import { SPEND_GROUPS, dailySpending } from '../domain/spending';
+import { moneyHealth, weekStart } from '../domain/healthScore';
+import { shortMoney } from '../design/components';
+import type { Severity } from '../coach/types';
 
 const addDays = (d: string, n: number) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-
 const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const shift = (mk: string, d: number) => { const [y, m] = mk.split('-').map(Number) as [number, number]; const i = y * 12 + m - 1 + d; return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`; };
+const dm = (iso: string) => `${Number(iso.slice(8, 10))} ${MS[Number(iso.slice(5, 7)) - 1]}`;
+const crc = (v: number) => formatMoney(v, 'CRC', { decimals: 0 });
 
 export default function Dashboard() {
   const l = useLedger();
-  const qa = useQuickAdd();
   const coach = useCoach();
-  const health = useHealth();
+  const nav = useNavigate();
   const today = todayISO();
   const [mk, setMk] = useState(today.slice(0, 7));
+  const [flowMode, setFlowMode] = useState<'weekly' | 'monthly'>('weekly');
   const [target] = usePref('savingsRateTarget');
   const [efTarget] = usePref('efTargetMonths');
-  const [hidden] = usePref('dashHidden');
-  const show = (id: string) => !hidden.includes(id);
   const year = Number(mk.slice(0, 4)), month = Number(mk.slice(5, 7));
+  const isNow = mk === today.slice(0, 7);
   const f = l.flows.get(mk);
-  const sum = monthSummary(f, l.flows.get(shift(mk, -1)), l.categories, l.budgets, target);
-  const tracker = useMemo(() => computeTracker(year, l.transactions.filter((t) => t.currency === 'CRC'), l.categories, l.budgets, { accountType: (id) => l.account.get(id)?.type }), [l, year]);
+  const prev = l.flows.get(shift(mk, -1));
+  const sum = monthSummary(f, prev, l.categories, l.budgets, target);
   const essentials = useEssentials(year);
   const nw = useMemo(() => netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments }, Number(today.slice(0, 4)), today), [l, today]);
-  const calendar = useCalendar(addDays(today, 0), addDays(today, 30));
-  const pending = usePendingReminders();
+  const calendar = useCalendar(today, addDays(today, 14));
   const setup = useSetup();
-  const cardSum = useCards();
-  const [inc, exp, axis, grid, c1] = useCssVar(['--chart-income', '--chart-expense', '--chart-axis', '--chart-grid', '--chart-1']);
+  const cards = useCards();
+  const [axis, grid] = useCssVar(['--chart-axis', '--chart-grid']);
+  const [cIn, cOut] = useCssVar(['--money-in', '--money-out']);
+  const daily = useMemo(() => dailySpending(l.transactions, addDays(today, -400), today), [l.transactions, today]);
 
-  // Charts mount once the data is loaded, so they animate in instead of appearing already drawn.
   if (!l.ready) return <div className="fit" aria-busy="true" />;
-  if (l.ready && !l.accounts.length) {
+  if (!l.accounts.length) {
     return (<><PageHeader title="Northstar Economy" sub="Steer your money by what matters." /><Empty title="Welcome"><p className="muted" style={{ margin: 0 }}>Import your workbook to see your month at a glance.</p><Link className="btn btn-primary" to="/import">Import workbook</Link></Empty></>);
   }
 
-  // Insight charts: daily spending for the calendar (30 weeks) and the pace lines (this + last month).
-  const daysIn = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
-  const dim = daysIn(mk);
-  const paceDay = mk === today.slice(0, 7) ? Number(today.slice(8, 10)) : mk < today.slice(0, 7) ? dim : 0;
-  const daily = dailySpending(l.transactions, `${shift(today.slice(0, 7), -13)}-01`, today);
-  const spendBudget = l.categories.filter((c) => SPEND_GROUPS.includes(c.group as (typeof SPEND_GROUPS)[number])).reduce((s, c) => s + budgetFor(l.budgets, c.id, mk), 0);
-
-  // Last 6 months with any data, ending at the selected month.
-  const months = Array.from({ length: 6 }, (_, i) => shift(mk, i - 5)).filter((m) => l.flows.has(m));
-  const flowData = months.map((m) => ({ month: MS[Number(m.slice(5)) - 1]!, income: l.flows.get(m)!.income, expenses: l.flows.get(m)!.expenses }));
-  const netData = months.map((m) => ({ month: MS[Number(m.slice(5)) - 1]!, net: l.flows.get(m)!.freeCash }));
-  const groups = (['Fixed', 'Living', 'Discretionary', 'Debt Service'] as const).map((g, slot) => ({ name: g, slot, value: [...(f?.byCategory ?? [])].filter(([id]) => l.category.get(id)?.group === g).reduce((s, [, v]) => s + Math.max(0, v), 0) })).filter((x) => x.value > 0);
-  const ranking = [...(f?.byCategory ?? [])].map(([id, v]) => ({ c: l.category.get(id)!, v })).filter((x) => x.c && !['Income', 'Savings'].includes(x.c.group) && x.v > 0).sort((a, b) => b.v - a.v).slice(0, 12);
-  const maxRank = Math.max(1, ...ranking.map((x) => x.v));
-  const budgetRows = tracker.sections.filter((s) => !['Income', 'Savings'].includes(s.group)).flatMap((s) => s.rows).map((r) => ({ r, b: budgetFor(l.budgets, r.category.id, mk), spent: r.months[month - 1]! })).filter((x) => x.b > 0 && x.spent > 0).map((x) => ({ ...x, pct: x.spent / x.b })).sort((a, b) => b.pct - a.pct).slice(0, 6);
-
-  // Upcoming 30 days: recurring items, Tasa Cero cuotas, debt payments, card due dates, self-loan plans.
-  const upcoming = calendar.filter((e) => e.status === 'upcoming').map((e) => ({ date: e.date, label: e.title, amount: e.amount, to: e.to }));
-
+  // ── Health ──
   const current = nw.at(-1);
   const potBal = new Map(l.pots.map((p) => [p.id, l.balances.get(p.accountId)?.pots.get(p.id) ?? 0]));
   const ef = current ? emergencyFund(current, l.accounts, l.pots, potBal, essentials) : null;
-  const activeDebts = l.debts.filter((d) => d.status !== 'paid');
-  const errors = health.filter((h) => h.level !== 'info').length;
-  const monthTx = l.transactions.filter((t) => t.date.startsWith(mk) && t.currency === 'CRC');
-  const nOf = (k: string) => monthTx.filter((t) => t.kind === k).length;
-  // Views you've hidden in Settings → Dashboard drop out of their stack.
-  const views = (list: [string, string, () => React.ReactNode][]): DeckView[] => list.filter(([id]) => show(id)).map(([key, label, render]) => ({ key, label, render }));
+  const spendCats = l.categories.filter((c) => SPEND_GROUPS.includes(c.group as (typeof SPEND_GROUPS)[number]));
+  const budgeted = spendCats.map((c) => ({ c, b: budgetFor(l.budgets, c.id, mk), v: Math.max(0, f?.byCategory.get(c.id) ?? 0) })).filter((x) => x.b > 0);
+  const health = moneyHealth({
+    savingsRate: f && f.income > 0 ? sum.savingsRate : undefined, savingsTarget: target,
+    budgetsTotal: budgeted.length, budgetsOver: budgeted.filter((x) => x.v > x.b).length,
+    efMonths: ef && essentials > 0 ? ef.liquidMonths : undefined, efTarget,
+    cardUtilization: cards.utilization,
+  });
+  const run = coach?.run;
+  const watch = (run?.dispatch.inbox ?? []).filter((i) => i.severity === 'critical' || i.severity === 'warning').slice(0, 2);
+
+  // ── Tiles ──
+  const liquid = ef?.liquid ?? l.accounts.filter((a) => a.isLiquid && a.currency === 'CRC' && a.type !== 'credit_card').reduce((s, a) => s + (l.balances.get(a.id)?.total ?? 0), 0);
+  const dayN = isNow ? Number(today.slice(8, 10)) : 31;
+  const spentTo = (m: string, day: number) => { let s = 0; for (const [d, v] of daily.byDay) if (d.startsWith(m) && Number(d.slice(8, 10)) <= day) s += v; return s; };
+  const spent = f?.expenses ?? 0;
+  const prevSameDay = spentTo(shift(mk, -1), dayN);
+  const spentDelta = prevSameDay > 0 ? spentTo(mk, dayN) / prevSameDay - 1 : undefined;
+  const crcCards = cards.cards.filter((c) => c.account.currency === 'CRC');
+  const owed = crcCards.reduce((s, c) => s + c.owed, 0);
+  const usdOwed = cards.cards.filter((c) => c.account.currency === 'USD').reduce((s, c) => s + c.owed, 0);
+  const nextCard = cards.cards.filter((c) => c.owed > 0 && c.daysToDue !== undefined).sort((a, b) => a.daysToDue! - b.daysToDue!)[0];
+
+  // ── Cash flow ──
+  type FlowRow = { label: string; in: number; out: number; fc: boolean; title: string };
+  const flow: FlowRow[] = [];
+  if (flowMode === 'weekly') {
+    const thisWeek = weekStart(today);
+    const incomeBy = new Map<string, number>();
+    for (const t of l.transactions) if (t.kind === 'income' && t.currency === 'CRC' && t.date <= today) { const w = weekStart(t.date); incomeBy.set(w, (incomeBy.get(w) ?? 0) + t.amount); }
+    const outBy = new Map<string, number>();
+    // All spending, including movements imported with an estimated date.
+    for (const t of l.transactions) if ((t.kind === 'expense' || t.kind === 'debt_payment') && t.currency === 'CRC' && t.date <= today) { const w = weekStart(t.date); outBy.set(w, (outBy.get(w) ?? 0) + t.amount); }
+    for (let k = 8; k >= 0; k--) { const w = addDays(thisWeek, -7 * k); flow.push({ label: dm(w), in: incomeBy.get(w) ?? 0, out: outBy.get(w) ?? 0, fc: false, title: `Week of ${dm(w)}` }); }
+    if (run) {
+      for (let k = 1; k <= 3; k++) {
+        const w = addDays(thisWeek, 7 * k), end = addDays(w, 6);
+        const days = run.forecast.days.filter((d) => d.date >= w && d.date <= end);
+        const inc = days.reduce((s, d) => s + d.events.filter((e) => e.kind === 'income').reduce((a, e) => a + Math.abs(e.amount), 0), 0);
+        const out = days.reduce((s, d) => s + d.variable + d.events.filter((e) => e.kind === 'bill').reduce((a, e) => a + Math.abs(e.amount), 0), 0);
+        flow.push({ label: dm(w), in: inc, out, fc: true, title: `Week of ${dm(w)} (forecast)` });
+      }
+    }
+  } else {
+    for (let k = 5; k >= 0; k--) { const m = shift(today.slice(0, 7), -k); const x = l.flows.get(m); flow.push({ label: MS[Number(m.slice(5)) - 1]!, in: x?.income ?? 0, out: x?.expenses ?? 0, fc: false, title: `${MN[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` }); }
+  }
+  const fcRows = flow.filter((r) => r.fc);
+  const biggestFc = fcRows.reduce<FlowRow | undefined>((b, r) => (!b || r.out > b.out ? r : b), undefined);
+
+  // ── Needs attention ──
+  const nextStep = setup.steps?.find((s: { done: boolean }) => !s.done) as { title: string; why: string; to: string } | undefined;
+  const attn = (run?.dispatch.inbox ?? []).slice(0, nextStep ? 3 : 4);
+  const attnCount = (run?.dispatch.inbox.length ?? 0) + (nextStep ? 1 : 0);
+
+  // ── Bills ──
+  const bills = calendar.filter((e) => (e.status === 'upcoming' || e.status === 'pending') && e.tone !== 'income').sort((a, b) => a.date.localeCompare(b.date));
+  const billsTotal = bills.reduce((s, b) => s + (b.amount ?? 0), 0);
+
+  // ── Spending by category ──
+  const spendRows = [...(f?.byCategory ?? [])].map(([id, v]) => ({ c: l.category.get(id)!, v })).filter((x) => x.c && SPEND_GROUPS.includes(x.c.group as (typeof SPEND_GROUPS)[number]) && x.v > 0).sort((a, b) => b.v - a.v);
+  const spendTotal = spendRows.reduce((s, x) => s + x.v, 0);
+  const spendBudget = spendCats.reduce((s, c) => s + budgetFor(l.budgets, c.id, mk), 0);
+  const top = spendRows.slice(0, 4);
+  const rest = spendRows.slice(4).reduce((s, x) => s + x.v, 0);
+
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? 'Good morning' : hour < 19 ? 'Good afternoon' : 'Good evening';
+  const ringColor = health.label === 'Good' ? 'rgb(var(--win))' : health.label === 'Fair' ? 'rgb(var(--amber))' : 'rgb(var(--loss))';
+  const C = 2 * Math.PI * 44;
 
   return (
-    <div className="fit">
-      <PageHeader title={`${MN[month - 1]} ${year}`} sub={mk === today.slice(0, 7) ? `Month so far · ${formatDateCR(today)}` : 'Month at a glance'}>
-        <button className="btn btn-sm" aria-label="Previous month" onClick={() => setMk(shift(mk, -1))}>‹</button>
-        <button className="btn btn-sm" aria-label="Next month" disabled={mk >= today.slice(0, 7)} onClick={() => setMk(shift(mk, 1))}>›</button>
-        <Link to="/settings#health" className="btn btn-sm" aria-label={`Data health: ${errors} to check`}>{errors ? <><span className="dot" style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--debt)', display: 'inline-block' }} /> {errors} to check</> : <>✓ Data healthy</>}</Link>
-        <button className="btn btn-primary btn-sm" onClick={() => qa.open()}>+ Add</button>
-      </PageHeader>
+    <div className="home">
+      <header className="home-head">
+        <div>
+          <div className="when">{DOW[new Date(`${today}T12:00:00Z`).getUTCDay()]}, {dm(today)} · All accounts</div>
+          <h1>{greet}</h1>
+        </div>
+        <div className="page-actions" role="group" aria-label="Month">
+          <button className="pill-btn" aria-label="Previous month" onClick={() => setMk(shift(mk, -1))}>‹</button>
+          <button className="pill-btn" aria-pressed={isNow} onClick={() => setMk(today.slice(0, 7))}>{isNow ? 'This month' : `${MN[month - 1]} ${year}`}</button>
+          <button className="pill-btn" aria-label="Next month" disabled={isNow} onClick={() => setMk(shift(mk, 1))}>›</button>
+          <Link className="btn btn-ink" to="/reports"><FileText size={15} aria-hidden /> Month report</Link>
+        </div>
+      </header>
 
-      <div className="kpis" data-tour="kpis">
-        <Kpi label="Income" value={f?.income ?? 0} tone="income" n={nOf('income')} />
-        <Kpi label="Expenses" value={f?.expenses ?? 0} tone="expense" n={nOf('expense') + nOf('debt_payment')} sub={f?.debtService ? `incl. ${formatMoney(f.debtService, 'CRC')} debt` : undefined} />
-        <Kpi label="Net" value={f?.net ?? 0} tone="auto" derived sub="income − expenses" />
-        <Kpi label="Saved" value={f?.saved ?? 0} tone="savings" n={nOf('savings')} sub={f?.income ? <>{(sum.savingsRate * 100).toFixed(1)}% of income · target {Math.round(target * 100)}%</> : undefined} />
-        <Kpi label="Free cash" value={f?.freeCash ?? 0} tone="auto" derived sub="net − saved" />
+      <div className="home-row">
+        <section className="home-card health span-5" aria-label="Money health">
+          <div className="health-ring" role="img" aria-label={`Money health ${health.score} of 100, ${health.label}`}>
+            <svg viewBox="0 0 104 104" aria-hidden><circle cx="52" cy="52" r="44" fill="none" stroke="rgb(var(--shadow-rgb) / .08)" strokeWidth="9" /><circle cx="52" cy="52" r="44" fill="none" stroke={ringColor} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(C * health.score) / 100} ${C}`} /></svg>
+            <span className="val"><b>{health.score}</b><small>of 100</small></span>
+          </div>
+          <div className="health-body">
+            <h2>Money health <span className={`h-tag ${health.label === 'Good' ? 'good' : health.label === 'Fair' ? 'warn' : 'bad'}`}>{health.label}</span></h2>
+            {ef && essentials > 0 && <div className="runway"><b>{ef.liquidMonths.toFixed(1)} mo</b><span>cushion at current costs<br />target {efTarget} months</span></div>}
+            <div className="health-parts">{health.parts.map((p) => <span key={p.id} className="h-tag info" title={`${p.label}: ${Math.round(p.score)} of ${p.max} points`}>{p.label} {Math.round(p.score)}/{p.max}</span>)}</div>
+            {watch.length > 0
+              ? <p className="h-watch"><b>{watch.length === 1 ? '1 thing' : `${watch.length} things`} to watch:</b> {watch.map((w) => w.title.replace(/\.$/, '')).join('; ')}.</p>
+              : <p className="h-watch">Nothing urgent. Keep logging and the Coach watches the rest.</p>}
+          </div>
+        </section>
+
+        <div className="h-tiles span-7" data-tour="kpis">
+          <Link to="/net-worth" className="h-tile green">
+            <span className="t-top">Available now<span className="t-ico"><Wallet size={15} aria-hidden /></span></span>
+            <span className="t-val">{crc(liquid)}</span>
+            <span className="t-foot">{run ? <><span className="chip-w">{shortMoney(run.safe.value)}</span> safe to spend until {dm(run.safe.until)}</> : 'in liquid accounts'}</span>
+          </Link>
+          <Link to="/reports" className="h-tile pink">
+            <span className="t-top">Spent in {MN[month - 1]}<span className="t-ico"><Flame size={15} aria-hidden /></span></span>
+            <span className="t-val">{crc(spent)}</span>
+            <span className="t-foot">{spentDelta !== undefined ? <><span className="chip-w">{spentDelta >= 0 ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}{Math.abs(spentDelta * 100).toFixed(1)}%</span> vs same day in {MS[Number(shift(mk, -1).slice(5)) - 1]}</> : `${sum.insights.length ? '' : 'no spending yet'}`}</span>
+          </Link>
+          <Link to="/debts" className="h-tile orange">
+            <span className="t-top">Owed on cards<span className="t-ico"><CreditCard size={15} aria-hidden /></span></span>
+            <span className="t-val">{crc(owed)}</span>
+            <span className="t-foot">{nextCard ? <><span className="chip-w">{nextCard.daysToDue === 0 ? 'due today' : `${nextCard.daysToDue} days`}</span> {nextCard.account.name}</> : 'no card payment due'}{usdOwed > 0 && <> · +{formatMoney(usdOwed, 'USD')}</>}</span>
+          </Link>
+        </div>
       </div>
 
-      <div className="dash-decks">
-        <Deck id="coach" label="Coach" className="d-coach" views={views([
-          ...(setup.done < setup.total ? [['setup', 'Get set up', () => <SetupChecklist />] as [string, string, () => React.ReactNode]] : []),
-          ['coach', 'Coach: top alerts', () => coach.run ? <CoachTop /> : <p className="muted">The Coach starts once you have accounts.</p>],
-          ['insights', 'What happened', () => (<div style={{ display: 'grid', gap: 8 }}>
-            <h2 className="card-h">What happened</h2>
-            {sum.insights.length === 0 ? <p className="muted" style={{ margin: 0 }}>No movements yet this month.</p> : (
-              <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none', display: 'grid', gap: 8 }}>
-                {sum.insights.map((i, k) => <li key={k} style={{ display: 'flex', gap: 8 }}><span aria-hidden style={{ color: i.tone === 'good' ? 'var(--income)' : i.tone === 'bad' ? 'var(--expense)' : 'var(--text-3)' }}>●</span><span>{i.text}</span></li>)}
-              </ul>
-            )}
-          </div>)],
-        ])} />
-
-        <Deck id="story" label="This month" className="d-story" views={views([
-          ['waterfall', 'Where the month’s money went', () => f ? <MonthWaterfall steps={monthWaterfall(f, l.category)} month={mk} /> : <p className="muted">No movements this month.</p>],
-          ['pace', 'Spending pace', () => <SpendingPace month={mk} days={dim} today={paceDay} thisMonth={cumulative(daily.byDay, mk, dim, paceDay)} lastMonth={cumulative(daily.byDay, shift(mk, -1), daysIn(shift(mk, -1)))} budget={spendBudget} label="All spending this month" />],
-          ['flow', 'Income vs expenses', () => <IncomeExpenseChart title="Income vs expenses" data={flowData} />],
-          ['freecash', 'Free cash by month', () => (<div className="deck-fill">
-            <h2 className="card-h">Free cash by month</h2>
-            <div className="chart-fill" role="img" aria-label={`Free cash after saving: ${netData.map((d) => `${d.month} ${formatMoney(d.net, 'CRC')}`).join(', ')}`}>
-              <ResponsiveContainer>
-                <BarChart data={netData} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke={grid} />
-                  <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 11 }} />
-                  <YAxis hide />
-                  <ReferenceLine y={0} stroke={axis} />
-                  <Tooltip formatter={(v: number) => formatMoney(v, 'CRC')} contentStyle={{ background: 'var(--solid-surface)', border: '1px solid var(--glass-border)', borderRadius: 12 }} cursor={{ fill: 'var(--accent-soft)' }} />
-                  <Bar dataKey="net" name="Free cash" radius={[4, 4, 4, 4]}>{netData.map((d) => <Cell key={d.month} fill={d.net >= 0 ? inc : exp} />)}</Bar>
-                </BarChart>
-              </ResponsiveContainer>
+      <div className="home-row">
+        <section className="home-card span-8" aria-label="Cash flow">
+          <div className="head">
+            <h2>Cash flow</h2>
+            <div className="h-legend"><span><i style={{ background: cIn }} />Money in</span><span><i style={{ background: cOut }} />Money out</span>{flowMode === 'weekly' && fcRows.length > 0 && <span><i className="fc" />Forecast</span>}</div>
+            <div className="segmented" role="group" aria-label="Cash flow period">
+              {(['weekly', 'monthly'] as const).map((m) => <button key={m} aria-pressed={flowMode === m} onClick={() => setFlowMode(m)}>{flowMode === m && <span className="seg-pill" />}{m === 'weekly' ? 'Weekly' : 'Monthly'}</button>)}
             </div>
-          </div>)],
-          ['calendar', 'Daily spending calendar', () => <SpendingCalendar byDay={daily.byDay} to={today} estimated={daily.estimated} weeks={30} />],
-        ])} />
+          </div>
+          <div className="flow-chart" role="img" aria-label={`Money in and out: ${flow.map((r) => `${r.title} in ${crc(r.in)}, out ${crc(r.out)}`).join('; ')}`}>
+            <ResponsiveContainer>
+              <BarChart data={flow} margin={{ top: 18, right: 4, left: 0, bottom: 0 }} barGap={4} barCategoryGap="26%">
+                <defs>
+                  <pattern id="hatch-in" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill={cIn} opacity=".18" /><line x1="0" y1="0" x2="0" y2="6" stroke={cIn} strokeWidth="2" opacity=".5" /></pattern>
+                  <pattern id="hatch-out" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill={cOut} opacity=".2" /><line x1="0" y1="0" x2="0" y2="6" stroke={cOut} strokeWidth="2" opacity=".6" /></pattern>
+                </defs>
+                <CartesianGrid vertical={false} stroke={grid} strokeDasharray="3 4" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 11 }} interval={0} />
+                <YAxis tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 11 }} width={48} tickFormatter={(v: number) => shortMoney(v)} />
+                {fcRows.length > 0 && <ReferenceArea ifOverflow="visible" x1={fcRows[0]!.label} x2={fcRows.at(-1)!.label} fill="rgb(var(--win) / .06)" stroke="rgb(var(--win) / .35)" strokeDasharray="4 4" label={{ value: 'FORECAST', position: 'insideTopRight', fill: 'rgb(var(--win))', fontSize: 10, fontWeight: 700 }} />}
+                <Tooltip formatter={(v: number, n: string) => [crc(v), n]} labelFormatter={(_, p) => (p?.[0]?.payload as FlowRow | undefined)?.title ?? ''} contentStyle={{ background: 'var(--bg-raised)', border: '1px solid var(--glass-stroke)', borderRadius: 12, fontSize: 12 }} cursor={{ fill: 'rgb(var(--shadow-rgb) / .04)' }} />
+                <Bar dataKey="in" name="Money in" radius={[6, 6, 6, 6]} maxBarSize={18}>{flow.map((r) => <Cell key={r.label} fill={r.fc ? 'url(#hatch-in)' : cIn} stroke={r.fc ? cIn : undefined} strokeDasharray={r.fc ? '3 3' : undefined} />)}</Bar>
+                <Bar dataKey="out" name="Money out" radius={[6, 6, 6, 6]} maxBarSize={18}>{flow.map((r) => <Cell key={r.label} fill={r.fc ? 'url(#hatch-out)' : cOut} stroke={r.fc ? cOut : undefined} strokeDasharray={r.fc ? '3 3' : undefined} />)}</Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          {biggestFc && biggestFc.out > 0 && <p className="small muted" style={{ margin: 0 }}>Busiest week ahead: <b>{biggestFc.title.replace(' (forecast)', '')}</b>, about {crc(biggestFc.out)} going out (bills plus your usual day-to-day spending).</p>}
+        </section>
 
-        <Deck id="upcoming" label="Coming up" className="d-up" views={views([
-          ['upcoming', 'Coming up (30 days)', () => (<div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
-            <h2 className="card-h">Coming up <span className="n">n {upcoming.length}</span></h2>
-            {pending.length > 0 && <Link to="/bills" className="btn btn-sm" style={{ justifySelf: 'start' }}><Pill tone="debt">{pending.length}</Pill> to confirm</Link>}
-            {upcoming.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing scheduled. <Link to="/bills">Add recurring items</Link>.</p> : (
-              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 8 }}>
-                {upcoming.slice(0, 6).map((u, k) => <li key={k}><Link to={u.to} style={{ display: 'grid', gap: 1, color: 'inherit', textDecoration: 'none' }}><span className="small muted">{formatDateCR(u.date).slice(0, 5)}</span><span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{u.label}</span>{u.amount !== undefined && <span className="money small">{formatMoney(u.amount, 'CRC')}</span>}</span></Link></li>)}
-              </ul>
-            )}
-            <NextDays events={calendar} today={today} />
-            <Link to="/bills" className="small">Calendar →</Link>
-          </div>)],
-          ['cards', 'Credit cards', () => <CardsWidget compact />],
-          ['debts', 'Debts', () => (<div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-            <h2 className="card-h">Debts <span className="n">n {activeDebts.length + cardSum.cards.filter((c) => c.owed > 0).length}</span></h2>
-            {cardSum.cards.filter((c) => c.owed > 0).map((c) => (
-              <div key={c.account.id} style={{ display: 'grid', gap: 3 }}>
-                <div className="small" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{c.account.name} <span className="faint">· card</span></span><span className="money">{formatMoney(c.owed, c.account.currency)}</span></div>
-                <div className="bar" role="img" aria-label={c.utilization !== undefined ? `${Math.round(c.utilization * 100)}% of the limit used` : 'credit card balance'}><span style={{ width: `${Math.min(1, c.utilization ?? c.owed / Math.max(1, ...cardSum.cards.map((x) => x.owed))) * 100}%`, background: 'var(--debt)' }} /></div>
-              </div>
-            ))}
-            {activeDebts.length === 0 && !cardSum.cards.some((c) => c.owed > 0) ? <Pill tone="income">No active debts</Pill> : activeDebts.map((d) => {
-              const st = debtStatus(d, l.transactions);
-              const pct = Math.max(0, Math.min(1, 1 - st.balance / d.originalAmount));
-              return (
-                <div key={d.id} style={{ display: 'grid', gap: 3 }}>
-                  <div className="small" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span>{d.creditor}</span><span className="money">{formatMoney(st.balance, 'CRC')}</span></div>
-                  <div className="bar" role="img" aria-label={`${Math.round(pct * 100)}% paid`}><span style={{ width: `${pct * 100}%`, background: 'var(--debt)' }} /></div>
-                </div>
-              );
-            })}
-            <Link to="/debts" className="small">Payoff plans →</Link>
-          </div>)],
-        ])} />
-
-        <Deck id="spend" label="Spending" className="d-spend" views={views([
-          ['where', 'Where it went', () => (<div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
-            <h2 className="card-h">Where it went</h2>
-            {ranking.length === 0 ? <p className="muted small" style={{ margin: 0 }}>No spending yet.</p> : (
-              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 8 }} aria-label="Top categories this month">
-                {ranking.map((x) => (
-                  <li key={x.c.id} style={{ display: 'grid', gap: 3 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }} className="small"><span>{x.c.name}{x.c.discretionary && <span className="muted"> · avoidable</span>}</span><span className="money">{formatMoney(x.v, 'CRC')}</span></div>
-                    <div className="bar" aria-hidden><span style={{ width: `${(x.v / maxRank) * 100}%`, background: 'var(--chart-1)' }} /></div>
+        <section className="home-card span-4" aria-label="Needs attention">
+          <div className="head"><h2>Needs attention {attnCount > 0 && <span className="h-count">{attnCount}</span>}</h2><Link to="/coach">View all</Link></div>
+          {attn.length === 0 && !nextStep ? <p className="muted small" style={{ margin: 0 }}>Nothing needs you right now.</p> : (
+            <ul className="attn">
+              {nextStep && <li><span className="ico info"><ListChecks size={16} aria-hidden /></span><span><b>{nextStep.title}</b><small>{nextStep.why}</small></span><Link className="btn btn-sm btn-ink" to={nextStep.to}>Set up</Link></li>}
+              {attn.map((i, k) => {
+                const ic = ICON[i.severity];
+                const p = (i.action?.payload ?? {}) as Record<string, unknown>;
+                const to = i.action?.kind === 'open' && typeof p.to === 'string' ? p.to : `/coach`;
+                const label = i.action?.kind === 'open' ? i.action.label : 'Review';
+                return (
+                  <li key={i.dedupeKey}>
+                    <span className={`ico ${ic.tone}`}><ic.Icon size={16} aria-hidden /></span>
+                    <span><b title={i.title}>{i.title}</b><small title={i.body}>{i.body}</small></span>
+                    <button className={`btn btn-sm ${k === 0 && !nextStep ? 'btn-ink' : ''}`} onClick={() => nav(to)}>{label.length > 16 ? 'Review' : label}</button>
                   </li>
-                ))}
-              </ul>
-            )}
-          </div>)],
-          ['budget', 'Budget health', () => (<div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
-            <h2 className="card-h">Budget health</h2>
-            {budgetRows.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Set budgets in Budget → Categories.</p> : budgetRows.map((x) => (
-              <div key={x.r.category.id} style={{ display: 'grid', gap: 3 }}>
-                <div className="small" style={{ display: 'flex', justifyContent: 'space-between' }}><span>{x.r.category.name}</span><span className="money" style={{ color: x.pct > 1 ? 'var(--expense)' : undefined }}>{formatMoney(x.spent, 'CRC')} · {Math.round(x.pct * 100)}%</span></div>
-                <div className="bar" aria-hidden><span style={{ width: `${Math.min(1, x.pct) * 100}%`, background: x.pct > 1 ? 'var(--expense)' : x.pct >= 0.8 ? 'var(--debt)' : 'var(--income)' }} /></div>
-              </div>
-            ))}
-            <Link to="/tracker" className="small">Budget →</Link>
-          </div>)],
-          ['groups', 'Spending by group', () => <GroupDonut title="Spending by group" data={groups} />],
-        ])} />
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
 
-        <Deck id="wealth" label="Wealth" className="d-wealth" views={views([
-          ['networth', 'Net worth', () => (<div className="deck-fill">
-            <h2 className="card-h">Net worth</h2>
-            {current ? <>
-              <Money amount={current.netWorth} size={26} weight={800} tone="auto" />
-              <div className="chart-fill" role="img" aria-label="Net worth trend this year">
-                <ResponsiveContainer><LineChart data={nw.map((s) => ({ m: s.month, v: s.netWorth }))}><Line dataKey="v" stroke={c1} strokeWidth={2} dot={false} /><YAxis hide domain={['auto', 'auto']} /></LineChart></ResponsiveContainer>
-              </div>
-              {ef && essentials > 0 && <div className="small">Emergency fund <b>{ef.liquidMonths.toFixed(1)}</b> / {efTarget} months liquid</div>}
-              <Link to="/net-worth" className="small">Balance sheet →</Link>
-            </> : <p className="muted small">No data.</p>}
-          </div>)],
-        ])} />
+      <div className="home-row">
+        <section className="home-card span-7" aria-label="Upcoming bills">
+          <div className="head"><h2>Upcoming bills <span className="small muted" style={{ fontWeight: 500 }}>{crc(billsTotal)} due in the next 14 days</span></h2><Link to="/calendar">View all</Link></div>
+          {bills.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing due in the next two weeks.</p> : (
+            <table className="h-bills">
+              <thead><tr><th>What</th><th>Due</th><th className="num">Amount</th><th style={{ textAlign: 'right' }}>Status</th></tr></thead>
+              <tbody>
+                {bills.slice(0, 5).map((b, k) => {
+                  const S = SOURCE[b.source];
+                  const st = b.status === 'pending' ? { t: 'To confirm', c: 'warn' } : { t: S.status, c: b.source === 'card' ? 'info' : 'good' };
+                  return (
+                    <tr key={k} onClick={() => nav(b.to)} style={{ cursor: 'pointer' }}>
+                      <td><Link to={b.to} className="what" style={{ color: 'inherit', textDecoration: 'none' }}><span className="b-ico"><S.Icon size={15} aria-hidden /></span><span><b>{b.title}</b><small>{S.label}</small></span></Link></td>
+                      <td>{b.date === today ? 'Today' : dm(b.date)}</td>
+                      <td className="num">{b.amount !== undefined ? crc(b.amount) : '—'}</td>
+                      <td style={{ textAlign: 'right' }}><span className={`h-tag ${st.c}`}><i />{st.t}</span></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section className="home-card span-5" aria-label="Spending by category">
+          <div className="head"><h2>Spend by category</h2><span className="small muted">{MN[month - 1]}</span></div>
+          <div className="spend-total"><b>{crc(spendTotal)}</b>{spendBudget > 0 && <span className={`h-tag ${spendTotal <= spendBudget ? 'good' : 'bad'}`}>{crc(Math.abs(spendBudget - spendTotal))} {spendTotal <= spendBudget ? 'under budget' : 'over budget'}</span>}</div>
+          {spendTotal > 0 && (
+            <div className="h-stack" role="img" aria-label={`Split: ${top.map((x) => `${x.c.name} ${Math.round((x.v / spendTotal) * 100)}%`).join(', ')}${rest ? `, everything else ${Math.round((rest / spendTotal) * 100)}%` : ''}`}>
+              {top.map((x, k) => <span key={x.c.id} style={{ flex: x.v, background: `var(--cat-${k + 1})` }} />)}
+              {rest > 0 && <span style={{ flex: rest, background: 'var(--cat-5)' }} />}
+            </div>
+          )}
+          <ul className="h-cats">
+            {top.map((x, k) => {
+              const b = budgetFor(l.budgets, x.c.id, mk);
+              const pct = b > 0 ? x.v / b : undefined;
+              const st = pct === undefined ? { t: 'No budget', c: '' } : pct > 1 ? { t: `${Math.round((pct - 1) * 100)}% over`, c: 'over' } : pct >= 0.9 ? { t: 'On budget', c: '' } : { t: `${Math.round((1 - pct) * 100)}% under`, c: 'under' };
+              return (<li key={x.c.id}><i style={{ background: `var(--cat-${k + 1})` }} /><Link to={`/transactions?month=${mk}&cat=${x.c.id}`}>{x.c.name}</Link><span className={`st ${st.c}`}>{st.t}</span><span className="amt">{crc(x.v)}</span></li>);
+            })}
+            {rest > 0 && <li><i style={{ background: 'var(--cat-5)' }} /><Link to="/tracker">Everything else</Link><span className="st">{spendRows.length - 4} categories</span><span className="amt">{crc(rest)}</span></li>}
+            {top.length === 0 && <li style={{ display: 'block' }} className="muted small">No spending yet this month.</li>}
+          </ul>
+        </section>
       </div>
     </div>
   );
 }
 
-const KPI_HELP: Record<string, string> = {
-  Income: 'Salary and any other money that came in this month.',
-  Expenses: 'Everything you paid this month, including debt and card payments counted as spending. Moving money to savings is not an expense.',
-  Net: 'Income minus expenses: what was left before saving.',
-  Saved: 'Money you moved into savings this month, minus what you took out of savings.',
-  'Free cash': 'Net minus saved. Negative means you spent or saved more than you earned this month, so it came from money you already had or from credit.',
+const ICON: Record<Severity, { Icon: typeof Info; tone: string }> = {
+  critical: { Icon: AlertOctagon, tone: 'bad' }, warning: { Icon: AlertTriangle, tone: 'warn' },
+  heads_up: { Icon: Lightbulb, tone: 'info' }, info: { Icon: Info, tone: 'info' }, win: { Icon: Trophy, tone: 'good' },
 };
-function Kpi({ label, value, tone, sub, n, derived }: { label: string; value: number; tone: 'income' | 'expense' | 'savings' | 'auto'; sub?: React.ReactNode; n?: number; derived?: boolean }) {
-  return (
-    <Glass pad={14} className="stat">
-      <span className="stat-label">{label}{derived && <span className="derived" style={{ textTransform: 'none', letterSpacing: 0 }}>· derived</span>}{KPI_HELP[label] && <InfoTip text={KPI_HELP[label]!} label={`About ${label}`} />}{n !== undefined && <span className="n" style={{ marginLeft: 'auto' }}>n {n}</span>}</span>
-      <Money amount={value} size={24} weight={650} tone={tone} />
-      {sub && <span className="stat-cap">{sub}</span>}
-    </Glass>
-  );
-}
-
-/** The next 4 weeks as a small grid that takes the card's spare height: a dot per scheduled item. */
-function NextDays({ events, today }: { events: { date: string; tone: string; title: string; amount?: number; status: string }[]; today: string }) {
-  const days = Array.from({ length: 28 }, (_, i) => addDays(today, i));
-  const by = new Map<string, typeof events>();
-  for (const e of events) if (e.status !== 'posted' && e.status !== 'skipped') by.set(e.date, [...(by.get(e.date) ?? []), e]);
-  const tone = (t: string) => (t === 'income' ? 'var(--income)' : t === 'savings' ? 'var(--savings)' : t === 'info' ? 'var(--text-faint)' : 'var(--debt)');
-  return (
-    <div className="nextdays" role="img" aria-label={`Next 4 weeks: ${[...by.entries()].map(([d, es]) => `${d.slice(8)} ${es.map((e) => e.title).join(', ')}`).join('; ') || 'nothing scheduled'}`}>
-      {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="nd-dow">{d}</span>)}
-      {Array.from({ length: (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7 }, (_, i) => <span key={`x${i}`} />)}
-      {days.map((d) => {
-        const es = by.get(d) ?? [];
-        return (
-          <span key={d} className={`nd-day ${d === today ? 'today' : ''}`} title={es.map((e) => `${e.title}${e.amount ? ` ${formatMoney(e.amount, 'CRC')}` : ''}`).join('\n') || undefined}>
-            <span>{Number(d.slice(8))}</span>
-            <span className="nd-dots">{es.slice(0, 3).map((e, k) => <i key={k} style={{ background: tone(e.tone) }} />)}</span>
-          </span>
-        );
-      })}
-    </div>
-  );
-}
+const SOURCE: Record<'recurring' | 'tasa_cero' | 'debt' | 'card' | 'self_loan', { Icon: typeof Info; label: string; status: string }> = {
+  recurring: { Icon: Repeat, label: 'Recurring', status: 'Scheduled' },
+  tasa_cero: { Icon: ShoppingBag, label: 'Tasa Cero cuota', status: 'Scheduled' },
+  debt: { Icon: Landmark, label: 'Debt payment', status: 'Planned' },
+  card: { Icon: CreditCard, label: 'Card payment', status: 'Card due' },
+  self_loan: { Icon: PiggyBank, label: 'Pay yourself back', status: 'Planned' },
+};

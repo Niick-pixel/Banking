@@ -4,6 +4,8 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import './design/tokens.css';
 import './app/shell.css';
 import './design/themes.css';
+import '@fontsource-variable/plus-jakarta-sans';
+import './design/studio.css';
 import { ThemeProvider } from './app/theme';
 import Shell from './app/Shell';
 import { QuickAddProvider } from './app/QuickAdd';
