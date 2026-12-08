@@ -13,7 +13,8 @@ import { guessCategory } from '../coach/autocat';
 import type { RateSource } from '../fx/rates';
 import { cuotaFirstDefault, todayISO } from '../lib/dates';
 import { TransactionSchema, type FxInfo, type Side, type Transaction } from '../domain/schemas';
-import { lastAuditId, newId, saveAccount, saveCategory, saveInstallmentPlan, saveProduct, saveTransaction, undoAudit } from '../db/repo';
+import { ensureLentAccount } from '../routes/Lending';
+import { lastAuditId, newId, saveLending, saveAccount, saveCategory, saveInstallmentPlan, saveProduct, saveTransaction, undoAudit } from '../db/repo';
 import { restock, stockOf, unitsSold } from '../domain/inventory';
 import { ProductSchema, type Account, type Category } from '../domain/schemas';
 
@@ -99,7 +100,14 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   // Sale: a product from the inventory. Only products in stock are offered (the one being edited counts its own units back).
   const [productId, setProductId] = useState(edit?.productId ?? (edit?.tags.includes('sale') ? OTHER : startProduct ?? ''));
   const other = productId === OTHER;
+  // Split: part of this purchase was for someone else (e.g. your girlfriend pays half by owing you less).
+  const [splitWith, setSplitWith] = useState('');
+  const [shareRaw, setShareRaw] = useState('');
+  const [newPerson, setNewPerson] = useState('');
   const [invProduct, setInvProduct] = useState('');
+  const share = parseAmountInput(shareRaw, 'CRC') ?? 0;
+  const splitDebts = l.debts.filter((d) => d.status !== 'paid' && d.kind === 'family');
+  const splitPeople = [...new Set(l.lendings.filter((x) => x.status === 'open').map((x) => x.person.trim()))];
   const [invQty, setInvQty] = useState(1);
   const [qty, setQty] = useState(edit?.qty ?? 1);
   const [debtId, setDebtId] = useState(edit?.kind === 'debt_payment' ? edit.debtId : l.debts.find((d) => d.status === 'active')?.id ?? '');
@@ -249,7 +257,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
     const f = keySide(from), t = keySide(to);
     let tx: unknown;
     switch (kind) {
-      case 'expense': tx = { ...base, kind, from: f, amount, categoryId: categoryId || undefined }; break;
+      case 'expense': tx = { ...base, kind, from: f, amount: splitWith && share ? amount - share : amount, categoryId: categoryId || undefined, linkId: splitWith && share ? (edit?.linkId ?? newId()) : edit?.linkId }; break;
       case 'income': tx = { ...base, kind, to: f, amount, categoryId }; break;
       case 'sale': tx = other ? { ...base, kind: 'income', to: f, amount, categoryId: (await salesCategory(l.categories)).id, tags: [...new Set([...base.tags, 'sale'])] } : { ...base, kind: 'income', to: f, amount, categoryId: (await salesCategory(l.categories)).id, productId, qty, costEach: edit?.productId === productId && edit?.costEach !== undefined ? edit.costEach : product ? product.unitCost + product.shipping : undefined, description: base.description || product?.name || '' }; break;
       case 'transfer': tx = { ...base, kind, from: f, to: t, amount }; break;
@@ -271,10 +279,33 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
       const msg = parsed.error.issues.map((i) => (i.path.join('.') === 'categoryId' ? 'Pick a category' : i.path[0] === 'debtId' ? 'Pick a debt' : i.message)).join(' · ');
       setError(msg); return;
     }
+    if (splitWith && share && kind === 'expense') {
+      if (share >= amount) { setError('Their part must be less than the total'); return; }
+      if (splitWith === 'lend:new' && !newPerson.trim()) { setError('Who is the other part for?'); return; }
+    }
     await saveTransaction(parsed.data);
+    if (kind === 'expense' && splitWith && share && f) {
+      const t0 = parsed.data;
+      const what = description.trim() || l.category.get(categoryId)?.name || 'shared purchase';
+      const now2 = Date.now();
+      const common = { id: newId(), date, dateEstimated: false, currency: 'CRC' as const, tags: ['split'], notes: '', linkId: t0.linkId, createdAt: now2, updatedAt: now2 };
+      if (splitWith.startsWith('debt:')) {
+        // Their half pays down what you owe them: a debt payment made with this same card/account.
+        const d = l.debts.find((x) => x.id === splitWith.slice(5))!;
+        const cat = d.categoryId ?? l.categories.find((c) => c.group === 'Debt Service' && !c.archived)?.id;
+        await saveTransaction(TransactionSchema.parse({ ...common, kind: 'debt_payment', from: f, amount: share, debtId: d.id, categoryId: cat, interestPortion: 0, description: `${d.creditor.split(/\s[-–]\s/)[0]}'s part: ${what}` }));
+      } else {
+        // They'll pay you back: it goes to Money I lent.
+        const person = splitWith === 'lend:new' ? newPerson.trim() : splitWith.slice(5);
+        const rec = await ensureLentAccount(l.accounts);
+        let lending = l.lendings.find((x) => x.status === 'open' && x.person.trim().toLowerCase() === person.toLowerCase());
+        if (!lending) { lending = { id: newId(), person, description: 'Shared purchases', currency: 'CRC', lentOn: date, status: 'open', notes: '', createdAt: now2, updatedAt: now2 }; await saveLending(lending); }
+        await saveTransaction(TransactionSchema.parse({ ...common, kind: 'transfer', from: f, to: { accountId: rec.id }, amount: share, lendingId: lending.id, description: `${person}'s part: ${what}` }));
+      }
+    }
     const auditId = await lastAuditId();
     if (again) {
-      setAmountRaw(''); setUsdRaw(''); setDescription(''); setCategoryId(''); setProductId(''); setQty(1); lastFill.current = '';
+      setAmountRaw(''); setUsdRaw(''); setDescription(''); setCategoryId(''); setProductId(''); setQty(1); lastFill.current = ''; setSplitWith(''); setShareRaw('');
       setToast({ msg: `Saved ${formatMoney(amount, 'CRC')}${fx ? ` (${formatMoney(fx.amount as Minor, 'USD')})` : ''}`, auditId });
       amountRef.current?.focus();
     } else onDone();
@@ -395,6 +426,22 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
             <label htmlFor="qa-desc">Description <InfoTip text="A few words to recognise it later, like the shop. It also teaches the app which category to suggest." /></label>
             <input id="qa-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Walmart, Uber, rent…" />
           </div>
+          {kind === 'expense' && (
+            <div className="qa-split group">
+              <ChipGroup<string> size="sm" label="Part of it was for…" value={splitWith || null} allowNone onChange={(v) => { setSplitWith(v ?? ''); if (v && !shareRaw && amount) setShareRaw(String(Math.round(amount / 2) / 100)); }}
+                info="The card or account is still charged the FULL amount and you pay all of it. This only changes who the money was for: 'Owe less' lowers what you owe that person by their part (no cash moves); 'owes me' adds their part to Money I lent. Your budget counts only your part."
+                options={[...splitDebts.map((d) => ({ value: `debt:${d.id}`, label: `Owe less to ${d.creditor.split(/\s[-–]\s/)[0]}` })), ...splitPeople.map((p) => ({ value: `lend:${p}`, label: `${p} owes me` })), { value: 'lend:new', label: 'Someone else owes me' }]} />
+              {splitWith && (
+                <div className="qa-split-row">
+                  {splitWith === 'lend:new' && <input className="input" aria-label="Who" placeholder="Name" value={newPerson} onChange={(e) => setNewPerson(e.target.value)} />}
+                  <label className="small" htmlFor="qa-share">Their part</label>
+                  <input id="qa-share" className="input" inputMode="decimal" value={shareRaw} onChange={(e) => setShareRaw(e.target.value)} placeholder="half" />
+                  <button type="button" className="btn btn-sm btn-ghost" disabled={!amount} onClick={() => amount && setShareRaw(String(Math.round(amount / 2) / 100))}>½</button>
+                  {amount && share ? <span className="small faint">You: {formatMoney(amount - share, 'CRC')}</span> : null}
+                </div>
+              )}
+            </div>
+          )}
           <div className="qa-context group">
             <span className="label">Context</span>
             {similar.length ? <span className="small">“{description.trim()}” before: <b>{similar.length}</b> time{similar.length > 1 ? 's' : ''} · avg {formatMoney(simAvg, 'CRC')} · last {similar[0]!.date.split('-').reverse().join('/')} <span className="n">n {similar.length}</span></span>
@@ -514,6 +561,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
             <span className="label">This movement</span>
             <span className="qa-big money" style={{ color: kind === 'income' || kind === 'sale' ? 'var(--income)' : kind === 'expense' ? 'var(--expense)' : kind === 'savings' ? 'var(--savings)' : kind === 'debt_payment' ? 'var(--debt)' : 'var(--text)' }}>{amount ? formatMoney(amount, 'CRC') : '₡—'}</span>
             <span className="small faint">{kindLabel} · {date.split('-').reverse().join('/')} · {plc.find((p) => p.key === from)?.label ?? '—'}{(kind === 'transfer' || kind === 'savings') && to ? ` → ${plc.find((p) => p.key === to)?.label}` : ''}</span>
+            {kind === 'expense' && splitWith && share && amount ? <span className="small">Charged in full to {plc.find((p) => p.key === from)?.label ?? 'the account'}: <b className="money">{formatMoney(amount, 'CRC')}</b> · your spending <b className="money">{formatMoney(amount - share, 'CRC')}</b> · {splitWith.startsWith('debt:') ? `${formatMoney(share, 'CRC')} off what you owe` : `${formatMoney(share, 'CRC')} owed to you`}</span> : null}
             <span className="small faint">{kind === 'investment' ? 'Into Resale stock · not spending' : kind === 'sale' ? (product ? `${qty} × ${product.name}` : other ? 'Not in inventory' : 'No product yet') : categoryId ? l.category.get(categoryId)?.name : kind === 'transfer' ? 'No category · derived' : 'No category yet'}</span>
             {kind === 'sale' && product && amount ? <span className="small">Profit <b className="money" style={{ color: 'var(--income)' }}>{formatMoney(amount - (product.unitCost + product.shipping) * qty, 'CRC')}</b> <span className="derived">· price − cost − shipping</span></span> : null}
             {kind === 'tasa_cero' && amount ? <span className="small">{months} cuotas of <b className="money">{formatMoney(Math.round(amount / months), 'CRC')}</b> <span className="derived">· derived</span>, {firstCharge.split('-').reverse().join('/')} to {(() => { const [y, m, d] = firstCharge.split('-').map(Number) as [number, number, number]; const i = y * 12 + m - 1 + months - 1; return `${String(d).padStart(2, '0')}/${String((i % 12) + 1).padStart(2, '0')}/${Math.floor(i / 12)}`; })()}</span> : null}
