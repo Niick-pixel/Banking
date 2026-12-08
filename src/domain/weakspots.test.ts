@@ -81,3 +81,20 @@ describe('card stacking', () => {
     expect(r.cardShare).toBeCloseTo(79 / 179, 5);
   });
 });
+
+describe('things you did not need', () => {
+  it('adds up items flagged "didn\'t need it" per month and lists the top ones', () => {
+    const t = (date: string, splits: { categoryId: string; amount: number; note?: string; unneeded?: boolean }[]): Transaction => ({ ...ex(date, 'groc', 0), amount: splits.reduce((s, x) => s + x.amount, 0), categoryId: undefined, splits } as Transaction);
+    const txs = [
+      t('2026-10-05', [{ categoryId: 'groc', amount: 3_000_000 }, { categoryId: 'pers', amount: 250_000, note: 'Candies', unneeded: true }]),
+      t('2026-10-20', [{ categoryId: 'groc', amount: 2_000_000 }, { categoryId: 'pers', amount: 300_000, note: 'candies', unneeded: true }, { categoryId: 'pers', amount: 800_000, note: 'Energy drinks', unneeded: true }]),
+      t('2026-11-12', [{ categoryId: 'groc', amount: 1_000_000 }, { categoryId: 'pers', amount: 100_000, note: 'Chips', unneeded: true }]),
+    ];
+    const r = weakSpots({ transactions: txs, categories: cats, budgets: [], today: '2026-11-12' });
+    expect(r.unneeded.months.at(-1)).toEqual({ month: '2026-10', amount: 1_350_000 });
+    expect(r.unneeded.thisMonth).toBe(100_000);
+    expect(r.unneeded.top.map((x) => [x.name, x.amount, x.count])).toEqual([['Energy drinks', 800_000, 1], ['Candies', 550_000, 2]]);
+    // An item is classified by its own name, not the receipt's description.
+    expect(r.areas.find((a) => a.areaId === 'groceries')).toBeDefined();
+  });
+});

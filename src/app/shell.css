@@ -913,3 +913,15 @@ h2 { font-size: 15px; }
 .qa-split { display: grid; gap: 6px; }
 .qa-split-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .qa-split-row .input { width: 120px; height: 32px; }
+/* Quick Add → items */
+.qa-grid.has-items { grid-template-rows: minmax(0, 1fr) auto; }
+.qa-items { grid-column: 1 / -1; display: grid; gap: 8px; max-height: 260px; min-height: 0; }
+.qa-items-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.qa-items-rows { display: grid; gap: 6px; overflow-y: auto; min-height: 0; }
+.qa-item { display: grid; grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.4fr) auto auto; gap: 6px; align-items: center; }
+.qa-item .input { height: 32px; }
+.qa-item .input.num { text-align: right; }
+.qa-item.unneeded .input:first-child { border-color: rgb(var(--loss) / .5); }
+.qa-item-flag { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; white-space: nowrap; }
+.qa-items-foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.qa-items-toggle { justify-self: start; }

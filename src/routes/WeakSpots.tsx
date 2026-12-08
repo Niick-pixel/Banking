@@ -68,6 +68,7 @@ export default function WeakSpots() {
       <div className="ws-grid fill">
         <div className="scroll-box ws-list" tabIndex={0} aria-label="Your cards and spending areas, weakest first">
           {hasCards && <CardsPanel c={cards} />}
+          <UnneededPanel u={r.unneeded} />
           <div className="ws-list-head">
             <span className="small muted">{flagged.length ? `${flagged.filter((a) => a.level === 'weak').length} weak spots, ${flagged.filter((a) => a.level === 'watch').length} to watch` : 'No weak spots: nothing is clearly above your normal or your budgets.'}</span>
             <button className="btn btn-ghost btn-sm" onClick={() => setShowAll((x) => !x)}>{showAll ? 'Only flagged' : `All ${r.areas.length} areas`}</button>
@@ -125,6 +126,27 @@ function AreaCard({ a, onCap, onSee, canCap }: { a: AreaResult; onCap: () => voi
           </span>
         </div>
       )}
+    </Glass>
+  );
+}
+
+/** Items you flagged "didn't need it" when breaking down a purchase (Add → Break it down into items). */
+function UnneededPanel({ u }: { u: ReturnType<typeof weakSpots>['unneeded'] }) {
+  const any = u.perMonth > 0 || u.thisMonth > 0;
+  const max = Math.max(1, ...u.months.map((m) => m.amount), u.thisMonth);
+  return (
+    <Glass strong pad={14} className="ws-card" role="region" aria-label="Things you didn't need">
+      <div className="ws-card-head"><b className="ws-name">🍬 Things you didn't need</b><InfoTip text="When you add a purchase, tap 'Break it down into items' and mark the extras (candies, snacks, impulse buys) as 'Didn't need it'. They're counted here and the Coach warns you when they add up." /></div>
+      {!any ? <p className="small muted" style={{ margin: 0 }}>Nothing flagged yet. Next time you log a supermarket or store run, use <b>Break it down into items</b> in Add and mark what you didn't need.</p> : (<>
+        <p className="ws-headline"><b className="money" style={{ color: 'var(--expense)' }}>{crc(u.thisMonth)}</b> this month{u.perMonth > 0 && <> · <b className="money">{crc(u.perMonth)}</b> a month lately = <b className="money">{crc(u.perMonth * 12)}</b> a year</>}.</p>
+        <div className="ws-body">
+          <div className="ws-spark" role="img" aria-label={`Didn't need, per month: ${u.months.map((m) => `${MS[Number(m.month.slice(5)) - 1]} ${crc(m.amount)}`).join(', ')}`}>
+            {u.months.map((m) => <span key={m.month} className="ws-bar over" title={`${MS[Number(m.month.slice(5)) - 1]}: ${crc(m.amount)}`}><span style={{ height: `${(m.amount / max) * 100}%` }} /><em>{MS[Number(m.month.slice(5)) - 1]}</em></span>)}
+            <span className="ws-bar over proj" title={`This month so far: ${crc(u.thisMonth)}`}><span style={{ height: `${(u.thisMonth / max) * 100}%` }} /><em>now</em></span>
+          </div>
+          <div className="ws-why">{u.top.length > 0 && <p className="small" style={{ margin: 0 }}><span className="faint">Most often: </span>{u.top.map((t, i) => <span key={t.name}>{i ? ' · ' : ''}{t.name} <span className="faint">{crc(t.amount)} ({t.count}×)</span></span>)}</p>}</div>
+        </div>
+      </>)}
     </Glass>
   );
 }

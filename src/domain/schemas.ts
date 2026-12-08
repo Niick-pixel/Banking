@@ -90,7 +90,8 @@ export type Category = z.infer<typeof CategorySchema>;
 export const Side = z.object({ accountId: Id, potId: Id.optional() });
 export type Side = z.infer<typeof Side>;
 
-export const SplitSchema = z.object({ categoryId: Id, amount: PositiveMinor, note: z.string().optional() });
+/** One line of an itemized purchase. `note` is the item (e.g. "candies"); `unneeded` flags it as something you didn't need. */
+export const SplitSchema = z.object({ categoryId: Id, amount: PositiveMinor, note: z.string().optional(), unneeded: z.boolean().optional() });
 
 /** The original foreign-currency amount of a movement saved in colones, and the rate used. */
 export const FxInfoSchema = z.object({
