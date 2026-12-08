@@ -11,9 +11,9 @@ import { reducedMotion, SPRING } from '../design/motion';
  * window: the body scrolls inside its own box only when it truly can't fit.
  * Esc closes, asking first when something was entered (`dirty`).
  */
-export function Sheet({ open, onClose, title, caption, actions, strip, footer, children, wide, dirty }: {
+export function Sheet({ open, onClose, title, caption, actions, strip, footer, children, wide, xl, dirty }: {
   open: boolean; onClose: () => void; title: string; caption?: ReactNode; actions?: ReactNode; strip?: ReactNode; footer?: ReactNode;
-  children: ReactNode; wide?: boolean; dirty?: boolean;
+  children: ReactNode; wide?: boolean; /** Extra large: the Add-a-movement window. */ xl?: boolean; dirty?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const dirtyRef = useRef(dirty);
@@ -41,7 +41,7 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
           <motion.div className="sheet-scrim" onClick={tryClose} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: rm ? { duration: 0.1 } : SPRING.soft }} exit={{ opacity: 0, transition: { duration: 0.13 } }} />
           <motion.div
             ref={ref} role="dialog" aria-modal="true" aria-label={title}
-            className={`panel sheet ${wide ? 'sheet-wide' : ''}`}
+            className={`panel sheet ${wide || xl ? 'sheet-wide' : ''} ${xl ? 'sheet-xl' : ''}`}
             initial={rm ? { opacity: 0 } : { y: 10, opacity: 0 }}
             animate={{ y: 0, opacity: 1, transition: rm ? { duration: 0.1 } : SPRING.soft }}
             exit={rm ? { opacity: 0 } : { y: -6, opacity: 0, transition: { duration: 0.14 } }}

@@ -59,6 +59,7 @@ I'm not recommending native SwiftUI. You live on Windows, and the web version ca
 29. ✅ **v0.13.4: clearer loan fund card**: "Already saved for it" / "Still to save", and a line spelling out owed = already saved + still to save (not extra debt).
 30. ✅ **v0.13.5: part of a purchase was for someone else**: on an expense, "Part of it was for…" → "Owe less to <creditor>" (their part becomes a debt payment made with the same card/account, no cash moves) or "<person> owes me" (their part goes to Money I lent). The card is still charged the full amount; only your part counts as spending.
 31. ✅ **v0.13.6: itemized purchases + "didn't need it"**: Add → "Break it down into items" (name, amount, own category, "Didn't need it"); the rest stays in the main category; saved as splits. Weak spots shows "Things you didn't need" (this month, per month, top items) and classifies items by their own names; Coach R23 warns when they add up.
+32. ✅ **v0.13.7: bigger, detailed Add window**: up to 1480×820, columns scroll instead of cutting off; "Part of it was for…" moves next to the accounts; "This movement" shows a full breakdown (charged, their part, your spending, each item, rest, didn't need).
 12. **Windows desktop**: Tauri installer, signed OTA updates, data vault in a cloud-synced folder. See `DESKTOP_PLAN.md` (D1–D6).
 
 ## Workbook findings & open questions

@@ -405,7 +405,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   );
 
   return (
-    <Sheet open={open} onClose={onDone} wide dirty={dirty} title={edit ? 'Edit movement' : 'Add a movement'} caption={kindLabel}
+    <Sheet open={open} onClose={onDone} wide xl dirty={dirty} title={edit ? 'Edit movement' : 'Add a movement'} caption={kindLabel}
       actions={<span className="small faint key-hint" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><kbd>Tab</kbd> next <kbd>1–9</kbd> pick <kbd>Esc</kbd> close</span>}
       strip={strip} footer={footer}>
       {!l.accounts.length ? <p className="muted">Add an account or import your workbook first.</p> : (
@@ -450,22 +450,6 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
           </div>
           {kind === 'expense' && !showItems && (
             <button type="button" className="btn btn-sm qa-items-toggle" onClick={() => { setShowItems(true); if (!items.length) setItems([{ id: newId(), name: '', raw: '', cat: '', unneeded: true }]); }}>＋ Break it down into items <span className="small faint">(flag what you didn't need)</span></button>
-          )}
-          {kind === 'expense' && (
-            <div className="qa-split group">
-              <ChipGroup<string> size="sm" label="Part of it was for…" value={splitWith || null} allowNone onChange={(v) => { setSplitWith(v ?? ''); if (v && !shareRaw && amount) setShareRaw(String(Math.round(amount / 2) / 100)); }}
-                info="The card or account is still charged the FULL amount and you pay all of it. This only changes who the money was for: 'Owe less' lowers what you owe that person by their part (no cash moves); 'owes me' adds their part to Money I lent. Your budget counts only your part."
-                options={[...splitDebts.map((d) => ({ value: `debt:${d.id}`, label: `Owe less to ${d.creditor.split(/\s[-–]\s/)[0]}` })), ...splitPeople.map((p) => ({ value: `lend:${p}`, label: `${p} owes me` })), { value: 'lend:new', label: 'Someone else owes me' }]} />
-              {splitWith && (
-                <div className="qa-split-row">
-                  {splitWith === 'lend:new' && <input className="input" aria-label="Who" placeholder="Name" value={newPerson} onChange={(e) => setNewPerson(e.target.value)} />}
-                  <label className="small" htmlFor="qa-share">Their part</label>
-                  <input id="qa-share" className="input" inputMode="decimal" value={shareRaw} onChange={(e) => setShareRaw(e.target.value)} placeholder="half" />
-                  <button type="button" className="btn btn-sm btn-ghost" disabled={!amount} onClick={() => amount && setShareRaw(String(Math.round(amount / 2) / 100))}>½</button>
-                  {amount && share ? <span className="small faint">You: {formatMoney(amount - share, 'CRC')}</span> : null}
-                </div>
-              )}
-            </div>
           )}
           <div className="qa-context group">
             <span className="label">Context</span>
@@ -582,11 +566,36 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
             </div>
             {!accounts.some((p) => l.account.get(p.key.split('|')[0]!)?.type === 'credit_card') && <p className="small" style={{ margin: 0, color: 'var(--debt)' }}>Add your card first in Debts & cards → Balance check-in.</p>}
           </>)}
+          {kind === 'expense' && (
+            <div className="qa-split group">
+              <ChipGroup<string> size="sm" label="Part of it was for…" value={splitWith || null} allowNone onChange={(v) => { setSplitWith(v ?? ''); if (v && !shareRaw && amount) setShareRaw(String(Math.round(amount / 2) / 100)); }}
+                info="The card or account is still charged the FULL amount and you pay all of it. This only changes who the money was for: 'Owe less' lowers what you owe that person by their part (no cash moves); 'owes me' adds their part to Money I lent. Your budget counts only your part."
+                options={[...splitDebts.map((d) => ({ value: `debt:${d.id}`, label: `Owe less to ${d.creditor.split(/\s[-–]\s/)[0]}` })), ...splitPeople.map((p) => ({ value: `lend:${p}`, label: `${p} owes me` })), { value: 'lend:new', label: 'Someone else owes me' }]} />
+              {splitWith && (
+                <div className="qa-split-row">
+                  {splitWith === 'lend:new' && <input className="input" aria-label="Who" placeholder="Name" value={newPerson} onChange={(e) => setNewPerson(e.target.value)} />}
+                  <label className="small" htmlFor="qa-share">Their part</label>
+                  <input id="qa-share" className="input" inputMode="decimal" value={shareRaw} onChange={(e) => setShareRaw(e.target.value)} placeholder="half" />
+                  <button type="button" className="btn btn-sm btn-ghost" disabled={!amount} onClick={() => amount && setShareRaw(String(Math.round(amount / 2) / 100))}>½</button>
+                  {amount && share ? <span className="small faint">You: {formatMoney(amount - share, 'CRC')}</span> : null}
+                </div>
+              )}
+            </div>
+          )}
           <div className="qa-summary group fill">
             <span className="label">This movement</span>
             <span className="qa-big money" style={{ color: kind === 'income' || kind === 'sale' ? 'var(--income)' : kind === 'expense' ? 'var(--expense)' : kind === 'savings' ? 'var(--savings)' : kind === 'debt_payment' ? 'var(--debt)' : 'var(--text)' }}>{amount ? formatMoney(amount, 'CRC') : '₡—'}</span>
             <span className="small faint">{kindLabel} · {date.split('-').reverse().join('/')} · {plc.find((p) => p.key === from)?.label ?? '—'}{(kind === 'transfer' || kind === 'savings') && to ? ` → ${plc.find((p) => p.key === to)?.label}` : ''}</span>
-            {kind === 'expense' && splitWith && share && amount ? <span className="small">Charged in full to {plc.find((p) => p.key === from)?.label ?? 'the account'}: <b className="money">{formatMoney(amount, 'CRC')}</b> · your spending <b className="money">{formatMoney(amount - share, 'CRC')}</b> · {splitWith.startsWith('debt:') ? `${formatMoney(share, 'CRC')} off what you owe` : `${formatMoney(share, 'CRC')} owed to you`}</span> : null}
+            {kind === 'expense' && amount && (splitWith && share || liveItems.length) ? (
+              <dl className="qa-breakdown small">
+                <div><dt>Charged to {plc.find((p) => p.key === from)?.label ?? 'the account'}</dt><dd className="money">{formatMoney(amount, 'CRC')}</dd></div>
+                {splitWith && share ? <div className="sub"><dt>{splitWith.startsWith('debt:') ? `Their part · off what you owe ${l.debts.find((d) => `debt:${d.id}` === splitWith)?.creditor.split(/\s[-–]\s/)[0] ?? ''}` : `Their part · ${splitWith === 'lend:new' ? newPerson || 'someone' : splitWith.slice(5)} owes you`}</dt><dd className="money">−{formatMoney(share, 'CRC')}</dd></div> : null}
+                <div className="tot"><dt>Your spending</dt><dd className="money">{formatMoney(amount - (splitWith ? share : 0), 'CRC')}</dd></div>
+                {liveItems.map((i) => <div key={i.id} className={`sub ${i.unneeded ? 'bad' : ''}`}><dt>{i.name || 'Item'}{i.unneeded ? " · didn't need" : ''}{i.cat && i.cat !== categoryId ? ` · ${l.category.get(i.cat)?.name}` : ''}</dt><dd className="money">{formatMoney(itemAmt(i), 'CRC')}</dd></div>)}
+                {liveItems.length > 0 && <div className="sub"><dt>Rest · {l.category.get(categoryId)?.name ?? 'pick a category'}</dt><dd className="money">{formatMoney(Math.max(0, amount - (splitWith ? share : 0) - itemsTotal), 'CRC')}</dd></div>}
+                {unneededTotal > 0 && <div className="bad"><dt>Didn't need</dt><dd className="money">{formatMoney(unneededTotal, 'CRC')}</dd></div>}
+              </dl>
+            ) : null}
             <span className="small faint">{kind === 'investment' ? 'Into Resale stock · not spending' : kind === 'sale' ? (product ? `${qty} × ${product.name}` : other ? 'Not in inventory' : 'No product yet') : categoryId ? l.category.get(categoryId)?.name : kind === 'transfer' ? 'No category · derived' : 'No category yet'}</span>
             {kind === 'sale' && product && amount ? <span className="small">Profit <b className="money" style={{ color: 'var(--income)' }}>{formatMoney(amount - (product.unitCost + product.shipping) * qty, 'CRC')}</b> <span className="derived">· price − cost − shipping</span></span> : null}
             {kind === 'tasa_cero' && amount ? <span className="small">{months} cuotas of <b className="money">{formatMoney(Math.round(amount / months), 'CRC')}</b> <span className="derived">· derived</span>, {firstCharge.split('-').reverse().join('/')} to {(() => { const [y, m, d] = firstCharge.split('-').map(Number) as [number, number, number]; const i = y * 12 + m - 1 + months - 1; return `${String(d).padStart(2, '0')}/${String((i % 12) + 1).padStart(2, '0')}/${Math.floor(i / 12)}`; })()}</span> : null}
