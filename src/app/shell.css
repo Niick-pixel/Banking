@@ -925,3 +925,17 @@ h2 { font-size: 15px; }
 .qa-item-flag { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; white-space: nowrap; }
 .qa-items-foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .qa-items-toggle { justify-self: start; }
+/* Add a movement: bigger window, columns scroll instead of cutting off */
+.sheet-xl { width: min(1480px, calc(100vw - 32px)); }
+.sheet-xl .sheet-body { height: min(820px, calc(100vh - 200px)); }
+.sheet-xl .qa-col { overflow-y: auto; padding-right: 2px; }
+.sheet-xl .qa-grid.has-items { grid-template-rows: minmax(0, 1fr) minmax(0, auto); }
+.sheet-xl .qa-items { max-height: 300px; }
+.qa-breakdown { margin: 6px 0 0; display: grid; gap: 3px; }
+.qa-breakdown > div { display: flex; justify-content: space-between; gap: 10px; }
+.qa-breakdown dt { color: var(--text-2); min-width: 0; }
+.qa-breakdown dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.qa-breakdown .sub dt { padding-left: 12px; }
+.qa-breakdown .tot { border-top: 1px solid var(--glass-stroke); padding-top: 3px; }
+.qa-breakdown .tot dt { color: var(--text); font-weight: 650; }
+.qa-breakdown .bad dt, .qa-breakdown .bad dd { color: var(--expense); }
