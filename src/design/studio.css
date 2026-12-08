@@ -230,3 +230,15 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .inv-tools > input[type="search"] { flex: 1 1 220px; min-width: 180px; width: auto; }
 .inv-tools .chipgroup-tray .chipopt { flex: 0 0 auto; }
 .inv-tools .chipopt-label { white-space: nowrap; overflow: visible; text-overflow: clip; }
+
+/* Inventory: actions column pinned to the right edge so Sell / Restock / Archive never scroll away */
+.inv-table th.inv-actions-cell, .inv-table td.inv-actions-cell {
+  position: sticky; right: 0; z-index: 1;
+  background: var(--bg-raised, var(--solid-surface));
+  box-shadow: -10px 0 12px -10px rgb(var(--shadow-rgb) / .25);
+  padding-left: 10px;
+}
+.inv-table thead th.inv-actions-cell { z-index: 2; }
+.inv-table tr.inv-out td.inv-actions-cell { background: var(--bg-raised, var(--solid-surface)); }
+/* long notes no longer push the table wider than the screen */
+.inv-table td.inv-notes-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
