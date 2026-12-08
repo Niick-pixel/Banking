@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { mergeImported, parseInventory, productMath, restock, sales, stockOf, unitsSold } from './inventory';
+import { mergeImported, parseInventory, productMath, restock, sales, salesByMonth, salesReport, stockOf, unitsSold } from './inventory';
 import type { Product, Transaction } from './schemas';
 import type { Grid } from '../import/grid';
 
@@ -65,5 +65,28 @@ describe.runIf(existsSync(REAL))('store workbook (local only)', () => {
     expect(r.products.length).toBeGreaterThan(0);
     expect(r.products.every((p) => p.name && p.price >= 0 && Number.isInteger(p.stock))).toBe(true);
     expect(r.margins).toBeDefined();
+  });
+});
+
+describe('sales report', () => {
+  const prod = (id: string, price: number) => ({ id, code: '', name: id, category: 'Toys', currency: 'CRC', unitCost: 6_000_00, shipping: 0, price, stockIn: 10, stockOut: 0, notes: '', archived: false, restocks: [], createdAt: 0, updatedAt: 0 }) as Product;
+  const sale = (id: string, date: string, productId: string, qty: number, amount: number, costEach = 6_000_00) => ({ id, date, kind: 'income', amount, qty, productId, costEach, currency: 'CRC', to: { accountId: 'a' }, categoryId: 'c', createdAt: 0 }) as unknown as Transaction;
+  const products = new Map([['A', prod('A', 12_000_00)], ['B', prod('B', 10_000_00)]]);
+  const m = { min: 0.2, max: 0.5 };
+  const rows = sales([sale('1', '2026-12-02', 'A', 2, 22_000_00), sale('2', '2026-12-05', 'B', 1, 7_000_00), sale('3', '2026-11-20', 'A', 1, 12_000_00)], products);
+
+  it('compares what you got with the suggested max for the month', () => {
+    const r = salesReport(rows, m, '2026-12');
+    expect(r.total.qty).toBe(3);
+    expect(r.total.revenue).toBe(29_000_00);
+    expect(r.total.atMax).toBe(36_000_00);   // 3 × 6,000 ÷ 0.5
+    expect(r.total.atMin).toBe(22_500_00);   // 3 × 6,000 ÷ 0.8
+    expect(r.lines.map((x) => x.productId)).toEqual(['A', 'B']);
+    expect(r.lines[1]!.belowMin).toBe(1);    // 7,000 < 7,500 minimum
+    expect(r.lines[0]!.atList).toBe(24_000_00);
+  });
+  it('totals each month for the chart', () => {
+    const s = salesByMonth(rows, m, ['2026-11', '2026-12']);
+    expect(s.map((x) => x.revenue)).toEqual([12_000_00, 29_000_00]);
   });
 });

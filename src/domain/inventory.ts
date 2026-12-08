@@ -118,3 +118,46 @@ export function restock(p: Product, onHand: number, r: { date: string; qty: numb
     restocks: [...(p.restocks ?? []), r],
   };
 }
+
+// ── Sales report: your goods only, against the suggested price range ───────
+/**
+ * One product's sales in a period. Prices are judged against the range your margins
+ * suggest for what each unit cost you *when you sold it* (cost recorded on the sale):
+ *   at max = units × cost ÷ (1 − max margin), at min = units × cost ÷ (1 − min margin).
+ * "Capture" = what you got ÷ what the max price would have brought.
+ */
+export interface SalesLine {
+  productId: string; name: string; category: string;
+  qty: number; revenue: number; cost: number; profit: number;
+  atMax: number; atMin: number; atList: number;
+  /** Units sold below the minimum suggested price. */
+  belowMin: number;
+}
+const emptyLine = (productId: string, name: string, category = ''): SalesLine => ({ productId, name, category, qty: 0, revenue: 0, cost: 0, profit: 0, atMax: 0, atMin: 0, atList: 0, belowMin: 0 });
+
+function addSale(line: SalesLine, r: SaleRow, m: MarginPrefs) {
+  const each = r.qty ? r.cost / r.qty : 0;
+  const maxEach = Math.round(each / (1 - m.max)), minEach = Math.round(each / (1 - m.min));
+  line.qty += r.qty; line.revenue += r.revenue; line.cost += r.cost; line.profit += r.profit;
+  line.atMax += maxEach * r.qty; line.atMin += minEach * r.qty; line.atList += (r.product?.price ?? 0) * r.qty;
+  if (r.qty && r.revenue / r.qty < minEach) line.belowMin += r.qty;
+}
+
+/** Sales whose date starts with `period` ('2026-12' for a month, '2026' for a year), by product, biggest first. */
+export function salesReport(rows: SaleRow[], m: MarginPrefs, period: string): { lines: SalesLine[]; total: SalesLine } {
+  const by = new Map<string, SalesLine>();
+  const total = emptyLine('', 'Total');
+  for (const r of rows) {
+    if (!r.tx.date.startsWith(period) || !r.tx.productId) continue;
+    const id = r.tx.productId;
+    const line = by.get(id) ?? emptyLine(id, r.product?.name ?? 'Deleted product', r.product?.category ?? '');
+    by.set(id, line);
+    addSale(line, r, m); addSale(total, r, m);
+  }
+  return { lines: [...by.values()].sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name)), total };
+}
+
+/** Month by month totals for a chart. */
+export function salesByMonth(rows: SaleRow[], m: MarginPrefs, months: string[]): { month: string; qty: number; revenue: number; atMax: number; atMin: number; profit: number }[] {
+  return months.map((month) => { const t = salesReport(rows, m, month).total; return { month, qty: t.qty, revenue: t.revenue, atMax: t.atMax, atMin: t.atMin, profit: t.profit }; });
+}
