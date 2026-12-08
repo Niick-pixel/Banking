@@ -195,12 +195,12 @@ export default function Inventory() {
                       </button>
                     </th>
                   ))}
-                  <th><span className="sr-only">Actions</span></th>
+                  <th className="inv-actions-cell"><span className="sr-only">Actions</span></th>
                 </tr></thead>
                 <tbody>{rows.map((r) => (
                   <tr key={r.p.id} className={r.stock <= 0 || r.p.archived ? 'inv-out' : ''}>
                     {visible.map((c) => (
-                      <td key={c.id} className={`${'num' in c && c.num ? 'num' : ''} ${c.id === 'stock' ? 'inv-stock-cell' : ''}`}>
+                      <td key={c.id} className={`${'num' in c && c.num ? 'num' : ''} ${c.id === 'stock' ? 'inv-stock-cell' : ''} ${c.id === 'notes' ? 'inv-notes-cell' : ''}`}>
                         {c.id === 'stock' ? (
                           <span className="inv-stock">
                             <button type="button" className="btn btn-sm btn-ghost" aria-label={`Take one ${r.p.name} out of stock`} disabled={r.stock <= 0} onClick={() => void adjustStock(r.p.id, -1)}><Minus size={13} /></button>
@@ -216,7 +216,7 @@ export default function Inventory() {
                       ) : (<>
                         <button type="button" className="btn btn-sm btn-primary" disabled={r.stock <= 0} onClick={() => qa.open(undefined, 'sale', r.p.id)}>Sell</button>
                         <button type="button" className="btn btn-sm" title="A new shipment: units and what they cost" onClick={() => setRestockOf(r.p)}><PackagePlus size={14} /> Restock</button>
-                        <button type="button" className="btn btn-sm btn-ghost" aria-label={`Archive ${r.p.name}`} title="Archive: hide it without deleting (sales and stock history stay)" onClick={() => void archive([r.p], true)}><Archive size={14} /></button>
+                        <button type="button" className="btn btn-sm btn-ghost" aria-label={`Archive ${r.p.name}`} title="Archive: hide it without deleting (sales and stock history stay)" onClick={() => void archive([r.p], true)}><Archive size={14} /> Archive</button>
                       </>)}
                     </span></td>
                   </tr>
