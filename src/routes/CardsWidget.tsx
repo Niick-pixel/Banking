@@ -122,6 +122,7 @@ function EditCardForm({ card, onDone }: { card: Account; onDone: () => void }) {
         <div className="field"><label htmlFor="ec-s">Statement closes on day</label><input id="ec-s" className="input" inputMode="numeric" value={a.cardStatementDay ?? ''} onChange={(e) => setA({ ...a, cardStatementDay: day(e.target.value) })} /></div>
         <div className="field"><label htmlFor="ec-d">Payment due on day</label><input id="ec-d" className="input" inputMode="numeric" value={a.cardDueDay ?? ''} onChange={(e) => setA({ ...a, cardDueDay: day(e.target.value) })} /></div>
       </div>
+<div className="field"><label htmlFor="ec-l4">Card ends in (4 digits)</label><input id="ec-l4" className="input" inputMode="numeric" maxLength={4} placeholder="e.g. 1234, to match BAC alerts" value={a.cardLast4 ?? ''} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setA({ ...a, cardLast4: v.length === 4 ? v : undefined }); }} /></div>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={a.archived} onChange={(e) => setA({ ...a, archived: e.target.checked })} /> Closed / archive this card</label>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save</button></div>

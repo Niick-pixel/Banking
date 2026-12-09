@@ -6,6 +6,8 @@
 mod engine;
 #[cfg(desktop)]
 mod store;
+#[cfg(desktop)]
+mod mail;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -223,7 +225,19 @@ pub fn run() {
             #[cfg(desktop)]
             store::store_backup_now,
             #[cfg(desktop)]
-            store::store_plan_reminders
+            store::store_plan_reminders,
+            #[cfg(desktop)]
+            mail::mail_status,
+            #[cfg(desktop)]
+            mail::mail_connect,
+            #[cfg(desktop)]
+            mail::mail_check_now,
+            #[cfg(desktop)]
+            mail::mail_disconnect,
+            #[cfg(desktop)]
+            mail::bank_alerts,
+            #[cfg(desktop)]
+            mail::bank_alert_resolve
         ])
         .run(tauri::generate_context!())
         .expect("error while running Northstar Economy");

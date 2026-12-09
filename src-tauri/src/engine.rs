@@ -38,10 +38,12 @@ pub struct EngineSettings {
     pub tray_notice_shown: bool,
     /// Your UTC offset in seconds (remembered so the first check after sign-in knows your date).
     pub tz_offset: Option<i64>,
+    /// Gmail address for BAC alerts (the app password is in Windows Credential Manager).
+    pub mail_user: Option<String>,
 }
 impl Default for EngineSettings {
     fn default() -> Self {
-        Self { close_to_tray: true, autostart_initialized: false, tray_notice_shown: false, tz_offset: None }
+        Self { close_to_tray: true, autostart_initialized: false, tray_notice_shown: false, tz_offset: None, mail_user: None }
     }
 }
 
@@ -130,6 +132,19 @@ pub fn tick<R: Runtime>(app: &AppHandle<R>, reason: &str) {
     // Jobs the engine does itself, window or not: today's database backup and due reminders.
     let today = crate::store::local_date(at, TZ_OFFSET.load(std::sync::atomic::Ordering::Relaxed));
     crate::store::native_jobs(app, &today);
+    crate::mail::check_in_background(app);
+}
+
+pub fn mail_user<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
+    app.try_state::<EngineState>()?.settings.lock().ok()?.mail_user.clone()
+}
+
+pub fn set_mail_user<R: Runtime>(app: &AppHandle<R>, user: Option<String>) {
+    if let Some(state) = app.try_state::<EngineState>() {
+        let mut s = state.settings.lock().unwrap();
+        s.mail_user = user;
+        store(&state.path, &s);
+    }
 }
 
 pub static TZ_OFFSET: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);

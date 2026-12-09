@@ -13,6 +13,14 @@
     "updater:default",
     "notification:default",
     {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://myaccount.google.com/*"
+        }
+      ]
+    },
+    {
       "identifier": "opener:allow-open-path",
       "allow": [
         {

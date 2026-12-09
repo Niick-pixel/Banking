@@ -52,6 +52,8 @@ export const AccountSchema = z.object({
   /** Credit cards: credit limit (in the account currency) and yearly interest rate, both optional. */
   cardLimit: z.number().int().positive().optional(),
   cardAnnualRateBps: z.number().int().nonnegative().optional(),
+  /** Last 4 digits of the card (or debit card), to match BAC's email alerts to this account. */
+  cardLast4: z.string().regex(/^\d{4}$/).optional(),
   ...Timestamps,
 });
 export type Account = z.infer<typeof AccountSchema>;

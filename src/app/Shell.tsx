@@ -11,6 +11,7 @@ import { useCalendar, usePendingReminders } from './useRecurring';
 import { usePref } from './prefs';
 import { notifyDue, notificationsAllowed, planNative, send } from './reminders';
 import { getMirror } from '../db/native';
+import { processBankAlerts, useBankAlertSync } from './bankalerts';
 import { engineSet, useEngine, windowHidden } from './engine';
 import { CommandPalette } from './CommandPalette';
 import { todayISO } from '../lib/dates';
@@ -87,6 +88,7 @@ export default function Shell() {
   useEffect(() => {
     const catchUp = () => {
       void getMirror()?.reconcileNow().catch((e) => getMirror()?.fail(String(e)));
+      void processBankAlerts().catch(() => {});
       void postDueCuotas(); void fixPaydaySavingsRules().then(() => postDueRecurring());
       void autoFixCardPayments().then((n) => { if (n) window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${n} card payment${n > 1 ? 's' : ''} logged as spending ${n > 1 ? 'are' : 'is'} now a payment: the card went down.` })); });
       void autoFixDebtPayments().then((n) => { if (n) window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${n} loan payment${n > 1 ? 's' : ''} logged as spending ${n > 1 ? 'are' : 'is'} now paying the loan down, not spending.` })); });
@@ -95,6 +97,7 @@ export default function Shell() {
     catchUpRef.current = catchUp;
     void suggestedFolder().then(setSuggest);
   }, []);
+  useBankAlertSync();
   useEngine(() => { setTick((n) => n + 1); catchUpRef.current(); }, () => qa.open());
   // The tray icon's tooltip says what's coming up, without opening the window.
   const bills = soon.filter((e) => e.status !== 'posted' && e.status !== 'skipped' && e.tone !== 'info' && e.tone !== 'income');

@@ -5,6 +5,7 @@ import { useQuickAdd } from '../app/QuickAdd';
 import { Money, Pill } from '../design/components';
 import { Empty, PageHeader, Sheet, Toast } from '../ui/Sheet';
 import { TasaCeroStrip } from './TasaCeroStrip';
+import { BankInbox } from '../app/bankalerts';
 import { formatDateCR, monthKey } from '../lib/dates';
 import { deleteTransaction, lastAuditId, saveTransaction, undoAudit } from '../db/repo';
 import type { Transaction } from '../domain/schemas';
@@ -131,6 +132,7 @@ export default function Transactions() {
       <PageHeader title="Transactions" sub={`${filtered.length} of ${l.transactions.length} movements`}>
         <button className="btn btn-primary" onClick={() => qa.open()}>+ Add <kbd className="small" style={{ opacity: .7 }}>N</kbd></button>
       </PageHeader>
+      <BankInbox />
       <TasaCeroStrip />
 
       {(pDate || pMonth || pGroup || pUncat) && (

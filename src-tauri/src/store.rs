@@ -48,6 +48,15 @@ CREATE TABLE IF NOT EXISTS reminders(
   body TEXT NOT NULL,
   notified_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS bank_alerts(
+  id TEXT PRIMARY KEY,
+  json TEXT NOT NULL CHECK (json_valid(json)),
+  at TEXT NOT NULL,
+  -- new: waiting · logged: became a movement · duplicate: you had already logged it · dismissed
+  status TEXT NOT NULL DEFAULT 'new',
+  tx_id TEXT,
+  received_at INTEGER NOT NULL
+);
 CREATE VIEW IF NOT EXISTS transactions AS
   SELECT id,
     json_extract(json, '$.date') AS date,
@@ -314,6 +323,43 @@ impl Store {
     }
 }
 
+impl Store {
+    pub fn get_meta(&self, key: &str) -> Option<String> { self.meta(key) }
+    pub fn put_meta(&self, key: &str, value: &str) -> rusqlite::Result<()> { self.set_meta(key, value) }
+
+    /// Store alerts; returns the ones not seen before.
+    pub fn add_alerts(&mut self, alerts: &[crate::mail::BankAlert]) -> rusqlite::Result<Vec<crate::mail::BankAlert>> {
+        let tx = self.conn.transaction()?;
+        let mut fresh = vec![];
+        {
+            let mut ins = tx.prepare_cached("INSERT OR IGNORE INTO bank_alerts(id, json, at, received_at) VALUES (?1, ?2, ?3, ?4)")?;
+            for a in alerts {
+                let json = serde_json::to_string(a).unwrap_or_default();
+                if ins.execute(params![a.id, json, a.at, now_ms()])? > 0 {
+                    fresh.push(a.clone());
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(fresh)
+    }
+
+    pub fn alerts(&self, status: Option<&str>) -> rusqlite::Result<Vec<serde_json::Value>> {
+        let mut q = self.conn.prepare("SELECT json, status, tx_id FROM bank_alerts WHERE (?1 IS NULL OR status = ?1) ORDER BY at DESC LIMIT 500")?;
+        let rows = q.query_map(params![status], |r| {
+            let mut v: serde_json::Value = serde_json::from_str(&r.get::<_, String>(0)?).unwrap_or_default();
+            v["status"] = serde_json::Value::String(r.get(1)?);
+            v["txId"] = r.get::<_, Option<String>>(2)?.map(serde_json::Value::String).unwrap_or(serde_json::Value::Null);
+            Ok(v)
+        })?;
+        rows.collect()
+    }
+
+    pub fn resolve_alert(&self, id: &str, status: &str, tx_id: Option<&str>) -> rusqlite::Result<usize> {
+        self.conn.execute("UPDATE bank_alerts SET status = ?2, tx_id = ?3 WHERE id = ?1", params![id, status, tx_id])
+    }
+}
+
 /// Local calendar date for a Unix time and a UTC offset in seconds (Costa Rica: −21600).
 pub fn local_date(unix: u64, tz_offset: i64) -> String {
     let days = (unix as i64 + tz_offset).div_euclid(86_400);
@@ -417,6 +463,18 @@ mod tests {
         // A bill that disappears from the plan (paid early) is dropped.
         s.plan_reminders(&[], "2026-12-10").unwrap();
         assert!(s.due_reminders("2026-12-14").unwrap().is_empty());
+    }
+
+    #[test]
+    fn bank_alerts_are_stored_once() {
+        let mut s = Store::open(&tmp()).unwrap();
+        let a = crate::mail::BankAlert { id: "bac:1:2".into(), merchant: "SUPER".into(), at: "2026-12-09T18:05".into(), amount: 2_345_050, currency: "CRC".into(), ..Default::default() };
+        assert_eq!(s.add_alerts(&[a.clone()]).unwrap().len(), 1);
+        assert_eq!(s.add_alerts(&[a]).unwrap().len(), 0);
+        assert_eq!(s.alerts(Some("new")).unwrap()[0]["merchant"], "SUPER");
+        s.resolve_alert("bac:1:2", "logged", Some("tx9")).unwrap();
+        assert!(s.alerts(Some("new")).unwrap().is_empty());
+        assert_eq!(s.alerts(None).unwrap()[0]["txId"], "tx9");
     }
 
     #[test]
