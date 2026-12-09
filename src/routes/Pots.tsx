@@ -11,9 +11,9 @@ import { formatMoney, parseAmountInput } from '../lib/money';
 import { todayISO } from '../lib/dates';
 import { PayDebtForm } from './PayDebt';
 import { InfoTip } from '../design/components/InfoTip';
-import { FundMovesFix } from './FundMovesFix';
+import { RepairBanner } from './RepairBanner';
 import { FundActivity } from './FundActivity';
-import { DebtHistory, DebtStrayFix, LoanPictureCard } from './DebtMoney';
+import { DebtHistory, LoanPictureCard } from './DebtMoney';
 import { asSavings, crossesSavings } from '../domain/fundmoves';
 import type { FlowContext } from '../domain/ledger';
 import { usePersisted } from '../app/persist';
@@ -48,7 +48,7 @@ export default function Pots() {
       <PageHeader title="Funds" sub="Money set aside inside your accounts, by whose it is. Fully automatic from your movements.">
         <button className="btn" onClick={() => setMove(true)}>Move between funds</button>
       </PageHeader>
-      <FundMovesFix />
+      <RepairBanner />
 
       <div className="funds-grid fill">
       <div className="funds-col">
@@ -72,7 +72,6 @@ export default function Pots() {
               <button className="btn btn-primary btn-sm" disabled={setAside <= 0} onClick={() => setPay(d)}>Pay from {pot.name}</button>
             </div>
             <LoanPictureCard debt={d} />
-            <DebtStrayFix debt={d} />
             <DebtHistory debt={d} limit={5} />
           </Glass>
         );

@@ -1,8 +1,9 @@
+import { RepairBanner } from './RepairBanner';
 import { Link } from 'react-router-dom';
 import { peopleSummary } from '../domain/people';
 import { isPersonDebt } from '../domain/rules';
 import { useMemo, useState } from 'react';
-import { DebtHistory, DebtStrayFix, LoanPictureCard } from './DebtMoney';
+import { DebtHistory, LoanPictureCard } from './DebtMoney';
 import { useLedger } from '../app/data';
 import { Glass, Money, Pill } from '../design/components';
 import { PageHeader, Sheet } from '../ui/Sheet';
@@ -72,6 +73,7 @@ export default function Debts() {
         <button className="btn btn-primary" onClick={() => setSheet({ kind: 'edit' })}>+ Debt</button>
       </PageHeader>
 
+      <RepairBanner />
       <div className="debts-kpis">
         <Glass pad={16}><div className="small muted">Total owed <InfoTip text="Your loans plus everything owed on your credit cards." /></div><Money amount={totalOwed + cards.totalOwed} size={26} weight={750} tone="debt" />
           {cards.totalOwed > 0 && <div className="small muted">{formatMoney(totalOwed, 'CRC')} loans + {formatMoney(cards.totalOwed, 'CRC')} cards</div>}</Glass>
@@ -237,7 +239,6 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
         <div><div className="muted">Interest still to pay</div><b className="money">{payoff && !payoff.never ? formatMoney(payoff.totalInterest, 'CRC') : '—'}</b></div>
       </div>
 
-      <DebtStrayFix debt={debt} />
       {fund && <DebtHistory debt={debt} limit={4} />}
       <PaymentsLogged debt={debt} />
 

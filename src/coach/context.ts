@@ -75,7 +75,8 @@ export interface Ctx extends CoachInput {
 /** The spending amount of a transaction for category totals (CRC only; dollars entered with a rate are CRC already). */
 export function spendOf(t: Transaction): { categoryId?: string; amount: number } | null {
   if (t.currency !== 'CRC') return null;
-  if (t.kind === 'expense') return { categoryId: t.categoryId, amount: t.amount };
+  // Stock bought to resell is an investment, not spending (rule book type "stock").
+  if (t.kind === 'expense') return t.tags.includes('investment') ? null : { categoryId: t.categoryId, amount: t.amount };
   if (t.kind === 'debt_payment') return { categoryId: t.categoryId, amount: t.amount };
   return null;
 }
