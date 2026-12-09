@@ -34,6 +34,9 @@ export interface Insight {
   confidence: number;
   /** Filled by the scorer. */
   priority?: number;
+  /** What it's about when that isn't one budget category (e.g. a weak spot like "Games"), and its monthly numbers. */
+  topic?: string;
+  series?: { label: string; months: { month: string; value: number }[]; upIsBad?: boolean };
   /** R10: the app asks for a reason before the alert can be closed. */
   requiresReason?: boolean;
 }

@@ -15,6 +15,7 @@ import { PayDebtForm } from './PayDebt';
 import { InfoTip } from '../design/components/InfoTip';
 import { FundMovesFix } from './FundMovesFix';
 import { FundActivity } from './FundActivity';
+import { DebtHistory, DebtStrayFix } from './DebtMoney';
 import { asSavings, crossesSavings } from '../domain/fundmoves';
 import type { FlowContext } from '../domain/ledger';
 import { usePersisted } from '../app/persist';
@@ -84,23 +85,8 @@ export default function Pots() {
               <div><div className="muted">Can pay in full by</div><b>{f.payInFullBy ? formatDateCR(f.payInFullBy) : '—'}</b></div>
             </div>
             <div className="bar" style={{ height: 8 }} role="img" aria-label={`${Math.round(f.covered * 100)}% covered`}><span style={{ width: `${f.covered * 100}%`, background: `var(--chart-${pot.owner === 'hers' ? 'hers' : 'mine'})` }} /></div>
-            {(() => {
-              // Everything that lowered this debt: payments and their parts of shared purchases (split on a card).
-              const offs = l.transactions.filter((t): t is Extract<(typeof l.transactions)[number], { kind: 'debt_payment' }> => t.kind === 'debt_payment' && t.debtId === d.id).sort((a, b) => b.date.localeCompare(a.date));
-              if (!offs.length) return null;
-              const shared = offs.filter((t) => t.tags.includes('split')).reduce((s, t) => s + t.amount, 0);
-              const paid = offs.reduce((s, t) => s + t.amount, 0) - shared;
-              return (
-                <div className="fund-offs small">
-                  <div><b>Taken off what you owe: {formatMoney(paid + shared, 'CRC')}</b> <span className="muted">· {formatMoney(paid, 'CRC')} paid{shared ? <> · {formatMoney(shared, 'CRC')} her parts of shared purchases</> : null}</span></div>
-                  <ul>
-                    {offs.slice(0, 5).map((t) => (
-                      <li key={t.id}><span className="muted">{formatDateCR(t.date).slice(0, 5)}</span><span>{t.description || 'Payment'}{t.tags.includes('split') && <span className="pill" style={{ background: 'color-mix(in srgb, var(--tile) 12%, transparent)', marginLeft: 6 }}>shared purchase</span>}</span><b className="money">−{formatMoney(t.amount, 'CRC')}</b></li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })()}
+            <DebtStrayFix debt={d} />
+            <DebtHistory debt={d} limit={5} />
             <div className="small muted">You owe {formatMoney(f.owed, 'CRC')} = {formatMoney(f.setAside, 'CRC')} already saved in {pot.name} + {formatMoney(f.toSetAside, 'CRC')} still to save ({Math.round(f.covered * 100)}% covered). Not extra debt. <InfoTip text="Paying from the fund lowers both the fund and the debt in one step, so it's never counted as spending twice." /></div>
           </Glass>
         );

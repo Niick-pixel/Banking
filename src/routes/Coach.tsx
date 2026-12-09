@@ -21,6 +21,43 @@ import { usePersisted } from '../app/persist';
 import { DuplicateReview } from './DuplicateReview';
 import { legs as legsOf } from '../domain/ledger';
 import { plainFor } from '../coach/plain';
+import { AREAS, AREA_ORDER, areaOf, categoryOf, trendFor, type AreaId, type Trend } from '../coach/areas';
+
+const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Six months of the number behind an alert: bars, this month (and its pace), the usual, and the change. */
+function TrendStrip({ t }: { t: Trend }) {
+  const vals = t.months.map((m, k) => (k === t.months.length - 1 && t.pace ? t.pace : m.value));
+  const max = Math.max(1, ...vals.map(Math.abs), Math.abs(t.avg));
+  const bad = t.change !== undefined && (t.upIsBad ? t.change > 0.1 : t.change < -0.1);
+  const good = t.change !== undefined && (t.upIsBad ? t.change < -0.1 : t.change > 0.1);
+  const arrow = t.change === undefined ? '' : t.change > 0.02 ? '↑' : t.change < -0.02 ? '↓' : '→';
+  return (
+    <div className="ctrend" role="img" aria-label={`${t.label}: ${t.months.map((m) => `${MS[Number(m.month.slice(5)) - 1]} ${crc(m.value)}`).join(', ')}${t.pace ? `; on pace for ${crc(t.pace)} this month` : ''}; usual ${crc(t.avg)}.`}>
+      <div className="ctrend-bars" aria-hidden>
+        {t.months.map((m, k) => {
+          const last = k === t.months.length - 1;
+          const h = (Math.abs(m.value) / max) * 100, hp = last && t.pace ? (t.pace / max) * 100 : 0;
+          return (
+            <div key={m.month} className={`ctrend-col ${last ? 'now' : ''}`}>
+              <div className="ctrend-track">
+                {hp > h && <span className="ctrend-pace" style={{ height: `${hp}%` }} />}
+                <span className={`ctrend-bar ${m.value < 0 ? 'neg' : ''}`} style={{ height: `${Math.max(2, h)}%` }} />
+                {t.avg !== 0 && <i className="ctrend-avg" style={{ bottom: `${(Math.abs(t.avg) / max) * 100}%` }} />}
+              </div>
+              <span className="ctrend-m">{MS[Number(m.month.slice(5)) - 1]}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="ctrend-nums small">
+        <span className="faint">{t.label}</span>
+        <span>This month <b className="money">{t.now === 0 ? 'nothing yet' : crc(t.now)}</b>{t.pace ? <> · on pace for <b className="money">{crc(t.pace)}</b></> : null}</span>
+        <span>Usual <b className="money">{t.avg ? crc(t.avg) : '—'}</b> <span className="faint">(avg of the months before)</span></span>
+        {t.change !== undefined && <span className={`ctrend-chg ${bad ? 'bad' : good ? 'good' : ''}`}>{arrow} {Math.abs(Math.round(t.change * 100))}% {t.change >= 0 ? 'more' : 'less'} than usual{t.pace ? ' at this pace' : ''}</span>}
+      </div>
+    </div>
+  );
+}
 
 const crc = (n: number) => formatMoney(Math.round(n) as Minor, 'CRC', { decimals: 0 });
 /** Scroll to a panel on the Coach page (forecast, wants) and briefly highlight it. */
@@ -68,6 +105,11 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
   const p = (i.action?.payload ?? {}) as Record<string, unknown>;
 
   const plain = plainFor(i.ruleId);
+  const area = AREAS[areaOf(i)];
+  const txCat = (id: string) => { const t0 = l.transactions.find((t) => t.id === id); return t0 && 'categoryId' in t0 ? t0.categoryId ?? undefined : undefined; };
+  const catId = categoryOf(i, txCat);
+  const cat = catId ? l.category.get(catId) : undefined;
+  const trend = compact ? null : trendFor(i, l.flows, todayISO(), cat?.id, cat?.name);
   const tx = p.transactionId ? l.transactions.find((t) => t.id === p.transactionId) : undefined;
   const primaryTo = typeof p.to === 'string' ? p.to.split(/[?#]/)[0] : '';
   // More ways to act on it, picked from what the alert is about. The primary action stays first.
@@ -104,7 +146,9 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
       initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 30, transition: { duration: dur(0.25) } }} transition={{ duration: dur(0.45), ease: [0.2, 0.8, 0.2, 1] }}>
       <header className="insight-head">
         <span className="sev-chip"><sev.Icon size={15} aria-hidden /> {sev.label}</span>
-        <span className="small muted">{i.ruleId}</span>
+        <span className="area-chip" title={area.blurb}>{area.label}</span>
+        {!cat && i.topic && <span className="area-chip cat" title="What this is about">{i.topic}</span>}
+        {cat && <span className="area-chip cat" title="The budget category this is about">{cat.name}<span className="faint"> · {cat.group === 'Debt Service' ? 'debt' : cat.group.toLowerCase()}</span></span>}
         {!i.requiresReason && (
           <span className="insight-menu">
             <button className="icon-btn" title="Snooze 3 days" aria-label="Snooze 3 days" onClick={() => void coach.snooze(i, 3)}><BellOff size={16} /></button>
@@ -120,7 +164,8 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
           <p><b>Why it matters.</b> {plain.matters}</p>
         </div>
       )}
-      {!compact && <p className="insight-body small">{i.body}</p>}
+      {!compact && <p className="insight-body small"><b>The numbers.</b> {i.body}</p>}
+      {trend && trend.months.some((m) => m.value !== 0) && <TrendStrip t={trend} />}
       {compact && <p className="insight-body small">{plain?.means ?? i.body}</p>}
 
       {i.requiresReason && (
@@ -155,6 +200,7 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
               <div className="small"><b>Formula</b> <code>{i.why.formula}</code></div>
               <dl className="why-inputs">{Object.entries(i.why.inputs).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="money">{String(v)}</dd></div>)}</dl>
               <div className="small"><b>Threshold</b> {i.why.threshold}</div>
+              <div className="small muted">Rule {i.ruleId} · {area.label}: {area.blurb}</div>
               <div className="small muted">Priority {(i.priority ?? 0).toFixed(3)} = impact × urgency × confidence ({Math.round(i.confidence * 100)}%) × your weight × severity. Thresholds: Settings → Coach.</div>
             </div>
           </motion.div>
@@ -271,18 +317,29 @@ export function CoachTop() {
 // ── The Coach page: one window ─────────────────────────────────────────────
 function Inbox() {
   const { run, patchState } = useCoach();
-  const [filter, setFilter] = usePersisted<Severity[]>('coach.filters', []);
+  const [filter, setFilter] = usePersisted<AreaId[]>('coach.areas', []);
   if (!run) return null;
-  const list = run.dispatch.inbox.filter((i) => !filter.length || filter.includes(i.severity));
-  const counts = (Object.keys(SEVERITY) as Severity[]).map((s) => [s, run.dispatch.inbox.filter((i) => i.severity === s).length] as const);
+  const inbox = run.dispatch.inbox;
+  const list = inbox.filter((i) => !filter.length || filter.includes(areaOf(i)));
+  const groups = AREA_ORDER.map((a) => ({ area: AREAS[a], items: list.filter((i) => areaOf(i) === a) })).filter((g) => g.items.length);
+  const counts = AREA_ORDER.map((a) => {
+    const its = inbox.filter((i) => areaOf(i) === a);
+    const worst = its.some((i) => i.severity === 'critical') ? 'critical' : its.some((i) => i.severity === 'warning') ? 'warning' : undefined;
+    return { a, n: its.length, worst };
+  }).filter((x) => x.n);
   return (
     <div className="coach-grid fill">
       <div className="coach-main">
-        <ChipGroup<Severity> multi label="Alerts" note="all when none picked" value={filter} onChange={setFilter}
-          options={counts.filter(([, n]) => n).map(([s, n]) => ({ value: s, label: `${SEVERITY[s].label} ${n}` }))} aside={`${list.length} of ${run.dispatch.inbox.length}`} />
+        <ChipGroup<AreaId> multi label="About" note="all when none picked" value={filter} onChange={setFilter}
+          options={counts.map(({ a, n, worst }) => ({ value: a, label: `${AREAS[a].label} ${n}${worst ? ' •' : ''}`, tone: worst === 'critical' ? 'loss' as const : undefined }))} aside={`${list.length} of ${inbox.length}`} />
         <div className="scroll-box fill stack" tabIndex={0} aria-label="Coach alerts">
         {list.length === 0 ? <Glass strong><p className="muted" style={{ margin: 0 }}>Nothing needs you right now. The Coach checks again every time you log something.</p></Glass>
-          : <AnimatePresence>{list.map((i) => <InsightCard key={i.dedupeKey} i={i} />)}</AnimatePresence>}
+          : groups.map((g) => (
+            <section key={g.area.id} className="coach-area" aria-label={g.area.label}>
+              <header className="coach-area-head"><h2>{g.area.label} <span className="n">n {g.items.length}</span></h2><span className="small muted">{g.area.blurb}</span></header>
+              <AnimatePresence>{g.items.map((i) => <InsightCard key={i.dedupeKey} i={i} />)}</AnimatePresence>
+            </section>
+          ))}
         {run.dispatch.hidden > 0 && (
           <p className="small muted">{run.dispatch.hidden} dismissed or snoozed. <button className="btn btn-ghost btn-sm" onClick={() => void patchState({ dismissed: {}, snoozed: {} })}>Show them again</button></p>
         )}
@@ -385,7 +442,7 @@ export default function Coach() {
   if (!coach.enabled) return <><PageHeader title="Coach" /><Empty title="The Coach is off"><Link className="btn btn-primary" to="/settings?c=coach">Turn it on in Settings</Link></Empty></>;
   return (
     <div className="fit">
-      <PageHeader title="Coach" sub="What needs you, in plain words, with a few things you can do about each. Safe-to-spend, the next 60 days and your cooling-off list on the right.">
+      <PageHeader title="Coach" sub="Each alert says what it's about (area and category), what it means, the trend behind it and what you can do. Safe-to-spend, the next 60 days and your cooling-off list on the right.">
         <span className="small muted">Updated {todayISO() === coach.run?.ctx.today ? 'just now' : coach.run?.ctx.today}</span>
       </PageHeader>
       <Inbox />

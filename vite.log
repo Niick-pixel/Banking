@@ -1,0 +1,46 @@
+
+  VITE v6.4.6  ready in 3209 ms
+
+  ➜  Local:   http://localhost:5199/
+  ➜  Network: use --host to expose
+3:04:20 PM [vite] (client) hmr update /src/design/tokens.css, /src/app/QuickAdd.tsx, /src/app/coach.tsx, /src/routes/Dashboard.tsx, /src/app/Shell.tsx, /src/app/Notifications.tsx, /src/routes/NetWorth.tsx, /src/routes/CardsWidget.tsx, /src/routes/Setup.tsx, /src/routes/Settings.tsx, /src/routes/Lending.tsx, /src/routes/FundMovesFix.tsx, /src/routes/Import.tsx, /src/routes/Pots.tsx, /src/routes/PayDebt.tsx, /src/routes/FundActivity.tsx
+3:04:20 PM [vite] (client) hmr update /src/design/tokens.css, /src/app/QuickAdd.tsx, /src/app/coach.tsx, /src/routes/Dashboard.tsx, /src/app/Shell.tsx, /src/app/Notifications.tsx, /src/routes/NetWorth.tsx, /src/routes/CardsWidget.tsx, /src/routes/Setup.tsx, /src/routes/Settings.tsx, /src/routes/Lending.tsx, /src/routes/FundMovesFix.tsx, /src/routes/Import.tsx, /src/routes/Pots.tsx, /src/routes/PayDebt.tsx, /src/routes/FundActivity.tsx
+3:04:42 PM [vite] (client) hmr update /src/design/tokens.css, /src/app/QuickAdd.tsx, /src/app/coach.tsx, /src/routes/Dashboard.tsx, /src/app/Shell.tsx, /src/app/Notifications.tsx, /src/routes/NetWorth.tsx, /src/routes/CardsWidget.tsx, /src/routes/Setup.tsx, /src/routes/Settings.tsx, /src/routes/Lending.tsx, /src/routes/FundMovesFix.tsx, /src/routes/Import.tsx, /src/routes/Pots.tsx, /src/routes/PayDebt.tsx, /src/routes/FundActivity.tsx
+3:05:37 PM [vite] (client) hmr update /src/design/studio.css, /src/design/tokens.css
+3:06:00 PM [vite] (client) hmr update /src/routes/Pots.tsx, /src/design/tokens.css
+3:06:00 PM [vite] (client) hmr update /src/routes/FundMovesFix.tsx, /src/design/tokens.css
+3:06:32 PM [vite] (client) hmr update /src/app/QuickAdd.tsx, /src/design/tokens.css
+3:06:47 PM [vite] (client) hmr update /src/app/QuickAdd.tsx, /src/design/tokens.css
+3:07:39 PM [vite] (client) page reload src/domain/fundmoves.test.ts
+3:08:28 PM [vite] (client) hmr update /src/app/coach.tsx, /src/design/tokens.css, /src/app/QuickAdd.tsx, /src/routes/Dashboard.tsx, /src/routes/NetWorth.tsx, /src/routes/Setup.tsx, /src/routes/Settings.tsx, /src/routes/Pots.tsx, /src/routes/Debts.tsx, /src/app/Shell.tsx, /src/routes/CardsWidget.tsx, /src/routes/Lending.tsx, /src/routes/FundMovesFix.tsx, /src/routes/Import.tsx, /src/routes/PayDebt.tsx, /src/routes/DebtMoney.tsx, /src/app/Notifications.tsx
+3:08:28 PM [vite] (client) hmr update /src/design/tokens.css, /src/app/QuickAdd.tsx, /src/routes/Dashboard.tsx, /src/routes/NetWorth.tsx, /src/routes/Setup.tsx, /src/app/coach.tsx, /src/routes/Settings.tsx, /src/routes/Pots.tsx, /src/routes/Debts.tsx, /src/app/Shell.tsx, /src/app/Notifications.tsx, /src/routes/CardsWidget.tsx, /src/routes/Lending.tsx, /src/routes/FundMovesFix.tsx, /src/routes/Import.tsx, /src/routes/PayDebt.tsx, /src/routes/FundActivity.tsx, /src/routes/DebtMoney.tsx
+3:08:28 PM [vite] (client) hmr update /src/design/tokens.css, /src/routes/Dashboard.tsx, /src/routes/NetWorth.tsx, /src/routes/Setup.tsx, /src/app/coach.tsx, /src/app/QuickAdd.tsx, /src/routes/Settings.tsx, /src/routes/Pots.tsx, /src/routes/Debts.tsx
+3:08:28 PM [vite] (client) page reload src/routes/Categories.tsx
+3:08:45 PM [vite] (client) page reload src/domain/fundmoves.test.ts
+3:08:47 PM [vite] (client) page reload src/export/xlsx.ts
+3:09:40 PM [vite] (client) hmr update /src/design/tokens.css, /src/app/QuickAdd.tsx
+3:10:17 PM [vite] (client) hmr update /src/app/QuickAdd.tsx, /src/design/tokens.css
+3:10:35 PM [vite] (client) hmr update /src/app/QuickAdd.tsx, /src/design/tokens.css
+3:10:50 PM [vite] (client) hmr update /src/app/QuickAdd.tsx, /src/design/tokens.css
+3:12:11 PM [vite] (client) page reload src/routes/InventoryReport.tsx
+3:12:36 PM [vite] (client) page reload src/domain/inventory.test.ts
+3:13:18 PM [vite] (client) hmr update /src/routes/InventoryReport.tsx, /src/design/tokens.css
+3:14:03 PM [vite] (client) hmr update /src/routes/Tracker.tsx, /src/design/tokens.css
+3:14:20 PM [vite] (client) hmr update /src/routes/Tracker.tsx, /src/design/tokens.css
+3:16:01 PM [vite] (client) hmr update /src/design/studio.css, /src/design/tokens.css
+3:16:26 PM [vite] (client) page reload src/coach/types.ts
+3:16:26 PM [vite] (client) hmr update /src/design/tokens.css, /src/app/coach.tsx, /src/routes/Settings.tsx
+3:16:26 PM [vite] (client) hmr update /src/design/tokens.css, /src/routes/Coach.tsx
+3:16:26 PM [vite] (client) hmr update /src/routes/Coach.tsx, /src/design/tokens.css
+3:17:09 PM [vite] (client) hmr update /src/app/Shell.tsx, /src/design/tokens.css
+3:17:15 PM [vite] (client) hmr update /src/app/Shell.tsx, /src/design/tokens.css
+3:17:15 PM [vite] (client) hmr update /src/design/studio.css, /src/design/tokens.css
+3:18:23 PM [vite] (client) hmr update /src/routes/Dashboard.tsx, /src/design/tokens.css
+3:18:23 PM [vite] (client) hmr update /src/design/studio.css, /src/design/tokens.css
+3:19:29 PM [vite] (client) hmr update /src/routes/Dashboard.tsx, /src/design/tokens.css
+3:19:29 PM [vite] (client) hmr update /src/routes/HomeMore.tsx, /src/design/tokens.css
+3:19:29 PM [vite] (client) hmr update /src/design/studio.css, /src/design/tokens.css
+3:20:41 PM [vite] (client) hmr update /src/app/Shell.tsx, /src/design/tokens.css
+3:21:20 PM [vite] (client) page reload package.json
+3:21:20 PM [vite] (client) page reload src-tauri/Cargo.toml
+3:21:20 PM [vite] (client) page reload docs/PLAN.md

@@ -26,6 +26,7 @@ import { SPEND_GROUPS, dailySpending } from '../domain/spending';
 import { moneyHealth, weekStart } from '../domain/healthScore';
 import { shortMoney } from '../design/components';
 import type { Severity } from '../coach/types';
+import { BudgetPace, FundsAndDebts, RecentMovements } from './HomeMore';
 
 const addDays = (d: string, n: number) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -240,8 +241,8 @@ export default function Dashboard() {
       </div>
 
       <div className="home-row">
-        <section className="home-card span-7" aria-label="Upcoming bills">
-          <div className="head"><h2>Upcoming bills <span className="small muted" style={{ fontWeight: 500 }}>{crc(billsTotal)} due in the next 14 days</span></h2><Link to="/calendar">View all</Link></div>
+        <section className="home-card span-4" aria-label="Upcoming bills">
+          <div className="head"><h2>Upcoming bills <span className="small muted" style={{ fontWeight: 500 }}>{crc(billsTotal)} · 14 days</span></h2><Link to="/calendar">View all</Link></div>
           {bills.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing due in the next two weeks.</p> : (
             <table className="h-bills">
               <thead><tr><th>What</th><th>Due</th><th className="num">Amount</th><th style={{ textAlign: 'right' }}>Status</th></tr></thead>
@@ -263,7 +264,7 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="home-card span-5" aria-label="Spending by category">
+        <section className="home-card span-4" aria-label="Spending by category">
           <div className="head"><h2>Spend by category</h2><span className="small muted">{MN[month - 1]}</span></div>
           <div className="spend-total"><b>{crc(spendTotal)}</b>{spendBudget > 0 && <span className={`h-tag ${spendTotal <= spendBudget ? 'good' : 'bad'}`}>{crc(Math.abs(spendBudget - spendTotal))} {spendTotal <= spendBudget ? 'under budget' : 'over budget'}</span>}</div>
           {spendTotal > 0 && (
@@ -283,6 +284,12 @@ export default function Dashboard() {
             {top.length === 0 && <li style={{ display: 'block' }} className="muted small">No spending yet this month.</li>}
           </ul>
         </section>
+        <RecentMovements month={mk} />
+      </div>
+
+      <div className="home-row">
+        <FundsAndDebts />
+        <BudgetPace month={mk} />
       </div>
     </div>
   );

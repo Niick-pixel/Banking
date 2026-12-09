@@ -15,6 +15,7 @@ import { todayISO } from '../lib/dates';
 import { useQuickAdd } from './QuickAdd';
 import { postDueCuotas, postDueRecurring, fixPaydaySavingsRules } from '../db/repo';
 import { Aurora, GlassDefs, shortMoney } from '../design/components';
+import { formatMoney } from '../lib/money';
 import { useLedger } from './data';
 import { useCoach } from './coach';
 import { ALL_PAGES, canonicalPath, SECTIONS, SETTINGS_PATHS, sectionFor } from './nav';
@@ -178,29 +179,46 @@ export default function Shell() {
 }
 
 /** Your main accounts and what's in them, like the bank list at the bottom of a banking app. */
+/** "Association - My savings plan (obrero + patronal)" → name "My savings plan", bank "Association"; "BAC Colones (checking)" → "BAC Colones". */
+function accountLabel(name: string): { name: string; group?: string } {
+  const m = name.match(/^(Association|Asociaci[oó]n)\s*[-–]\s*(.+)$/i);
+  const base = (m ? m[2]! : name).replace(/\s*\((checking|savings|ahorro|corriente)\)\s*$/i, '').replace(/\s*\(([^)]*)\)\s*$/, '').trim();
+  return { name: base || name, group: m ? 'Association' : undefined };
+}
+
 function SidebarAccounts({ syncText, syncDot }: { syncText: string; syncDot: string }) {
   const l = useLedger();
-  const list = l.accounts.filter((a) => !a.archived && a.type !== 'receivable')
+  const all = l.accounts.filter((a) => !a.archived && a.type !== 'receivable')
     .map((a) => ({ a, bal: l.balances.get(a.id)?.total ?? 0 }))
     .filter((x) => x.bal !== 0 || x.a.type !== 'credit_card')
-    .sort((x, y) => Number(y.a.isLiquid) - Number(x.a.isLiquid) || Math.abs(y.bal) - Math.abs(x.bal))
-    .slice(0, 4);
+    .sort((x, y) => Number(y.a.isLiquid) - Number(x.a.isLiquid) || Math.abs(y.bal) - Math.abs(x.bal));
+  const list = all.slice(0, 5);
   if (!list.length) return null;
-  const TYPE: Record<string, string> = { checking: 'Checking', savings: 'Savings', goal_savings: 'Goal savings', cash: 'Cash', credit_card: 'Card', association_voluntary: 'Association', association_cesantia: 'Cesantía', investment: 'Investment', loan_fund: 'Loan fund' };
+  const TYPE: Record<string, string> = { checking: 'Checking', savings: 'Savings', goal_savings: 'Goal savings', cash: 'Cash', credit_card: 'Card', association_voluntary: 'Savings plan', association_cesantia: 'Cesantía', investment: 'Investment', loan_fund: 'Loan fund' };
+  const total = all.filter((x) => x.a.currency === 'CRC').reduce((s0, x) => s0 + x.bal, 0);
+  const maxAbs = Math.max(1, ...list.map((x) => Math.abs(x.bal)));
   return (
     <div className="side-accounts">
-      <div className="side-accounts-h"><span>Accounts</span><Link to="/accounts" aria-label="All accounts">+</Link></div>
+      <div className="side-accounts-h"><span>Accounts</span><Link to="/accounts" aria-label={all.length > list.length ? `All ${all.length} accounts` : "Add or edit accounts"}>{all.length > list.length ? `All ${all.length}` : "+"}</Link></div>
       <ul>
-        {list.map(({ a, bal }, i) => (
-          <li key={a.id}>
-            <Link to="/accounts">
-              <span className={`acc-avatar c${i % 4}`} aria-hidden>{a.name.replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '•'}</span>
-              <span className="acc-name"><b>{a.name}</b><small>{TYPE[a.type] ?? a.type}{a.currency === 'USD' ? ' · USD' : ''}</small></span>
-              <span className="acc-bal">{shortMoney(bal, a.currency)}</span>
-            </Link>
-          </li>
-        ))}
+        {list.map(({ a, bal }, i) => {
+          const lab = accountLabel(a.name);
+          const initials = lab.name.replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '•';
+          return (
+            <li key={a.id}>
+              <Link to="/accounts" title={`${a.name}: ${formatMoney(bal, a.currency)}`}>
+                <span className={`acc-avatar c${i % 4}`} aria-hidden>{initials}</span>
+                <span className="acc-name">
+                  <b>{lab.name}</b>
+                  <span className="acc-line"><small>{lab.group ? `${lab.group} · ` : ''}{TYPE[a.type] ?? a.type}{a.currency === 'USD' ? ' · USD' : ''}</small><span className={`acc-bal ${bal < 0 ? 'neg' : ''}`}>{shortMoney(bal, a.currency)}</span></span>
+                  <span className="acc-meter" aria-hidden><span style={{ width: `${(Math.abs(bal) / maxAbs) * 100}%` }} className={bal < 0 ? 'neg' : ''} /></span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
+      <div className="side-total"><span>Total in colones</span><b className={total < 0 ? 'neg' : ''}>{shortMoney(total)}</b></div>
       <div className="side-sync"><i style={{ background: syncDot }} aria-hidden />{syncText}</div>
     </div>
   );

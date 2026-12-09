@@ -161,3 +161,96 @@ export function salesReport(rows: SaleRow[], m: MarginPrefs, period: string): { 
 export function salesByMonth(rows: SaleRow[], m: MarginPrefs, months: string[]): { month: string; qty: number; revenue: number; atMax: number; atMin: number; profit: number }[] {
   return months.map((month) => { const t = salesReport(rows, m, month).total; return { month, qty: t.qty, revenue: t.revenue, atMax: t.atMax, atMin: t.atMin, profit: t.profit }; });
 }
+
+// ── Resale investment: money put into stock vs what came back ───────────────
+
+/** A purchase of stock to resell: an expense tagged 'investment' (or an older transfer into "Resale stock"). */
+export function isInvestment(t: Transaction): t is Extract<Transaction, { kind: 'expense' | 'transfer' }> {
+  return (t.kind === 'expense' || t.kind === 'transfer') && t.tags.includes('investment');
+}
+
+export interface InvestLine {
+  productId: string;          // '' = purchases not linked to a product
+  name: string;
+  code: string;
+  invested: number;           // cash put into this product
+  bought: number;             // units bought (linked purchases)
+  sold: number;               // units sold
+  revenue: number;            // what the sales brought
+  cogs: number;               // what the sold units cost you
+  profit: number;             // revenue − cogs
+  stock: number;              // units on the shelf now
+  stockValue: number;         // those units at cost
+}
+export interface InvestTotals extends Omit<InvestLine, 'productId' | 'name' | 'code'> {
+  /** profit ÷ invested: what each colón put into stock earned. */
+  roi: number;
+  /** revenue ÷ invested: how much of the money put in has come back as sales. */
+  payback: number;
+  /** revenue + stock still at cost − invested: where you stand if the shelf were worth its cost. */
+  position: number;
+}
+
+/**
+ * Investment report for a period ('YYYY-MM', 'YYYY', or '' for all time), per product (SKU).
+ * Stock and stock value are always "now".
+ */
+export function investmentReport(txs: Transaction[], products: Product[], period: string): { lines: InvestLine[]; total: InvestTotals } {
+  const sold = unitsSold(txs);
+  const by = new Map<string, InvestLine>();
+  const line = (id: string): InvestLine => {
+    let x = by.get(id);
+    if (!x) {
+      const p = products.find((q) => q.id === id);
+      x = { productId: id, name: id ? p?.name ?? 'Deleted product' : 'Not linked to a product', code: p?.code ?? '', invested: 0, bought: 0, sold: 0, revenue: 0, cogs: 0, profit: 0, stock: 0, stockValue: 0 };
+      by.set(id, x);
+    }
+    return x;
+  };
+  for (const t of txs) {
+    if (period && !t.date.startsWith(period)) continue;
+    if (isInvestment(t)) {
+      const x = line(t.productId ?? '');
+      x.invested += t.amount; x.bought += t.productId ? t.qty ?? 0 : 0;
+    } else if (t.kind === 'income' && t.productId) {
+      const x = line(t.productId);
+      const q = t.qty ?? 1;
+      const p = products.find((pp) => pp.id === t.productId);
+      const cost = (t.costEach ?? (p ? p.unitCost + p.shipping : 0)) * q;
+      x.sold += q; x.revenue += t.amount; x.cogs += cost; x.profit += t.amount - cost;
+    }
+  }
+  for (const p of products) {
+    const s = Math.max(0, stockOf(p, sold));
+    if (!s && !by.has(p.id)) continue;
+    if (p.archived && !by.has(p.id)) continue;
+    const x = line(p.id);
+    x.stock = s; x.stockValue = s * (p.unitCost + p.shipping);
+  }
+  const lines = [...by.values()].sort((a, b) => b.invested - a.invested || b.revenue - a.revenue || a.name.localeCompare(b.name));
+  const sum = (k: keyof InvestLine) => lines.reduce((s, x) => s + (x[k] as number), 0);
+  const invested = sum('invested'), revenue = sum('revenue'), profit = sum('profit'), stockValue = sum('stockValue');
+  return {
+    lines,
+    total: { invested, bought: sum('bought'), sold: sum('sold'), revenue, cogs: sum('cogs'), profit, stock: sum('stock'), stockValue,
+      roi: invested ? profit / invested : 0, payback: invested ? revenue / invested : 0, position: revenue + stockValue - invested },
+  };
+}
+
+/** Invested vs sold, month by month. */
+export function investByMonth(txs: Transaction[], months: string[]): { month: string; invested: number; revenue: number; profit: number }[] {
+  return months.map((month) => {
+    let invested = 0, revenue = 0, profit = 0;
+    for (const t of txs) {
+      if (!t.date.startsWith(month)) continue;
+      if (isInvestment(t)) invested += t.amount;
+      else if (t.kind === 'income' && t.productId) { revenue += t.amount; profit += t.amount - (t.costEach ?? 0) * (t.qty ?? 1); }
+    }
+    return { month, invested, revenue, profit };
+  });
+}
+
+/** Older stock purchases logged as ordinary spending (tag 'inventory' without 'investment'). */
+export function stockBoughtAsSpending(txs: Transaction[]): Extract<Transaction, { kind: 'expense' }>[] {
+  return txs.filter((t): t is Extract<Transaction, { kind: 'expense' }> => t.kind === 'expense' && t.tags.includes('inventory') && !t.tags.includes('investment'));
+}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { DebtHistory, DebtStrayFix } from './DebtMoney';
 import { useLedger } from '../app/data';
 import { Glass, Money, Pill } from '../design/components';
 import { PageHeader, Sheet } from '../ui/Sheet';
@@ -217,6 +218,8 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
         {fund && <div><div className="muted">Set aside in {fund.name}</div><b className="money" style={{ color: `var(--${fund.owner})` }}>{formatMoney(fundBal, 'CRC')}</b></div>}
       </div>
 
+      <DebtStrayFix debt={debt} />
+      {fund && <DebtHistory debt={debt} limit={4} />}
       <PaymentsLogged debt={debt} />
 
       {st.balance > 0 && (

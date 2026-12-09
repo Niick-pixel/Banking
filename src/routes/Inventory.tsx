@@ -6,8 +6,9 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Columns3, Minus, PackagePlus, Plus, ShoppingBag, Upload } from 'lucide-react';
-import { SalesReport } from './InventoryReport';
+import { InvestmentReport, SalesReport } from './InventoryReport';
 import { useLedger } from '../app/data';
+import { ensureInvestmentCategory } from '../app/investment';
 import { usePref } from '../app/prefs';
 import { usePersisted } from '../app/persist';
 import { useQuickAdd } from '../app/QuickAdd';
@@ -52,7 +53,7 @@ export default function Inventory() {
   const qa = useQuickAdd();
   const [margins, setMargins] = usePref('storeMargins');
   const [show, setShow] = usePersisted<Show>('inv.show', 'all');
-  const [view, setView] = usePersisted<'products' | 'report'>('inv.view', 'products');
+  const [view, setView] = usePersisted<'products' | 'report' | 'invest'>('inv.view', 'products');
   const [cols, setCols] = usePersisted<ColId[]>('inv.cols', DEFAULT_COLS);
   const [sort, setSort] = usePersisted<{ by: ColId; desc: boolean }>('inv.sort', { by: 'code', desc: false });
   const [cat, setCat] = useState<string | null>(null);
@@ -138,16 +139,16 @@ export default function Inventory() {
 
   return (
     <div className="fit">
-      <PageHeader title="Inventory" sub={view === 'report' ? 'Sales of your goods: what you sold vs the max suggested price.' : 'Click any cell to change it, like in Excel. Costs, margins and price range update by themselves.'}>
+      <PageHeader title="Inventory" sub={view === 'report' ? 'Sales of your goods: what you sold vs the max suggested price.' : view === 'invest' ? 'Money you put into stock vs what it brought back, per product (SKU).' : 'Click any cell to change it, like in Excel. Costs, margins and price range update by themselves.'}>
         <div className="segmented" role="group" aria-label="Inventory view">
-          {(['products', 'report'] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{view === v && <span className="seg-pill" />}{v === 'products' ? 'Products' : 'Sales report'}</button>)}
+          {(['products', 'report', 'invest'] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{view === v && <span className="seg-pill" />}{v === 'products' ? 'Products' : v === 'report' ? 'Sales report' : 'Investment'}</button>)}
         </div>
         {view === 'products' && <><label className="btn" style={{ cursor: 'pointer' }}><Upload size={15} /> Import Excel
           <input type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
         </label>
         <button className="btn btn-primary" onClick={() => void addRow()}><Plus size={15} /> Product</button></>}
       </PageHeader>
-      {view === 'report' ? <div className="page-scroll-inner"><SalesReport /></div> : <>
+      {view === 'report' ? <div className="page-scroll-inner"><SalesReport /></div> : view === 'invest' ? <div className="page-scroll-inner"><InvestmentReport /></div> : <>
       {err && <Glass strong pad={12} role="alert" style={{ color: 'var(--expense)', flex: 'none' }}>{err}</Glass>}
 
       <div className="inv-kpis">
@@ -279,21 +280,22 @@ function RestockForm({ product, onHand, onDone }: { product: Product; onHand: nu
   const [ship, setShip] = useState(m(product.shipping));
   const [date, setDate] = useState(todayISO());
   const [mode, setMode] = useState<'new' | 'average'>('new');
-  const payFrom = l.accounts.filter((a) => !a.archived && ['checking', 'cash', 'credit_card'].includes(a.type));
-  const [log, setLog] = useState<string>('none');
-  const expenseCats = l.categories.filter((c) => !c.archived && ['Fixed', 'Living', 'Discretionary'].includes(c.group));
-  const [catId, setCatId] = useState(expenseCats.find((c) => /store|tienda|inventory|inventario|stock|mercader/i.test(c.name))?.id ?? '');
+  const payFrom = l.accounts.filter((a) => !a.archived && ['checking', 'cash', 'credit_card', 'savings', 'goal_savings'].includes(a.type));
+  const [log, setLog] = useState<string>(payFrom.find((a) => a.type === 'checking')?.id ?? 'none');
+  const invCats = l.categories.filter((c) => !c.archived && c.group === 'Investment');
+  const [catId, setCatId] = useState(invCats[0]?.id ?? '');
   const [err, setErr] = useState('');
   const n = Math.max(0, Math.round(Number(qty) || 0));
   const uc = parseAmountInput(cost, 'CRC') ?? 0, sh = parseAmountInput(ship, 'CRC') ?? 0;
   const preview = n ? restock(product, onHand, { date, qty: n, unitCost: uc, shipping: sh }, mode) : null;
   async function save() {
     if (!n) return setErr('How many units arrived?');
-    if (log !== 'none' && !catId) return setErr('Pick a category for the expense');
     await saveProduct(ProductSchema.parse(restock(product, onHand, { date, qty: n, unitCost: uc, shipping: sh }, mode)));
     if (log !== 'none' && (uc + sh) * n > 0) {
       const now = Date.now();
-      await saveTransaction(TransactionSchema.parse({ id: newId(), kind: 'expense', date, dateEstimated: false, currency: 'CRC', description: `Stock: ${n} × ${product.name}`, tags: ['inventory'], notes: '', from: { accountId: log }, amount: (uc + sh) * n, categoryId: catId, createdAt: now, updatedAt: now }));
+      // A resale investment linked to this product (SKU): its own budget line, never spending.
+      const cat = await ensureInvestmentCategory(l.categories, catId);
+      await saveTransaction(TransactionSchema.parse({ id: newId(), kind: 'expense', date, dateEstimated: false, currency: 'CRC', description: `Stock: ${n} × ${product.name}`, tags: ['inventory', 'investment'], notes: '', from: { accountId: log }, amount: (uc + sh) * n, categoryId: cat.id, productId: product.id, qty: n, costEach: uc + sh, createdAt: now, updatedAt: now }));
     }
     onDone(`${n} × ${product.name} added to stock`);
   }
@@ -311,9 +313,9 @@ function RestockForm({ product, onHand, onDone }: { product: Product; onHand: nu
           options={[{ value: 'new', label: `This shipment's cost` }, { value: 'average', label: 'Average with what I have' }]} />
       )}
       {preview && <p className="small" style={{ margin: 0 }}>After: <b>{onHand + n}</b> in stock, cost <b className="money">{crc(preview.unitCost)}</b> + <b className="money">{crc(preview.shipping)}</b> shipping, margin <b>{pct(productMath(preview).marginPct)}</b> at {crc(product.price)}.</p>}
-      <ChipGroup<string> size="sm" label="Also log what I paid" value={log} onChange={(v) => v && setLog(v)} info={`Adds an expense of ${crc((uc + sh) * n)} so your budget sees the purchase.`}
+      <ChipGroup<string> size="sm" label="Log what I paid (resale investment)" value={log} onChange={(v) => v && setLog(v)} info={`Logs ${crc((uc + sh) * n)} as a resale investment linked to ${product.name}: it shows in Budget → Resale investment (not spending) and in Inventory → Report.`}
         options={[{ value: 'none', label: 'No' }, ...payFrom.map((a) => ({ value: a.id, label: `From ${a.name.replace(/\s*\((checking|savings)\)$/i, '')}` }))]} />
-      {log !== 'none' && <ChipGroup<string> size="sm" label="Expense category" value={catId || null} onChange={(v) => setCatId(v ?? '')} options={expenseCats.map((c) => ({ value: c.id, label: c.name }))} />}
+      {log !== 'none' && invCats.length > 1 && <ChipGroup<string> size="sm" label="Budget line" value={catId || null} onChange={(v) => setCatId(v ?? '')} options={invCats.map((c) => ({ value: c.id, label: c.name }))} />}
       {err && <p className="small" role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Add to stock</button></div>
     </form>
