@@ -25,9 +25,12 @@ export interface Tracker {
   year: number;
   monthsWithData: number;
   sections: TrackerSection[];
-  income: number[]; expenses: number[]; saved: number[]; invested: number[]; net: number[]; freeCash: number[];
-  ytd: { income: number; expenses: number; saved: number; invested: number; net: number; freeCash: number };
-  budgetTotals: { income: number; expenses: number; saved: number; invested: number };
+  /** expenses = real spending (interest included). loanPaid = loan principal paid back: debt going
+   *  down, not money consumed, so it is its own line and never part of expenses. */
+  income: number[]; expenses: number[]; loanPaid: number[]; saved: number[]; invested: number[]; net: number[]; freeCash: number[];
+  ytd: { income: number; expenses: number; loanPaid: number; saved: number; invested: number; net: number; freeCash: number };
+  /** expenses: Fixed + Living + Discretionary budgets. debt: Debt Service budgets (loan payments). */
+  budgetTotals: { income: number; expenses: number; debt: number; saved: number; invested: number };
 }
 
 export function budgetFor(budgets: Budget[], categoryId: string, month: string): number {
@@ -44,10 +47,11 @@ export function computeTracker(year: number, txs: Transaction[], categories: Cat
   const mk = (m: number) => `${year}-${String(m + 1).padStart(2, '0')}`;
   const income = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.income ?? 0);
   const expenses = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.expenses ?? 0);
+  const loanPaid = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.loanPaid ?? 0);
   const saved = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.saved ?? 0);
   const invested = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.invested ?? 0);
   const net = income.map((v, i) => v - expenses[i]!);
-  const freeCash = net.map((v, i) => v - saved[i]! - invested[i]!);
+  const freeCash = net.map((v, i) => v - saved[i]! - invested[i]! - loanPaid[i]!);
   const monthsWithData = Math.max(1, income.filter((v) => v > 0).length);
   const ytdIncome = sum(income);
 
@@ -73,9 +77,9 @@ export function computeTracker(year: number, txs: Transaction[], categories: Cat
   });
   const bt = (gs: Category['group'][]) => sum(sections.filter((s) => gs.includes(s.group)).map((s) => s.subtotal.budget));
   return {
-    year, monthsWithData, sections, income, expenses, saved, invested, net, freeCash,
-    ytd: { income: ytdIncome, expenses: sum(expenses), saved: sum(saved), invested: sum(invested), net: sum(net), freeCash: sum(freeCash) },
-    budgetTotals: { income: bt(['Income']), expenses: bt(['Fixed', 'Living', 'Discretionary', 'Debt Service']), saved: bt(['Savings']), invested: bt(['Investment']) },
+    year, monthsWithData, sections, income, expenses, loanPaid, saved, invested, net, freeCash,
+    ytd: { income: ytdIncome, expenses: sum(expenses), loanPaid: sum(loanPaid), saved: sum(saved), invested: sum(invested), net: sum(net), freeCash: sum(freeCash) },
+    budgetTotals: { income: bt(['Income']), expenses: bt(['Fixed', 'Living', 'Discretionary']), debt: bt(['Debt Service']), saved: bt(['Savings']), invested: bt(['Investment']) },
   };
 }
 

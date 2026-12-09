@@ -2,35 +2,29 @@
  * Ledger derivation. Everything the app shows (balances, monthly flows, debt
  * balances) is computed here from transactions. Nothing is stored, so nothing drifts.
  *
- * Classification rules (the anti-double-count contract):
+ * Classification comes from the double-entry journal (journal.ts), so nothing is counted twice:
  *  - income        → Income
- *  - expense       → Expenses (by category / splits)
- *  - debt_payment  → Expenses AND Debt service (it's a subset, counted once)
+ *  - expense       → Expenses (by category / splits); on a card it also raises what you owe on it
+ *  - debt_payment  → Paid down debt (principal: the loan's balance goes down) + Expenses (interest part only)
+ *  - transfer      → nothing, except: to a card ('card-payment') = paid down card debt;
+ *                    resale stock ('investment') = Invested
  *  - savings       → Saved (+ deposit / − withdrawal). Never an expense.
- *  - transfer      → nothing. Moves money between my own places.
- *                    A card payment (tag 'card-payment') shows on its budget line and in `cardPaid`,
- *                    but not in Expenses: the purchases on the card were already counted when made.
  *  - adjustment    → nothing in flows; only fixes balances.
- *  - Any expense or debt payment paid FROM a savings place (a pot, or a savings-type
- *    account) also reduces Saved by the same amount. The money was already
- *    counted as saved when it went in, so free cash is not hit twice.
+ *  - Anything paid FROM a savings place (a fund, or a savings-type account) also reduces Saved by the
+ *    same amount. The money was counted as saved when it went in, so free cash is not hit twice.
+ * Left over (free cash) = income − expenses − saved − invested − loan principal paid. Card payments
+ * are not subtracted again: the purchases on the card already were, as expenses.
  */
 import type { Account, Debt, Side, Transaction } from './schemas';
+import { postingsOf } from './journal';
 import { monthKey, type ISODate, type MonthKey } from '../lib/dates';
 import { MoneyError } from '../lib/money';
 
 export interface Posting { accountId: string; potId?: string; amount: number }
 
+/** What a movement does to your own accounts and funds: the journal's postings on them. */
 export function legs(tx: Transaction): Posting[] {
-  const p = (side: Side, amount: number): Posting => ({ accountId: side.accountId, potId: side.potId, amount });
-  switch (tx.kind) {
-    case 'income': return [p(tx.to, tx.amount)];
-    case 'expense': return [p(tx.from, -tx.amount)];
-    case 'debt_payment': return [p(tx.from, -tx.amount)];
-    case 'transfer': return [p(tx.from, -tx.amount), p(tx.to, tx.toAmount ?? tx.amount)];
-    case 'savings': return [p(tx.from, -tx.amount), p(tx.to, tx.amount)];
-    case 'adjustment': return [p(tx.side, tx.signedAmount)];
-  }
+  return postingsOf(tx, { accountType: () => undefined }).filter((p) => p.accountId).map((p) => ({ accountId: p.accountId!, potId: p.potId, amount: p.amount }));
 }
 
 export const SAVINGS_ACCOUNT_TYPES: ReadonlySet<Account['type']> = new Set([
@@ -89,9 +83,14 @@ export interface MonthFlow {
   month: MonthKey;
   /** Paid to credit cards this month (cash out). Shown on its budget line, not in expenses. */
   cardPaid: number;
+  /** Loan principal paid this month (e.g. paying your girlfriend back): debt paid down, not spending. */
+  loanPaid: number;
+  /** Interest paid on loans this month (an expense, included in `expenses`). */
+  interestPaid: number;
   income: number;
-  /** All outflows that are consumption or debt service (includes debtService). */
+  /** What you consumed: the journal's expense accounts (loan interest included, loan principal not). */
   expenses: number;
+  /** Everything paid on loans (principal + interest). */
   debtService: number;
   /** Net saved: deposits − withdrawals − spending paid from savings. */
   saved: number;
@@ -102,7 +101,7 @@ export interface MonthFlow {
   /** Signed totals by category id (savings withdrawals are negative). */
   byCategory: Map<string, number>;
   net: number;      // income − expenses
-  freeCash: number; // net − saved − invested
+  freeCash: number; // net − saved − invested − loanPaid
 }
 
 export interface FlowContext {
@@ -117,8 +116,8 @@ export function isSavingsPlace(side: Side, ctx: FlowContext): boolean {
   return t !== undefined && SAVINGS_ACCOUNT_TYPES.has(t);
 }
 
-function emptyFlow(month: MonthKey): MonthFlow {
-  return { month, income: 0, expenses: 0, debtService: 0, saved: 0, paidFromSavings: 0, invested: 0, cardPaid: 0, byCategory: new Map(), net: 0, freeCash: 0 };
+export function emptyFlow(month: MonthKey): MonthFlow {
+  return { month, income: 0, expenses: 0, debtService: 0, saved: 0, paidFromSavings: 0, invested: 0, cardPaid: 0, loanPaid: 0, interestPaid: 0, byCategory: new Map(), net: 0, freeCash: 0 };
 }
 
 export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey, MonthFlow> {
@@ -135,48 +134,30 @@ export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey
     const m = monthKey(tx.date);
     let f = flows.get(m);
     if (!f) flows.set(m, (f = emptyFlow(m)));
-    switch (tx.kind) {
-      case 'income': {
-        const a = base(tx.amount, tx);
-        f.income += a; addCat(f, tx.categoryId, a);
-        break;
-      }
-      case 'expense': {
-        const a = base(tx.amount, tx);
-        if (tx.tags.includes('investment')) {
-          // Stock bought to resell: its own line, never spending.
-          f.invested += a; addCat(f, tx.categoryId, a);
-          break;
-        }
-        f.expenses += a;
-        if (tx.splits?.length) for (const s of tx.splits) addCat(f, s.categoryId, base(s.amount, tx));
-        else addCat(f, tx.categoryId, a);
-        if (isSavingsPlace(tx.from, ctx)) { f.saved -= a; f.paidFromSavings += a; }
-        break;
-      }
-      case 'debt_payment': {
-        const a = base(tx.amount, tx);
-        f.expenses += a; f.debtService += a; addCat(f, tx.categoryId, a);
-        if (isSavingsPlace(tx.from, ctx)) { f.saved -= a; f.paidFromSavings += a; }
-        break;
-      }
-      case 'savings': {
-        const a = base(tx.amount, tx) * (tx.direction === 'deposit' ? 1 : -1);
-        f.saved += a; addCat(f, tx.categoryId, a);
-        break;
-      }
-      case 'transfer':
-        // Older resale purchases were moved into a "Resale stock" account.
-        if (tx.tags.includes('investment')) f.invested += base(tx.amount, tx);
-        else if (tx.tags.includes('card-payment')) { const a = base(tx.amount, tx); f.cardPaid += a; addCat(f, tx.categoryId, a); }
-        break;
-      case 'adjustment':
-        break;
+    for (const p of postingsOf(tx, ctx)) {
+      const a = base(p.amount, tx);
+      const cat = p.key.startsWith('cat:') && p.key !== 'cat:uncategorized' ? p.key.slice(4) : undefined;
+      if (p.book === 'income') { f.income -= a; addCat(f, cat, -a); }
+      else if (p.book === 'expense') {
+        f.expenses += a; addCat(f, cat, a);
+        if (tx.kind === 'debt_payment') { f.interestPaid += a; f.debtService += a; }
+      } else if (p.key === 'inventory') { f.invested += a; if (tx.kind === 'expense') addCat(f, tx.categoryId, a); }
+      else if (p.key.startsWith('debt:') && tx.kind === 'debt_payment') { f.loanPaid += a; f.debtService += a; addCat(f, tx.categoryId, a); }
+      else if (p.book === 'liability' && a > 0 && tx.kind === 'transfer' && tx.tags.includes('card-payment')) { f.cardPaid += a; addCat(f, tx.categoryId, a); }
+    }
+    // Older resale purchases were moved into a "Resale stock" account: still money invested.
+    if (tx.kind === 'transfer' && tx.tags.includes('investment')) f.invested += base(tx.amount, tx);
+    if (tx.kind === 'savings') {
+      const a = base(tx.amount, tx) * (tx.direction === 'deposit' ? 1 : -1);
+      f.saved += a; addCat(f, tx.categoryId, a);
+    }
+    if ((tx.kind === 'expense' && !tx.tags.includes('investment')) || tx.kind === 'debt_payment') {
+      if (isSavingsPlace(tx.from, ctx)) { const a = base(tx.amount, tx); f.saved -= a; f.paidFromSavings += a; }
     }
   }
   for (const f of flows.values()) {
     f.net = f.income - f.expenses;
-    f.freeCash = f.net - f.saved - f.invested;
+    f.freeCash = f.net - f.saved - f.invested - f.loanPaid;
   }
   return flows;
 }

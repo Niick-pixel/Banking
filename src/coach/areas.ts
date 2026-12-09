@@ -72,8 +72,8 @@ export function trendFor(i: Insight, flows: Map<string, MonthFlow>, today: strin
   else if (area === 'debts') { pick = (f) => f.debtService; label = 'Paid on debts per month'; }
   else if (area === 'savings') { pick = (f) => f.saved; label = 'Saved per month'; upIsBad = false; }
   else if (area === 'income') { pick = (f) => f.income; label = 'Income per month'; upIsBad = false; running = false; }
-  else if (area === 'cashflow') { pick = (f) => f.income - f.expenses - f.saved - f.invested; label = 'Left after spending and saving'; upIsBad = false; running = false; }
-  else { pick = (f) => f.expenses - f.debtService; label = 'Spent per month (without debt)'; }
+  else if (area === 'cashflow') { pick = (f) => f.freeCash; label = 'Left after spending and saving'; upIsBad = false; running = false; }
+  else { pick = (f) => f.expenses - f.interestPaid; label = 'Spent per month (without debt)'; }
   let months = keys.map((month) => ({ month, value: flows.get(month) ? pick(flows.get(month)!) : 0 }));
   if (i.series && !catId) { const sm = new Map(i.series.months.map((m) => [m.month, m.value])); months = keys.map((month) => ({ month, value: sm.get(month) ?? 0 })); label = i.series.label; upIsBad = i.series.upIsBad ?? true; running = true; }
   const prev = months.slice(0, -1).filter((x) => x.value !== 0);

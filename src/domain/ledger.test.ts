@@ -37,7 +37,8 @@ describe('spec fixture: loan fund via Hers pot', () => {
   it('paying from the pot is counted once: free cash only falls by what left checking', () => {
     const f = flowOf(txs);
     expect(f.income).toBe(crc(340_000));
-    expect(f.expenses).toBe(crc(50_000));
+    expect(f.expenses).toBe(0); // paying her back is debt paid down, not spending
+    expect(f.loanPaid).toBe(crc(50_000));
     expect(f.debtService).toBe(crc(50_000));
     expect(f.saved).toBe(crc(280_000)); // 330k deposited − 50k paid out of the pot
     expect(f.freeCash).toBe(crc(10_000)); // 340k − 330k that actually left checking

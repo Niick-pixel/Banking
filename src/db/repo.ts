@@ -1,4 +1,5 @@
 import { asCardPayment, misloggedCardPayments } from '../domain/cards';
+import { strayDebtMoney } from '../domain/fundmoves';
 /**
  * The only way the UI writes data. Every write is validated with Zod, recorded
  * in the audit log (so it can be undone), and goes through one place, where the
@@ -279,6 +280,17 @@ export async function fixPaydaySavingsRules(d = db): Promise<number> {
  * Left for you to decide (Debts page) only when the app can't tell which account or which card.
  * Confirmed fees/interest carry the tag 'card-charge' and are never touched. Audited, so each can be undone.
  */
+/**
+ * Money logged as an Expense under a loan's own category ("Loan repayment - Girlfriend") is paying that
+ * loan back. It becomes a debt payment, so the debt goes down and it stops counting as spending.
+ */
+export async function autoFixDebtPayments(d = db): Promise<number> {
+  const [txs, debts, pots, categories, accounts] = await Promise.all([d.transactions.toArray(), d.debts.toArray(), d.pots.toArray(), d.categories.toArray(), d.accounts.toArray()]);
+  const items = strayDebtMoney(txs, debts, pots, categories, accounts).filter((s) => s.why === 'spent' && s.asPayment);
+  for (const s of items) await saveTransaction(s.asPayment!, d);
+  return items.length;
+}
+
 export async function autoFixCardPayments(d = db): Promise<number> {
   const [txs, accounts, categories] = await Promise.all([d.transactions.toArray(), d.accounts.toArray(), d.categories.toArray()]);
   const items = misloggedCardPayments(txs, accounts, categories);

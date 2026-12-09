@@ -2,10 +2,10 @@ import 'fake-indexeddb/auto';
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AufwindDB } from './db';
-import { autoFixCardPayments, fixPaydaySavingsRules, mergeCategory, saveBudget, saveCategory, postDueRecurring, saveRecurring, confirmOccurrence, skipOccurrence, commitImport, deleteTransaction, lastAuditId, postDueCuotas, saveInstallmentPlan, saveTransaction, undoAudit, undoImport, UndoBlockedError } from './repo';
+import { autoFixCardPayments, autoFixDebtPayments, fixPaydaySavingsRules, mergeCategory, saveBudget, saveCategory, postDueRecurring, saveRecurring, confirmOccurrence, skipOccurrence, commitImport, deleteTransaction, lastAuditId, postDueCuotas, saveInstallmentPlan, saveTransaction, undoAudit, undoImport, UndoBlockedError } from './repo';
 import { parseWorkbook } from '../import/workbook';
 import { gridFromXlsx } from '../import/grid';
-import { account, crc, tx } from '../test/factories';
+import { account, crc, debt, tx } from '../test/factories';
 
 let d: AufwindDB;
 let n = 0;
@@ -132,5 +132,17 @@ describe('autoFixCardPayments', () => {
     expect(p).toMatchObject({ kind: 'transfer', from: { accountId: 'chk' }, to: { accountId: 'visa' }, categoryId: 'pay' });
     expect((await d.transactions.get('f'))!.kind).toBe('expense');
     expect(await autoFixCardPayments(d)).toBe(0); // idempotent
+  });
+});
+
+describe('autoFixDebtPayments', () => {
+  it('money "spent" under a loan category becomes a payment that lowers the loan', async () => {
+    await d.accounts.put(account('chk', 'checking'));
+    await d.categories.put({ id: 'gf', name: 'Loan repayment - Girlfriend', group: 'Debt Service', archived: false, createdAt: 0, updatedAt: 0 } as never);
+    await d.debts.put(debt('her', crc(527_000), { creditor: 'Girlfriend - iPhone', categoryId: 'gf' }));
+    await d.transactions.put(tx({ id: 'x', kind: 'expense', date: '2026-12-05', from: { accountId: 'chk' }, amount: crc(100_000), categoryId: 'gf' }));
+    expect(await autoFixDebtPayments(d)).toBe(1);
+    expect(await d.transactions.get('x')).toMatchObject({ kind: 'debt_payment', debtId: 'her', amount: crc(100_000), interestPortion: 0 });
+    expect(await autoFixDebtPayments(d)).toBe(0);
   });
 });
