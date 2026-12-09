@@ -17,6 +17,7 @@ import { saveFile } from '../export/download';
 import { todayISO } from '../lib/dates';
 import { usePref } from '../app/prefs';
 import { notificationsAllowed } from '../app/reminders';
+import { checkNow, useEngineStatus } from '../app/engine';
 import { DASH_CARDS, type FxPrefs } from '../domain/prefs';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { CATEGORY_GROUPS, type Category } from '../domain/schemas';
@@ -337,10 +338,37 @@ function FxPanel() {
   );
 }
 
+const REASON: Record<string, string> = { start: 'when the app started', schedule: 'on schedule', resume: 'after the PC woke up', 'new-day': 'at the start of a new day', manual: 'because you asked' };
+const clock = (unix: number) => new Date(unix * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+function EnginePanel() {
+  const [st, set] = useEngineStatus();
+  const [busy, setBusy] = useState(false);
+  if (!isTauri()) return (
+    <Section title="Background engine" sub="Only in the Windows app.">{null}<span className="small muted">In the browser, checks run every 15 minutes while the tab is open.</span></Section>
+  );
+  return (
+    <Section title="Background engine" sub="Northstar Economy keeps working from the tray, next to the clock: it posts bills and cuotas when they're due, turns card and loan payments logged as spending into payments, and sends reminders even when the window is closed.">
+      <Row label="Start with Windows" hint="Opens quietly in the tray when you sign in.">
+        <input type="checkbox" aria-label="Start with Windows" checked={!!st?.startWithWindows} disabled={!st} onChange={(e) => void set({ startWithWindows: e.target.checked })} />
+      </Row>
+      <Row label="Keep running when I close the window" hint="Off: closing the window quits, and reminders stop until you open it again.">
+        <input type="checkbox" aria-label="Keep running when I close the window" checked={!!st?.closeToTray} disabled={!st} onChange={(e) => void set({ closeToTray: e.target.checked })} />
+      </Row>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span className="small" role="status">
+          {!st ? 'Starting…' : st.lastTick ? <>Last check at <b>{clock(st.lastTick)}</b> {REASON[st.lastReason] ?? ''} · next by <b>{clock(st.nextTick)}</b> · {st.ticks} check{st.ticks === 1 ? '' : 's'} since start{st.startedInBackground ? ' · started with Windows' : ''}</> : 'First check in a few seconds…'}
+        </span>
+        <button className="btn" disabled={busy} onClick={async () => { setBusy(true); await checkNow(); setTimeout(() => setBusy(false), 800); }}>Check now</button>
+      </div>
+    </Section>
+  );
+}
+
 function NotificationsPanel({ onMsg }: { onMsg: (m: string) => void }) {
   const [notify, setNotify] = usePref('notifyBills');
   return (
-    <Section title="Reminders" sub={isTauri() ? 'Shown in the Windows notification center while Northstar Economy is open or minimized.' : 'In the browser, notifications only appear while Northstar Economy is open in a tab.'}>
+    <Section title="Reminders" sub={isTauri() ? 'Shown in the Windows notification center, also while Northstar Economy runs in the tray.' : 'In the browser, notifications only appear while Northstar Economy is open in a tab.'}>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input type="checkbox" checked={notify} onChange={async (e) => { if (e.target.checked) { const ok = await notificationsAllowed(true); if (!ok) { onMsg('Notifications are blocked. Allow them for Northstar Economy in your system settings.'); return; } } await setNotify(e.target.checked); }} />
         Notify me about bills, card due dates and pay due today or tomorrow, and about items waiting for confirmation
@@ -538,7 +566,7 @@ export default function Settings() {
               {cat === 'money' && <MoneyPanel />}
               {cat === 'budgets' && <BudgetsPanel />}
               {cat === 'fx' && <FxPanel />}
-              {cat === 'notifications' && <NotificationsPanel onMsg={setMsg} />}
+              {cat === 'notifications' && <><EnginePanel /><NotificationsPanel onMsg={setMsg} /></>}
               {cat === 'data' && <DataPanel run={run} />}
               {cat === 'security' && <SecurityPanel />}
               {cat === 'updates' && <UpdatesPanel onMsg={setMsg} />}

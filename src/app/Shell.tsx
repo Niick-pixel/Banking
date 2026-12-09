@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Search, Settings as SettingsIcon, Plus, Sparkles } from 'lucide-react';
 import { useSync, chooseFolder, suggestedFolder } from '../sync';
@@ -9,7 +9,8 @@ import { Toast } from '../ui/Sheet';
 import { ago } from '../routes/Settings';
 import { useCalendar, usePendingReminders } from './useRecurring';
 import { usePref } from './prefs';
-import { notifyDue } from './reminders';
+import { notifyDue, notificationsAllowed, send } from './reminders';
+import { engineSet, useEngine, windowHidden } from './engine';
 import { CommandPalette } from './CommandPalette';
 import { todayISO } from '../lib/dates';
 import { useQuickAdd } from './QuickAdd';
@@ -70,24 +71,32 @@ export default function Shell() {
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  useEffect(() => { const on = (e: Event) => setNote((e as CustomEvent<string>).detail); window.addEventListener('northstar:toast', on); return () => window.removeEventListener('northstar:toast', on); }, []);
+  // When the window is hidden in the tray, a message becomes a Windows notification instead.
+  useEffect(() => { const on = (e: Event) => { const msg = (e as CustomEvent<string>).detail; setNote(msg); void windowHidden().then(async (h) => { if (h && (await notificationsAllowed())) await send('Northstar Economy', msg); }); }; window.addEventListener('northstar:toast', on); return () => window.removeEventListener('northstar:toast', on); }, []);
   const [notify] = usePref('notifyBills');
-  const today = todayISO();
+  const [tick, setTick] = useState(0);
+  const today = useMemo(() => todayISO(), [tick]); // recomputed on each engine wake-up, so a new day is noticed
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   const weekOut = new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
   const soon = useCalendar(today, weekOut);
   const pending = usePendingReminders();
   useEffect(() => { if (notify) void notifyDue(soon, pending.length, today, tomorrow); }, [notify, soon, pending.length, today, tomorrow]);
+  const catchUpRef = useRef<() => void>(() => {});
   useEffect(() => {
     const catchUp = () => {
       void postDueCuotas(); void fixPaydaySavingsRules().then(() => postDueRecurring());
       void autoFixCardPayments().then((n) => { if (n) window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${n} card payment${n > 1 ? 's' : ''} logged as spending ${n > 1 ? 'are' : 'is'} now a payment: the card went down.` })); });
       void autoFixDebtPayments().then((n) => { if (n) window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${n} loan payment${n > 1 ? 's' : ''} logged as spending ${n > 1 ? 'are' : 'is'} now paying the loan down, not spending.` })); });
     };
-    catchUp(); void suggestedFolder().then(setSuggest);
-    const t = setInterval(catchUp, 3600_000); // also catches up when the app stays open past midnight
-    return () => clearInterval(t);
+    // The background engine decides when (every 15 minutes, after sleep, on a new day, from the tray).
+    catchUpRef.current = catchUp;
+    void suggestedFolder().then(setSuggest);
   }, []);
+  useEngine(() => { setTick((n) => n + 1); catchUpRef.current(); }, () => qa.open());
+  // The tray icon's tooltip says what's coming up, without opening the window.
+  const bills = soon.filter((e) => e.status !== 'posted' && e.status !== 'skipped' && e.tone !== 'info' && e.tone !== 'income');
+  const tip = `Northstar Economy · ${bills.length ? `${bills.length} bill${bills.length > 1 ? 's' : ''} in the next 7 days` : 'no bills this week'}${pending.length ? ` · ${pending.length} to confirm` : ''}`;
+  useEffect(() => { void engineSet({ tooltip: tip }); }, [tip]);
   useEffect(() => {
     if (!isTauri()) return;
     const run = () => void checkForUpdate().then(setUpdate).catch(() => {});
