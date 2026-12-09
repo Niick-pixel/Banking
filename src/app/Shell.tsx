@@ -13,7 +13,7 @@ import { notifyDue } from './reminders';
 import { CommandPalette } from './CommandPalette';
 import { todayISO } from '../lib/dates';
 import { useQuickAdd } from './QuickAdd';
-import { postDueCuotas, postDueRecurring, fixPaydaySavingsRules } from '../db/repo';
+import { autoFixCardPayments, postDueCuotas, postDueRecurring, fixPaydaySavingsRules } from '../db/repo';
 import { Aurora, GlassDefs, shortMoney } from '../design/components';
 import { formatMoney } from '../lib/money';
 import { useLedger } from './data';
@@ -79,7 +79,10 @@ export default function Shell() {
   const pending = usePendingReminders();
   useEffect(() => { if (notify) void notifyDue(soon, pending.length, today, tomorrow); }, [notify, soon, pending.length, today, tomorrow]);
   useEffect(() => {
-    const catchUp = () => { void postDueCuotas(); void fixPaydaySavingsRules().then(() => postDueRecurring()); };
+    const catchUp = () => {
+      void postDueCuotas(); void fixPaydaySavingsRules().then(() => postDueRecurring());
+      void autoFixCardPayments().then((n) => { if (n) window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${n} card payment${n > 1 ? 's' : ''} logged as spending ${n > 1 ? 'are' : 'is'} now a payment: the card went down.` })); });
+    };
     catchUp(); void suggestedFolder().then(setSuggest);
     const t = setInterval(catchUp, 3600_000); // also catches up when the app stays open past midnight
     return () => clearInterval(t);

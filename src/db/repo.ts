@@ -1,3 +1,4 @@
+import { asCardPayment, misloggedCardPayments } from '../domain/cards';
 /**
  * The only way the UI writes data. Every write is validated with Zod, recorded
  * in the audit log (so it can be undone), and goes through one place, where the
@@ -267,6 +268,33 @@ export async function fixPaydaySavingsRules(d = db): Promise<number> {
     const t = r.template as { kind?: string; description?: string; tags?: string[] };
     if (r.schedule.type !== 'quincena' || t.kind !== 'savings' || t.description !== 'Automatic savings' || r.informational) continue;
     await saveRecurring({ ...r, name: r.name === 'My savings' ? 'Ahorro Objetivo' : r.name, schedule: { type: 'days', days: [1, 16] }, template: { ...r.template, description: 'Ahorro Objetivo', tags: [...new Set([...(t.tags ?? []), 'auto-savings'])] } }, d);
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Card payments that were logged as an Expense become real payments by themselves (on app start and hourly):
+ * paid from the account you usually pay cards from (else your checking account), to the card.
+ * Left for you to decide (Debts page) only when the app can't tell which account or which card.
+ * Confirmed fees/interest carry the tag 'card-charge' and are never touched. Audited, so each can be undone.
+ */
+export async function autoFixCardPayments(d = db): Promise<number> {
+  const [txs, accounts, categories] = await Promise.all([d.transactions.toArray(), d.accounts.toArray(), d.categories.toArray()]);
+  const items = misloggedCardPayments(txs, accounts, categories);
+  if (!items.length) return 0;
+  const open = accounts.filter((a) => !a.archived);
+  const usual = new Map<string, number>();
+  for (const t of txs) if (t.kind === 'transfer' && t.tags.includes('card-payment')) usual.set(t.from.accountId, (usual.get(t.from.accountId) ?? 0) + 1);
+  const payerFor = (currency: string) => [...usual].sort((a, b) => b[1] - a[1]).map(([id]) => open.find((a) => a.id === id && a.currency === currency && a.type !== 'credit_card')).find(Boolean)
+    ?? open.find((a) => a.type === 'checking' && a.currency === currency);
+  let n = 0;
+  for (const i of items) {
+    const cards = open.filter((a) => a.type === 'credit_card');
+    const card = i.onCard ? open.find((a) => a.id === i.cardId) : cards.length === 1 ? cards[0] : undefined;
+    const from = i.onCard ? payerFor(card?.currency ?? i.tx.currency)?.id : i.fromId;
+    if (!card || !from) continue;
+    await saveTransaction(asCardPayment(i.tx, from, card.id), d);
     n++;
   }
   return n;
