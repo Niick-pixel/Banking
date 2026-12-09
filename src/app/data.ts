@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useSyncExternalStore } from 'react';
 import { db } from '../db/db';
 import { balancesNow, monthlyFlows, type AccountBalance, type FlowContext, type MonthFlow } from '../domain/ledger';
-import { flowContextFor } from '../domain/rules';
+import { cardDebtSplit, flowContextFor, type CardMonth, type CardNow, type CardPaymentSplit } from '../domain/rules';
 import type { Account, ExchangeRate, Budget, SelfLoan, Goal, RecurringRule, Category, Debt, InstallmentPlan, Lending, Pot, Product, Transaction, BalanceSnapshot, ImportBatch } from '../domain/schemas';
 
 export interface Ledger {
@@ -15,6 +15,10 @@ export interface Ledger {
   rates: ExchangeRate[];
   /** The one context every total is computed with (rule book: account types, debts, dollar rates, card rule). */
   flowCtx: FlowContext;
+  /** The card rule (due on the 21st, oldest debt paid first): each payment's split, each card's months and today. */
+  cards: { byTx: Map<string, CardPaymentSplit>; months: CardMonth[]; now: Map<string, CardNow> };
+  /** An amount in an account's currency, in colones at today's rate (undefined rate → 0 for dollars). */
+  toCRC: (amount: number, currency: string) => number;
 }
 
 type Raw = Pick<Ledger, 'rates' | 'accounts' | 'pots' | 'categories' | 'transactions' | 'debts' | 'installments' | 'products' | 'lendings' | 'snapshots' | 'batches' | 'budgets' | 'selfLoans' | 'goals' | 'recurring'>;
@@ -61,14 +65,18 @@ export function useLedger(): Ledger {
     let balances = new Map<string, AccountBalance>();
     let flows = new Map<string, MonthFlow>();
     const flowCtx = flowContextFor(r);
+    const today = todayISO();
+    let cards: Ledger['cards'] = { byTx: new Map(), months: [], now: new Map() };
+    const toCRC = (amount: number, currency: string) => (currency === 'CRC' ? amount : flowCtx.toBase?.(amount, { date: today, currency } as Transaction, currency) ?? 0);
     try {
+      cards = cardDebtSplit(r.accounts, r.transactions, today);
       balances = balancesNow(r.accounts, r.transactions, todayISO());
       flows = monthlyFlows(r.transactions, flowCtx);
     } catch (e) { console.error(e); }
     r.transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
     r.categories.sort((a, b) => a.group.localeCompare(b.group) || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
     return {
-      ready: !!raw, ...r, account, balances, flows, flowCtx,
+      ready: !!raw, ...r, account, balances, flows, flowCtx, cards, toCRC,
       pot: new Map(r.pots.map((p) => [p.id, p])),
       category: new Map(r.categories.map((c) => [c.id, c])),
     };

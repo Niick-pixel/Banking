@@ -22,6 +22,7 @@ import { CATEGORY_GROUPS, type Category } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { todayISO } from '../lib/dates';
 import { saveBudget } from '../db/repo';
+import { peopleSummary } from '../domain/people';
 import { usePref } from '../app/prefs';
 import { FundMovesFix } from './FundMovesFix';
 
@@ -36,17 +37,17 @@ const shiftMonth = (mk: string, d: number) => { const [y, m] = mk.split('-').map
 const SLOT = ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5'];
 
 export default function Tracker({ initial }: { initial?: 'categories' } = {}) {
-  const [stored, setView] = usePersisted<'overview' | 'year' | 'categories'>('budget.view2', 'overview');
+  const [stored, setView] = usePersisted<'overview' | 'year' | 'plans' | 'categories'>('budget.view2', 'overview');
   const [first, setFirst] = useState(initial);
   const view = first ?? stored;
   const pick = (v: typeof stored) => { setFirst(undefined); setView(v); };
   return (
     <div className="fit">
-      <PageHeader title="Budget" sub={view === 'overview' ? 'How your spending compares with your plan, month by month.' : view === 'year' ? 'The full year, laid out like your workbook.' : 'Your categories and their monthly budgets.'}>
-        <Segmented label="View" value={view} onChange={pick} options={[{ value: 'overview', label: 'Overview' }, { value: 'year', label: 'Year table' }, { value: 'categories', label: 'Categories' }]} />
+      <PageHeader title="Budget" sub={view === 'overview' ? 'Your spending against your budget, month by month. Debt payments, her money and savings are in Plans.' : view === 'plans' ? 'Money moves with a target: saving, paying old debt, paying her back. Never counted as spending.' : view === 'year' ? 'The full year, laid out like your workbook.' : 'Your categories and their monthly budgets.'}>
+        <Segmented label="View" value={view} onChange={pick} options={[{ value: 'overview', label: 'Spending' }, { value: 'plans', label: 'Plans' }, { value: 'year', label: 'Year table' }, { value: 'categories', label: 'Categories' }]} />
       </PageHeader>
       {view !== 'categories' && <FundMovesFix />}
-      {view === 'overview' ? <Overview /> : view === 'year' ? <YearTable /> : <Categories embedded />}
+      {view === 'overview' ? <Overview /> : view === 'plans' ? <Plans /> : view === 'year' ? <YearTable /> : <Categories embedded />}
     </div>
   );
 }
@@ -174,7 +175,8 @@ function CategoriesTable({ months }: { months: string[] }) {
   const colors = useCssVar(SPEND.map((_, i) => SLOT[i % SLOT.length]!));
   const val = (c: Category, m: string) => l.flows.get(m)?.byCategory.get(c.id) ?? 0;
   // Income first, then spending, then savings.
-  const groups: Category['group'][] = ['Income', ...CATEGORY_GROUPS.filter((g) => g !== 'Income' && g !== 'Savings' && g !== 'Investment'), 'Savings', 'Investment'];
+  // Income, then spending only. Debt payments, savings and resale stock are money moves: they live in Plans.
+  const groups: Category['group'][] = ['Income', ...CATEGORY_GROUPS.filter((g) => SPENDING.includes(g))];
   return (
     <Glass strong pad={0} className="btable-card">
       <div className="btable-head">
@@ -219,9 +221,7 @@ function CategoriesTable({ months }: { months: string[] }) {
             {[
               ['Income', months.map((m) => l.flows.get(m)?.income ?? 0)],
               ['Spending', months.map((m) => l.flows.get(m)?.expenses ?? 0)],
-              ...(months.some((m) => l.flows.get(m)?.loanPaid) ? [['Paid down debt (not spending)', months.map((m) => l.flows.get(m)?.loanPaid ?? 0)]] : []),
-              ['Saved', months.map((m) => l.flows.get(m)?.saved ?? 0)],
-              ...(months.some((m) => l.flows.get(m)?.invested) ? [['Invested in resale stock', months.map((m) => l.flows.get(m)?.invested ?? 0)]] : []),
+              ['Debt paid, her money, saved (see Plans)', months.map((m) => { const f = l.flows.get(m); return f ? f.oldDebtPaid + f.peoplePaid + f.saved + f.invested : 0; })],
               ['Left after saving', months.map((m) => l.flows.get(m)?.freeCash ?? 0)],
             ].map(([label, vals]) => (
               <tr key={label as string}>
@@ -311,7 +311,7 @@ function YearTable() {
                 <th className="num">YTD</th><th className="num">Avg / mo</th><th className="num">vs budget</th><th className="num">% income</th>
               </tr>
             </thead>
-            {t.sections.map((s) => (
+            {t.sections.filter((s) => s.group === 'Income' || SPENDING.includes(s.group)).map((s) => (
               <tbody key={s.group}>
                 <tr className="group-row"><th className="sticky" colSpan={1}>{GROUP_LABEL[s.group]}</th><td colSpan={17} /></tr>
                 {s.rows.map((r) => <YearRow key={r.category.id} r={r} income={s.group === 'Income'} curMonth={curMonth} />)}
@@ -375,5 +375,43 @@ function BottomRow({ label, values, ytd, budget, n, signed, strong }: { label: s
       <td className="num" style={{ color: c(Math.round(ytd / n)) }}>{fmt(Math.round(ytd / n))}</td>
       <td /><td />
     </tr>
+  );
+}
+
+// ── Plans: money moves with a target (never spending) ─────────────────────
+function Plans() {
+  const l = useLedger();
+  const cur = todayISO().slice(0, 7);
+  const f = l.flows.get(cur);
+  const people = peopleSummary(l.debts, l.transactions, l.pots, l.balances);
+  const savingsCats = l.categories.filter((c) => c.group === 'Savings' && !c.archived);
+  const saveTarget = savingsCats.reduce((s, c) => s + budgetFor(l.budgets, c.id, cur), 0);
+  const debtTarget = l.categories.filter((c) => c.group === 'Debt Service' && !c.archived).reduce((s, c) => s + budgetFor(l.budgets, c.id, cur), 0);
+  const stockTarget = l.categories.filter((c) => c.group === 'Investment' && !c.archived).reduce((s, c) => s + budgetFor(l.budgets, c.id, cur), 0);
+  const cardsNow = [...l.cards.now.values()].filter((c) => l.account.get(c.cardId)?.currency === 'CRC');
+  const oldLeft = cardsNow.reduce((s, c) => s + c.old, 0);
+  const loanPaid = f ? f.loanPaid - f.peoplePaid : 0;
+  const plans: { key: string; title: string; done: number; target: number; note: string; to: string; tone: string }[] = [
+    { key: 'save', title: 'Saving', done: f?.saved ?? 0, target: saveTarget, note: saveTarget ? `target ${formatMoney(saveTarget, 'CRC')} this month (your Savings budgets)` : 'Set a target on your Savings categories (Categories view).', to: '/funds', tone: 'var(--savings)' },
+    { key: 'old', title: 'Old card debt', done: f?.cardPaidOld ?? 0, target: (f?.cardPaidOld ?? 0) + oldLeft, note: oldLeft ? `${formatMoney(oldLeft, 'CRC')} still past due on your cards: it charges interest, pay it first.` : cardsNow.length ? 'No old debt on your cards. 🎉' : (f?.cardPaidOld ?? 0) > 0 ? 'Paid this month to cards the app doesn’t follow yet. Add your cards (Debts & cards → Balance check-in) to see what’s left.' : 'No cards tracked yet: add them in Debts & cards → Balance check-in.', to: '/debts', tone: 'var(--expense)' },
+    ...people.map((p) => ({ key: p.debt.id, title: `Paying ${p.name} back`, done: p.paid, target: p.paid + p.owed, note: `${formatMoney(f?.peoplePaid ?? 0, 'CRC')} this month · still to pay ${formatMoney(p.stillToPay, 'CRC')} after the ${formatMoney(p.setAside, 'CRC')} set aside`, to: '/people', tone: 'var(--debt)' })),
+    { key: 'loans', title: 'Loan payments', done: loanPaid, target: debtTarget, note: debtTarget ? `planned ${formatMoney(debtTarget, 'CRC')} this month (Debt payments budgets)` : 'No loan payment planned this month.', to: '/debts', tone: 'var(--debt)' },
+    ...(stockTarget || f?.invested ? [{ key: 'stock', title: 'Stock to resell', done: f?.invested ?? 0, target: stockTarget, note: 'Money put into stock comes back when you sell it.', to: '/inventory', tone: 'var(--accent)' }] : []),
+  ];
+  return (
+    <div className="scroll-box fill plans-grid" tabIndex={0}>
+      {plans.map((p) => {
+        const pct = p.target > 0 ? Math.min(1, Math.max(0, p.done / p.target)) : 0;
+        return (
+          <Glass key={p.key} strong pad={18} className="plan-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}><b>{p.title}</b><Link to={p.to} className="small">Open →</Link></div>
+            <div className="money" style={{ fontSize: 24, fontWeight: 750 }}>{formatMoney(p.done, 'CRC')}{p.target > 0 && <span className="small muted"> of {formatMoney(p.target, 'CRC')}</span>}</div>
+            <div className="bar" aria-hidden><span style={{ width: `${pct * 100}%`, background: p.tone }} /></div>
+            <span className="small muted">{p.note}</span>
+          </Glass>
+        );
+      })}
+      <p className="small muted" style={{ gridColumn: '1 / -1', margin: 0 }}>None of these count as spending, so they never inflate your living costs or your budget. They come out of your free cash: what's left after living costs.</p>
+    </div>
   );
 }

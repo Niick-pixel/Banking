@@ -4,6 +4,7 @@
  *  - net worth month by month (own vs owe, with the net line)
  *  - where it is: every kind of account and debt as a share, each a link to fix it
  */
+import { WhereMoney } from './WhereMoney';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -98,6 +99,8 @@ export default function Wealth({ embedded }: { embedded?: boolean } = {}) {
           <span className="stat-cap">since {first ? MS[Number(first.month.slice(5)) - 1] : '—'}</span>
         </Glass>
       </div>
+
+      <WhereMoney />
 
       <div className="wealth-main">
         <Glass strong pad={16} className="wealth-chart">

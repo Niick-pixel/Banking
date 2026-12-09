@@ -418,3 +418,46 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .qa-effect.col-living { border-left-color: var(--expense); background: color-mix(in oklab, var(--expense) 9%, transparent); }
 .qa-effect.col-income { border-left-color: var(--income); background: color-mix(in oklab, var(--income) 9%, transparent); }
 .qa-effect.col-moves { border-left-color: var(--debt); background: color-mix(in oklab, var(--debt) 9%, transparent); }
+
+/* Activity: two columns per month (Living costs | Money in + Money moves). */
+.act-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 12px 12px; }
+@media (max-width: 1100px) { .act-cols { grid-template-columns: 1fr; } }
+.act-col { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.act-col-head { display: flex; align-items: baseline; gap: 10px; padding: 6px 8px; border-bottom: 2px solid var(--glass-hairline); }
+.act-col-head > :last-child { margin-left: auto; }
+.act-group { border-radius: 12px; background: color-mix(in oklab, var(--text) 3%, transparent); }
+.act-group-head { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px 2px; font-weight: 650; }
+.act-group-head > :last-child { margin-left: auto; }
+.act-group .tx-list { padding: 0 4px 4px; }
+.act-empty { padding: 4px 8px; margin: 0; }
+.month-totals .vs { font-size: 11px; }
+.month-totals .vs.up { color: var(--expense); }
+.month-totals .vs.down { color: var(--income); }
+
+/* Her money */
+.person-head { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; }
+.person-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.person-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 0; }
+.person-stats > div { padding: 10px 12px; border-radius: 12px; background: color-mix(in oklab, var(--text) 4%, transparent); display: grid; gap: 2px; }
+.person-stats dt { font-size: 12px; color: var(--text-2); }
+.person-stats dd { margin: 0; font-size: 18px; }
+.person-history tr:hover td { background: color-mix(in oklab, var(--accent) 6%, transparent); }
+
+.card-split { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0 2px; }
+.card-split .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.card-split .dot.old { background: var(--expense); }
+.card-split .dot.new { background: var(--debt); }
+
+.plans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-content: start; }
+.plan-card { display: grid; gap: 8px; }
+.plan-card .bar { height: 8px; border-radius: 6px; background: color-mix(in oklab, var(--text) 8%, transparent); overflow: hidden; }
+.plan-card .bar span { display: block; height: 100%; border-radius: 6px; }
+
+/* Where is my money */
+.where-money { display: grid; gap: 8px; flex: none; }
+.where-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.where-bar { display: flex; height: 12px; border-radius: 8px; overflow: hidden; background: color-mix(in oklab, var(--text) 8%, transparent); }
+.where-bar span { display: block; height: 100%; }
+.where-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; }
+.where-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.where-table { max-height: 260px; overflow: auto; display: block; }

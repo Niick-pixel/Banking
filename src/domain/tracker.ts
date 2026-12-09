@@ -27,7 +27,9 @@ export interface Tracker {
   sections: TrackerSection[];
   /** expenses = real spending (interest included). loanPaid = loan principal paid back: debt going
    *  down, not money consumed, so it is its own line and never part of expenses. */
-  income: number[]; expenses: number[]; loanPaid: number[]; saved: number[]; invested: number[]; net: number[]; freeCash: number[];
+  income: number[]; expenses: number[]; loanPaid: number[];
+  /** Card payments logged as expenses (old workbook rows): not spending, but the workbook's cash-basis total had them. */
+  cardUntracked: number[]; saved: number[]; invested: number[]; net: number[]; freeCash: number[];
   ytd: { income: number; expenses: number; loanPaid: number; saved: number; invested: number; net: number; freeCash: number };
   /** expenses: Fixed + Living + Discretionary budgets. debt: Debt Service budgets (loan payments). */
   budgetTotals: { income: number; expenses: number; debt: number; saved: number; invested: number };
@@ -48,6 +50,7 @@ export function computeTracker(year: number, txs: Transaction[], categories: Cat
   const income = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.income ?? 0);
   const expenses = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.expenses ?? 0);
   const loanPaid = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.loanPaid ?? 0);
+  const cardUntracked = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.cardPaidUntracked ?? 0);
   const saved = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.saved ?? 0);
   const invested = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.invested ?? 0);
   const net = income.map((v, i) => v - expenses[i]!);
@@ -77,7 +80,7 @@ export function computeTracker(year: number, txs: Transaction[], categories: Cat
   });
   const bt = (gs: Category['group'][]) => sum(sections.filter((s) => gs.includes(s.group)).map((s) => s.subtotal.budget));
   return {
-    year, monthsWithData, sections, income, expenses, loanPaid, saved, invested, net, freeCash,
+    year, monthsWithData, sections, income, expenses, loanPaid, cardUntracked, saved, invested, net, freeCash,
     ytd: { income: ytdIncome, expenses: sum(expenses), loanPaid: sum(loanPaid), saved: sum(saved), invested: sum(invested), net: sum(net), freeCash: sum(freeCash) },
     budgetTotals: { income: bt(['Income']), expenses: bt(['Fixed', 'Living', 'Discretionary']), debt: bt(['Debt Service']), saved: bt(['Savings']), invested: bt(['Investment']) },
   };
@@ -92,7 +95,7 @@ export function budgetAlerts(t: Tracker, today: ISODate, warnAt = 0.8): BudgetAl
   const dim = daysInMonth(y, m);
   const out: BudgetAlert[] = [];
   for (const s of t.sections) {
-    if (!['Fixed', 'Living', 'Discretionary', 'Debt Service'].includes(s.group)) continue;
+    if (!['Fixed', 'Living', 'Discretionary'].includes(s.group)) continue; // spending only: payments are in Plans
     for (const r of s.rows) {
       const spent = r.months[m - 1]!;
       if (!r.budget || spent <= 0) continue;

@@ -146,4 +146,17 @@ describe('month totals (the metric dictionary)', () => {
     const txs = ['2026-08', '2026-09', '2026-10', '2026-11'].map((m, i) => tx({ kind: 'expense', date: `${m}-10`, from: C, amount: crc(100_000 * (i + 1)), categoryId: 'food' }));
     expect(averageLiving(monthlyFlows(txs, ctxFor(txs)), '2026-11')).toBe(crc(200_000));
   });
+
+  it('a "Credit card payment" expense from your account is paying old card debt, not living costs', () => {
+    const txs = [
+      tx({ kind: 'expense', date: '2026-11-05', from: C, amount: crc(150_000), categoryId: 'ccpay' }),
+      tx({ kind: 'expense', date: '2026-11-06', from: C, amount: crc(30_000), categoryId: 'food' }),
+    ];
+    const ctx = flowContextFor({ accounts, categories: [{ id: 'ccpay', name: 'Credit card payment' }, { id: 'food', name: 'Food' }], transactions: txs });
+    expect(classify(txs[0]!, ruleContextOf(ctx))).toBe('card_payment');
+    const f = monthlyFlows(txs, ctx).get('2026-11')!;
+    expect(f.expenses).toBe(crc(30_000));
+    expect(f.oldDebtPaid).toBe(crc(150_000));
+    expect(f.freeCash).toBe(-crc(180_000)); // the money still left your account
+  });
 });
