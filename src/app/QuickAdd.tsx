@@ -19,6 +19,7 @@ import { lastAuditId, newId, saveLending, saveCategory, saveInstallmentPlan, sav
 import { restock, stockOf, unitsSold } from '../domain/inventory';
 import { ProductSchema, type Category } from '../domain/schemas';
 import { ensureInvestmentCategory } from './investment';
+import { isCardPaymentCategory } from '../domain/cards';
 
 /** The account that holds money put into stock to resell (an investment): created once. */
 /** The Income category store sales go to: yours if you have one ("Sales", "Ventas"…), else "Store sales" is created once. */
@@ -213,6 +214,19 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
     setDebtId(debtForCat.id); setKind('debt_payment');
   }
 
+  // "Credit card payment" as an expense charges the card again (on the card) or never lowers it (from checking).
+  const cardPayCat = kind === 'expense' && isCardPaymentCategory(l.category.get(categoryId));
+  const cardAccounts = l.accounts.filter((a) => !a.archived && a.type === 'credit_card');
+  const fromIsCard = l.account.get(from.split('|')[0]!)?.type === 'credit_card';
+  function asCardPay() {
+    const card = fromIsCard ? from.split('|')[0]! : cardAccounts[0]?.id;
+    if (!card) return;
+    if (fromIsCard) setFrom(spending);
+    setTo(`${card}|`);
+    keepPlaces.current = categoryId;
+    setKind('transfer');
+  }
+
   // Savings: the category says whose money it is, so put it into that fund (Mine / Hers) when the account has funds.
   const lastCat = useRef(categoryId);
   useEffect(() => {
@@ -293,7 +307,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
       }
       case 'income': tx = { ...base, kind, to: f, amount, categoryId }; break;
       case 'sale': tx = other ? { ...base, kind: 'income', to: f, amount, categoryId: (await salesCategory(l.categories)).id, tags: [...new Set([...base.tags, 'sale'])] } : { ...base, kind: 'income', to: f, amount, categoryId: (await salesCategory(l.categories)).id, productId, qty, costEach: edit?.productId === productId && edit?.costEach !== undefined ? edit.costEach : product ? product.unitCost + product.shipping : undefined, description: base.description || product?.name || '' }; break;
-      case 'transfer': tx = { ...base, kind, from: f, to: t, amount }; break;
+      case 'transfer': { const toCard = !!t && l.account.get(t.accountId)?.type === 'credit_card'; const payCat = toCard ? (isCardPaymentCategory(l.category.get(categoryId)) ? categoryId : l.categories.find((c) => !c.archived && isCardPaymentCategory(c))?.id) : undefined; tx = { ...base, kind, from: f, to: t, amount, ...(payCat ? { categoryId: payCat } : {}), tags: toCard ? [...new Set([...base.tags, 'card-payment'])] : base.tags }; break; }
       case 'investment': {
         // Buying stock to resell: budgeted under Resale investment, never spending. Linked to the product (SKU)
         // so Inventory → Report can set what it cost against what it sold for.
@@ -538,6 +552,13 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
               {crosses && <><span className="small">{crosses === 'deposit' ? 'This one puts spending money into savings, so it would be missing from your budget.' : 'This one takes money out of savings, so it would be missing from your budget.'}</span><button type="button" className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={recordAsSavings}>Record as savings</button></>}
             </div>
           ) : (<>
+            {cardPayCat && cardAccounts.length > 0 && (
+              <div className="qa-note group qa-debt-guard" role="note">
+                <span className="label">This is a card payment</span>
+                <span className="small">{fromIsCard ? <>Logged as an expense <b>on the card</b>, it is a new charge: what you owe goes <b>up</b>, not down.</> : <>As an expense it counts as spending again and the card's balance never goes down.</>} A payment moves money from your account to the card: the card goes down and it still shows on your Credit card payment budget line.</span>
+                <button type="button" className="btn btn-sm btn-primary" style={{ justifySelf: 'start' }} onClick={asCardPay}>Make it a card payment</button>
+              </div>
+            )}
             {debtForCat && (() => {
               const who = debtForCat.creditor.split(/\s[-–]\s/)[0]!.trim();
               return (

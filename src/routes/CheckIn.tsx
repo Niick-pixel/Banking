@@ -8,7 +8,11 @@ import { useLedger } from '../app/data';
 import { rateForDay } from '../app/fx';
 import { Glass, Pill } from '../design/components';
 import { PageHeader, Sheet } from '../ui/Sheet';
-import { checkInStatus, quincenaStart, statementBalance } from '../domain/checkin';
+import { checkInStatus, pairGaps, quincenaStart, statementBalance, type GapMove } from '../domain/checkin';
+import { SAVINGS_ACCOUNT_TYPES } from '../domain/ledger';
+import { savingsCategoryFor } from '../domain/fundmoves';
+import { describeSchedule, templateAmount } from '../domain/recurring';
+import { Link } from 'react-router-dom';
 import { TransactionSchema, type Account } from '../domain/schemas';
 import { newId, saveAccount, saveSnapshot, saveTransaction } from '../db/repo';
 import { formatMoney, parseAmountInput } from '../lib/money';
@@ -16,6 +20,7 @@ import { formatDateCR, todayISO } from '../lib/dates';
 
 type Fix = 'spend' | 'adjust' | 'leave';
 interface Result { account: Account; statement: number; ledger: number; diff: number; fix: Fix; categoryId: string; done?: boolean }
+interface Move extends GapMove { use: boolean; done?: boolean }
 
 export default function CheckIn() {
   const l = useLedger();
@@ -26,6 +31,7 @@ export default function CheckIn() {
   const [rateRaw, setRateRaw] = useState('');
   const [rateNote, setRateNote] = useState('');
   const [results, setResults] = useState<Result[] | null>(null);
+  const [moves, setMoves] = useState<Move[]>([]);
   const [err, setErr] = useState('');
   const [addCard, setAddCard] = useState(false);
   const hasCards = rows.some((r) => r.account.type === 'credit_card');
@@ -61,6 +67,13 @@ export default function CheckIn() {
       out.push({ account: r.account, statement: stmt, ledger, diff, fix: diff < 0 && r.account.type === 'credit_card' ? 'spend' : 'adjust', categoryId: otherCat });
     }
     if (!out.length) return setErr('Type at least one balance.');
+    // Money that moved between your own accounts: one transfer, not income on one side and a loss on the other.
+    const found = pairGaps(out);
+    for (const m of found) for (const x of out) {
+      if (x.account.id === m.toId) x.diff -= m.amount;
+      if (x.account.id === m.fromId) x.diff += m.amount;
+    }
+    setMoves(found.map((m) => ({ ...m, use: true })));
     setResults(out);
     setMain({}); setUsd({});
   }
@@ -68,6 +81,15 @@ export default function CheckIn() {
   async function apply() {
     if (!results) return;
     const now = Date.now();
+    const saveCat = savingsCategoryFor(l.categories)?.id;
+    for (const m of moves) {
+      if (!m.use || m.done) continue;
+      const fromA = l.account.get(m.fromId)!, toA = l.account.get(m.toId)!;
+      const inS = SAVINGS_ACCOUNT_TYPES.has(toA.type), outS = SAVINGS_ACCOUNT_TYPES.has(fromA.type);
+      const base = { id: newId(), date: today, dateEstimated: false, currency: toA.currency, tags: ['check-in'], notes: '', createdAt: now, updatedAt: now, from: { accountId: m.fromId }, to: { accountId: m.toId }, amount: m.amount, description: `${fromA.name} → ${toA.name} (balance check-in)` };
+      await saveTransaction(TransactionSchema.parse(inS !== outS && saveCat ? { ...base, kind: 'savings', direction: inS ? 'deposit' : 'withdrawal', categoryId: saveCat } : { ...base, kind: 'transfer' }));
+    }
+    setMoves(moves.map((m) => ({ ...m, done: true })));
     for (const r of results) {
       if (r.done || r.diff === 0 || r.fix === 'leave') continue;
       const base = { id: newId(), date: today, dateEstimated: false, currency: r.account.currency, tags: ['check-in'], notes: '', createdAt: now, updatedAt: now };
@@ -99,6 +121,23 @@ export default function CheckIn() {
       {results && (
         <Glass strong pad={20} style={{ marginBottom: 16, display: 'grid', gap: 12 }} role="region" aria-label="Check-in results">
           <h2 style={{ margin: 0, fontSize: 18 }}>Saved. Here's how the app compares</h2>
+          {moves.length > 0 && (
+            <div className="checkin-moves">
+              <b>Money that moved between your accounts</b>
+              <span className="small muted">One account has more than the app thinks and another has less by the same money, so it went from one to the other (like BAC moving your automatic savings). Logged as one move, nothing is invented: no income, no spending.</span>
+              {moves.map((m, i) => {
+                const toA = l.account.get(m.toId)!, fromA = l.account.get(m.fromId)!;
+                const kind = SAVINGS_ACCOUNT_TYPES.has(toA.type) !== SAVINGS_ACCOUNT_TYPES.has(fromA.type) ? (SAVINGS_ACCOUNT_TYPES.has(toA.type) ? 'saved' : 'taken out of savings') : 'transfer';
+                return (
+                  <label key={i} className="checkin-move">
+                    <input type="checkbox" checked={m.use} disabled={m.done} onChange={(e) => setMoves(moves.map((x, j) => (j === i ? { ...x, use: e.target.checked } : x)))} />
+                    <span><b className="money">{formatMoney(m.amount, toA.currency)}</b> from <b>{fromA.name}</b> to <b>{toA.name}</b> <span className="small muted">· {kind}</span></span>
+                    {m.done && <Pill tone="income">logged</Pill>}
+                  </label>
+                );
+              })}
+            </div>
+          )}
           {results.map((r, i) => (
             <div key={r.account.id} className="checkin-result">
               <div><b>{r.account.name}</b><div className="small muted">Bank {formatMoney(r.statement, r.account.currency)} · app {formatMoney(r.ledger, r.account.currency)}</div></div>
@@ -108,7 +147,7 @@ export default function CheckIn() {
                   <select className="input" style={{ height: 38, width: 'auto' }} aria-label={`What to do about ${r.account.name}`} value={r.fix}
                     onChange={(e) => setResults(results.map((x, j) => (j === i ? { ...x, fix: e.target.value as Fix } : x)))}>
                     {r.diff < 0 && <option value="spend">Log the gap as spending</option>}
-                    <option value="adjust">Adjust the balance (not spending)</option>
+                    <option value="adjust">Correct the balance (not income, not spending)</option>
                     <option value="leave">Leave it, I'll find the movements</option>
                   </select>
                   {r.fix === 'spend' && (
@@ -121,10 +160,10 @@ export default function CheckIn() {
               )}
             </div>
           ))}
-          {results.some((r) => !r.done && r.diff !== 0) && <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+          {(results.some((r) => !r.done && r.diff !== 0) || moves.some((m) => !m.done)) && <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
             <button className="btn" onClick={() => setResults(null)}>Done</button>
             <button className="btn btn-primary" onClick={() => void apply()}>Apply</button></div>}
-          {results.every((r) => r.done || r.diff === 0) && <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn" onClick={() => setResults(null)}>Close</button></div>}
+          {results.every((r) => r.done || r.diff === 0) && moves.every((m) => m.done) && <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn" onClick={() => setResults(null)}>Close</button></div>}
         </Glass>
       )}
 
@@ -143,7 +182,7 @@ export default function CheckIn() {
               const ledger = ledgerNow.get(a.id)?.total ?? 0;
               return (
                 <div key={a.id} className="checkin-row" role="row">
-                  <div role="cell"><b>{a.name}</b><div className="small muted">{card ? 'Credit card · type what you owe' : a.type.replace('_', ' ')}</div></div>
+                  <div role="cell"><b>{a.name}</b><div className="small muted">{card ? 'Credit card · type what you owe' : a.type.replace('_', ' ')}</div>{SAVINGS_ACCOUNT_TYPES.has(a.type) && <AutoNote accountId={a.id} goal={a.type === 'goal_savings'} />}</div>
                   <div role="cell" className="money">{formatMoney(ledger, a.currency)}</div>
                   <div role="cell" style={{ display: 'grid', gap: 6 }}>
                     <div style={{ display: 'flex', gap: 6 }}>
@@ -226,4 +265,13 @@ function AddCardForm({ rate: pageRate, onDone }: { rate: number | null; onDone: 
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Add card</button></div>
     </form>
   );
+}
+
+/** Savings the bank moves by itself: say whether the app keeps this balance up to date on its own. */
+function AutoNote({ accountId, goal }: { accountId: string; goal: boolean }) {
+  const l = useLedger();
+  const rules = l.recurring.filter((r) => r.active && (r.template as { to?: { accountId: string } }).to?.accountId === accountId);
+  if (rules.length) return <div className="small" style={{ color: 'var(--income)' }}>Automatic: {rules.map((r) => `${formatMoney(templateAmount(r), 'CRC', { decimals: 0 })} ${describeSchedule(r.schedule).toLowerCase()}`).join(' + ')}</div>;
+  if (!goal) return null;
+  return <div className="small"><Link to="/goals">Not automatic yet: set it up</Link> so this updates on its own</div>;
 }

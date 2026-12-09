@@ -22,3 +22,16 @@ describe('balance check-in', () => {
     expect(statementBalance(acc('c', 'checking'), 22_141_184, 0, null)).toBe(22_141_184);
   });
 });
+
+import { pairGaps } from './checkin';
+describe('pairGaps', () => {
+  const a = (id: string, type: string, currency = 'CRC') => ({ id, name: id, type, currency } as never);
+  it('turns checking over + savings short into one move, leaving the rest', () => {
+    const m = pairGaps([{ account: a('chk', 'checking'), diff: -743_691_00 }, { account: a('ahorro', 'goal_savings'), diff: 300_000_00 }, { account: a('visa', 'credit_card'), diff: 50_000_00 }]);
+    expect(m).toEqual([{ fromId: 'chk', toId: 'ahorro', amount: 300_000_00 }]);
+  });
+  it('needs the same currency and an opposite gap', () => {
+    expect(pairGaps([{ account: a('chk', 'checking'), diff: 10_00 }, { account: a('usd', 'savings', 'USD'), diff: -10_00 }])).toEqual([]);
+    expect(pairGaps([{ account: a('x', 'checking'), diff: 10_00 }, { account: a('y', 'savings'), diff: 5_00 }])).toEqual([]);
+  });
+});

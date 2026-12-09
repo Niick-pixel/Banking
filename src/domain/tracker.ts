@@ -1,3 +1,4 @@
+import { isCardPaymentCategory } from './cards';
 /**
  * The Monthly Tracker (budget vs actual), mirroring the workbook's 2026 Tracker
  * sheet, but derived from transactions instead of SUMIFS.
@@ -12,6 +13,8 @@ export interface TrackerRow {
   budget: number;           // monthly budget (0 = none)
   months: number[];         // 12 actuals (signed: savings withdrawals negative)
   ytd: number;
+  /** Shown for reference (card payments), left out of the section total and spending. */
+  memo?: boolean;
   avg: number;              // ytd / months with data (like the workbook)
   vsBudget: number;         // budget − avg
   pctOfIncome: number;      // ytd / ytd income
@@ -61,11 +64,12 @@ export function computeTracker(year: number, txs: Transaction[], categories: Cat
         if (group === 'Savings') return v < b;
         return v > b;
       });
-      return { category, budget, months, ytd, avg, vsBudget: budget - avg, pctOfIncome: ytdIncome ? ytd / ytdIncome : 0, over };
+      return { category, memo: isCardPaymentCategory(category) || undefined, budget, months, ytd, avg, vsBudget: budget - avg, pctOfIncome: ytdIncome ? ytd / ytdIncome : 0, over };
     });
-    const months = Array.from({ length: 12 }, (_, m) => sum(rows.map((r) => r.months[m]!)));
+    const counted = rows.filter((r) => !r.memo);
+    const months = Array.from({ length: 12 }, (_, m) => sum(counted.map((r) => r.months[m]!)));
     const ytd = sum(months);
-    return { group, rows, subtotal: { budget: sum(rows.map((r) => r.budget)), months, ytd, avg: Math.round(ytd / monthsWithData) } };
+    return { group, rows, subtotal: { budget: sum(counted.map((r) => r.budget)), months, ytd, avg: Math.round(ytd / monthsWithData) } };
   });
   const bt = (gs: Category['group'][]) => sum(sections.filter((s) => gs.includes(s.group)).map((s) => s.subtotal.budget));
   return {

@@ -8,6 +8,8 @@
  *  - debt_payment  → Expenses AND Debt service (it's a subset, counted once)
  *  - savings       → Saved (+ deposit / − withdrawal). Never an expense.
  *  - transfer      → nothing. Moves money between my own places.
+ *                    A card payment (tag 'card-payment') shows on its budget line and in `cardPaid`,
+ *                    but not in Expenses: the purchases on the card were already counted when made.
  *  - adjustment    → nothing in flows; only fixes balances.
  *  - Any expense or debt payment paid FROM a savings place (a pot, or a savings-type
  *    account) also reduces Saved by the same amount. The money was already
@@ -85,6 +87,8 @@ export function accountBalances(accounts: Account[], txs: Transaction[], asOf?: 
 
 export interface MonthFlow {
   month: MonthKey;
+  /** Paid to credit cards this month (cash out). Shown on its budget line, not in expenses. */
+  cardPaid: number;
   income: number;
   /** All outflows that are consumption or debt service (includes debtService). */
   expenses: number;
@@ -114,7 +118,7 @@ export function isSavingsPlace(side: Side, ctx: FlowContext): boolean {
 }
 
 function emptyFlow(month: MonthKey): MonthFlow {
-  return { month, income: 0, expenses: 0, debtService: 0, saved: 0, paidFromSavings: 0, invested: 0, byCategory: new Map(), net: 0, freeCash: 0 };
+  return { month, income: 0, expenses: 0, debtService: 0, saved: 0, paidFromSavings: 0, invested: 0, cardPaid: 0, byCategory: new Map(), net: 0, freeCash: 0 };
 }
 
 export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey, MonthFlow> {
@@ -164,6 +168,7 @@ export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey
       case 'transfer':
         // Older resale purchases were moved into a "Resale stock" account.
         if (tx.tags.includes('investment')) f.invested += base(tx.amount, tx);
+        else if (tx.tags.includes('card-payment')) { const a = base(tx.amount, tx); f.cardPaid += a; addCat(f, tx.categoryId, a); }
         break;
       case 'adjustment':
         break;
