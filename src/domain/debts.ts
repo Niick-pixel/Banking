@@ -7,6 +7,7 @@
 import { roundHalfEven } from '../lib/money';
 import { cuotaDate } from './installments';
 import type { Debt, SelfLoan, Transaction, Category } from './schemas';
+import { debtStatus } from './ledger';
 import type { ISODate } from '../lib/dates';
 
 export const monthlyInterest = (balance: number, annualRateBps: number) => roundHalfEven((balance * annualRateBps) / 120_000);
@@ -165,4 +166,34 @@ export function nextPaymentDate(debt: Debt, today: ISODate): ISODate {
   const anchor = `${today.slice(0, 8)}${day}`; // may be e.g. 02-31; cuotaDate clamps to month end
   const thisMonth = cuotaDate(anchor, 1);
   return thisMonth > today ? thisMonth : cuotaDate(anchor, 2);
+}
+
+/**
+ * One loan, one story, the same on every screen (Debts, Funds, Home, the Add window):
+ *   borrowed = paid + still owed, and still owed = saved for it (in its fund) + left to save.
+ * Money in the fund is still owed (you haven't given it yet) but it's covered, so the plan only has to
+ * come up with what's left. Paid off by = that remainder at the monthly plan, with interest.
+ */
+export interface LoanPicture {
+  borrowed: number; paid: number; owed: number; saved: number; leftToSave: number;
+  monthly: number; months?: number; payoffDate?: ISODate; never: boolean;
+  /** Shares of the borrowed amount, for one bar: paid | saved | left. */
+  shares: { paid: number; saved: number; left: number };
+}
+export function loanPicture(debt: Debt, txs: Transaction[], fundBalance: number, today: ISODate): LoanPicture {
+  const owed = Math.max(0, debtStatus(debt, txs).balance);
+  const saved = Math.max(0, Math.min(fundBalance, owed));
+  const leftToSave = owed - saved;
+  const monthly = debt.plannedMonthlyPayment ?? 0;
+  const borrowed = Math.max(debt.originalAmount, owed);
+  const paid = Math.max(0, borrowed - owed);
+  const a = leftToSave > 0 && monthly > 0 ? amortize(leftToSave, debt.annualRateBps, monthly, nextPaymentDate(debt, today)) : null;
+  const done = owed === 0 || leftToSave === 0;
+  const b = borrowed || 1;
+  return {
+    borrowed, paid, owed, saved, leftToSave, monthly, never: !!a?.never,
+    months: done ? 0 : a && !a.never ? a.months : undefined,
+    payoffDate: done ? today : a && !a.never ? a.payoffDate : undefined,
+    shares: { paid: paid / b, saved: saved / b, left: leftToSave / b },
+  };
 }

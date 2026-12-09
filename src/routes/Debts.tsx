@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DebtHistory, DebtStrayFix } from './DebtMoney';
+import { DebtHistory, DebtStrayFix, LoanPictureCard } from './DebtMoney';
 import { useLedger } from '../app/data';
 import { Glass, Money, Pill } from '../design/components';
 import { PageHeader, Sheet } from '../ui/Sheet';
@@ -7,7 +7,7 @@ import { LendingPanel } from './Lending';
 import { CardsWidget, useCards } from './CardsWidget';
 import { InfoTip } from '../design/components/InfoTip';
 import { debtStatus } from '../domain/ledger';
-import { accelerate, amortize, debtServiceRatio, nextPaymentDate, payoffStrategy, scenarios, selfLoanProgress } from '../domain/debts';
+import { accelerate, amortize, debtServiceRatio, loanPicture, nextPaymentDate, payoffStrategy, scenarios, selfLoanProgress } from '../domain/debts';
 import { commitmentForMonth } from '../domain/installments';
 import { budgetFor } from '../domain/tracker';
 import { deleteTransaction, newId, saveDebt, saveSelfLoan } from '../db/repo';
@@ -50,7 +50,9 @@ export default function Debts() {
     const st = status.get(d.id)!;
     return d.plannedMonthlyPayment && st.balance > 0 ? amortize(st.balance, d.annualRateBps, d.plannedMonthlyPayment, nextPaymentDate(d, today)) : null;
   });
-  const debtFreeBy = payoffs.every((p) => !p || !p.never) ? payoffs.map((p) => p?.payoffDate).filter(Boolean).sort().at(-1) : undefined;
+  // Same "paid off by" as each loan card and the Funds page: money already saved in a loan's fund is covered.
+  const pics = active.map((d) => { const f = d.fundPotId ? l.pot.get(d.fundPotId) : undefined; return loanPicture(d, l.transactions, f ? l.balances.get(f.accountId)?.pots.get(f.id) ?? 0 : 0, today); });
+  const debtFreeBy = pics.every((p) => !p.never && (p.owed === 0 || p.payoffDate)) ? pics.map((p) => p.payoffDate).filter(Boolean).sort().at(-1) : undefined;
   const loans = selfLoanProgress(l.selfLoans ?? [], l.transactions, l.categories);
   // Cards join the plan with their rate (if set) and an estimated minimum payment: 5% of the balance, at least ₡10,000.
   const cardMin = (owed: number) => Math.min(owed, Math.max(Math.round(owed * 0.05), 1_000_000));
@@ -175,6 +177,8 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
   const done = Math.max(0, Math.min(1, 1 - st.balance / debt.originalAmount));
   const fund = debt.fundPotId ? l.pot.get(debt.fundPotId) : undefined;
   const fundBal = fund ? l.balances.get(fund.accountId)?.pots.get(fund.id) ?? 0 : 0;
+  // The classic mix-up: the balance you confirmed already subtracts what's saved in the fund.
+  const savedCountedAsPaid = !!fund && !!debt.confirmedBalance && st.gapVsConfirmed < 0 && Math.abs(-st.gapVsConfirmed - fundBal) <= 100;
   const ck = debt.checklist ?? {};
   const toggle = (k: 'writtenAgreement' | 'transferOnly') => void saveDebt({ ...debt, checklist: { ...ck, [k]: !ck[k] } });
 
@@ -196,9 +200,17 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
         <Money amount={st.balance} size={34} weight={800} tone="debt" />
         <span className="muted small">still owed · {Math.round(done * 100)}% paid</span>
       </div>
-      <div className="bar" role="img" aria-label={`${Math.round(done * 100)}% paid`}><span style={{ width: `${done * 100}%`, background: 'var(--debt)' }} /></div>
+      <LoanPictureCard debt={debt} />
 
-      {st.gapVsConfirmed !== 0 && debt.confirmedBalance && (
+      {savedCountedAsPaid ? (
+        <div className="glass" style={{ padding: 14, borderColor: 'var(--debt)', display: 'grid', gap: 8 }}>
+          <span>You confirmed <b>{formatMoney(debt.confirmedBalance!.amount, 'CRC')}</b>, which is what's left <b>after</b> the {formatMoney(-st.gapVsConfirmed, 'CRC')} saved in {fund!.name}. Saved isn't paid yet: did you already give that money to {debt.creditor.split(/\s[-–]\s/)[0]}?</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn btn-sm btn-primary" onClick={() => onSheet({ kind: 'pay', debt })}>Yes, I gave it: pay from {fund!.name}</button>
+            <button className="btn btn-sm" onClick={() => void saveDebt({ ...debt, confirmedBalance: { date: today, amount: st.balance } })}>No, it's still saved: I owe {formatMoney(st.balance, 'CRC')}</button>
+          </div>
+        </div>
+      ) : st.gapVsConfirmed !== 0 && debt.confirmedBalance && (
         <div className="glass" style={{ padding: 14, borderColor: 'var(--debt)', display: 'grid', gap: 8 }}>
           <span>You confirmed <b>{formatMoney(debt.confirmedBalance.amount, 'CRC')}</b> on {formatDateCR(debt.confirmedBalance.date)}, but the ledger says <b>{formatMoney(debt.confirmedBalance.amount - st.gapVsConfirmed, 'CRC')}</b>. {formatMoney(Math.abs(st.gapVsConfirmed), 'CRC')} {st.gapVsConfirmed < 0 ? 'of payments is missing' : 'more is owed than the ledger shows'}.</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -210,12 +222,8 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }} className="small">
-        <div><div className="muted">Monthly payment</div><b className="money">{debt.plannedMonthlyPayment ? formatMoney(debt.plannedMonthlyPayment, 'CRC') : 'not set'}</b></div>
         <div><div className="muted">Next payment</div><b>{formatDateCR(first)}</b></div>
-        <div><div className="muted">Months left</div><b>{!payoff ? '—' : payoff.never ? 'never: payment ≤ interest' : payoff.months}</b></div>
-        <div><div className="muted">Paid off on</div><b>{dateOrDash(payoff?.payoffDate)}</b></div>
         <div><div className="muted">Interest still to pay</div><b className="money">{payoff && !payoff.never ? formatMoney(payoff.totalInterest, 'CRC') : '—'}</b></div>
-        {fund && <div><div className="muted">Set aside in {fund.name}</div><b className="money" style={{ color: `var(--${fund.owner})` }}>{formatMoney(fundBal, 'CRC')}</b></div>}
       </div>
 
       <DebtStrayFix debt={debt} />

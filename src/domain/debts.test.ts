@@ -95,3 +95,24 @@ describe('ratios, funds, self-loans', () => {
     expect(nextPaymentDate(debt('d', 1, { checklist: { fixedPaymentDay: 31 } }), '2027-02-01')).toBe('2027-02-28');
   });
 });
+
+import { loanPicture } from './debts';
+describe('loanPicture: one story for a loan with a fund', () => {
+  const debt = { id: 'gf', creditor: 'Girlfriend - iPhone', kind: 'family', originalAmount: 527_000_00, annualRateBps: 0, plannedMonthlyPayment: 90_000_00, startDate: '2026-09-01', status: 'active', fundPotId: 'hers' } as never;
+  const pay = { id: 'p', kind: 'debt_payment', date: '2026-09-30', dateEstimated: false, currency: 'CRC', description: '', tags: [], notes: '', from: { accountId: 'chk' }, amount: 30_000_00, debtId: 'gf', categoryId: 'c', interestPortion: 0, createdAt: 0, updatedAt: 0 } as never;
+  it('borrowed = paid + saved + left to save; saved money is covered but still owed', () => {
+    const p = loanPicture(debt, [pay], 50_000_00, '2026-12-09');
+    expect(p.paid).toBe(30_000_00);
+    expect(p.owed).toBe(497_000_00);
+    expect(p.saved).toBe(50_000_00);
+    expect(p.leftToSave).toBe(447_000_00);
+    expect(p.paid + p.saved + p.leftToSave).toBe(p.borrowed);
+    expect(p.months).toBe(5); // 447k at 90k/month, no interest
+  });
+  it('a fund holding more than is owed covers it all', () => {
+    const p = loanPicture(debt, [pay], 600_000_00, '2026-12-09');
+    expect(p.leftToSave).toBe(0);
+    expect(p.saved).toBe(497_000_00);
+    expect(p.payoffDate).toBe('2026-12-09');
+  });
+});
