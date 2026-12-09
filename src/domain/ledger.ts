@@ -17,6 +17,7 @@
  */
 import type { Account, Debt, Side, Transaction } from './schemas';
 import { postingsOf } from './journal';
+import { cardDebtSplit, classify, ruleContextOf } from './rules';
 import { monthKey, type ISODate, type MonthKey } from '../lib/dates';
 import { MoneyError } from '../lib/money';
 
@@ -81,33 +82,65 @@ export function accountBalances(accounts: Account[], txs: Transaction[], asOf?: 
 
 export interface MonthFlow {
   month: MonthKey;
-  /** Paid to credit cards this month (cash out). Shown on its budget line, not in expenses. */
-  cardPaid: number;
-  /** Loan principal paid this month (e.g. paying your girlfriend back): debt paid down, not spending. */
-  loanPaid: number;
-  /** Interest paid on loans this month (an expense, included in `expenses`). */
-  interestPaid: number;
   income: number;
-  /** What you consumed: the journal's expense accounts (loan interest included, loan principal not). */
+  /**
+   * LIVING COSTS: what you consumed (the rule book's `spent` + `cost_of_debt`): purchases by category, card
+   * interest and fees, loan interest. Never card payments, loan principal, money with people, savings or stock.
+   */
   expenses: number;
+  /** The `cost_of_debt` part of `expenses`: card interest & fees, loan interest. */
+  costOfDebt: number;
+  /** Interest paid on loans this month (part of `costOfDebt`). */
+  interestPaid: number;
+  /** Paid to credit cards this month (all of it). Not spending: the purchases already were. */
+  cardPaid: number;
+  /** The part of `cardPaid` that paid OLD card debt (past its due date, or owed before tracking). */
+  cardPaidOld: number;
+  /** The part of `cardPaidOld` owed from before you tracked the card (never counted as spending). */
+  cardPaidPreApp: number;
+  /** Loan principal paid this month, people included: debt going down, not spending. */
+  loanPaid: number;
+  /** The part of `loanPaid` paid to people you owe (your girlfriend): principal + their shares of purchases. */
+  peoplePaid: number;
+  /** Money people you owe gave you this month (it raised what you owe them). */
+  peopleReceived: number;
+  /** Money drawn from bank loans this month. */
+  loanDrawn: number;
+  /** OLD DEBT PAID: card old debt + bank-loan principal (people not included; they're `peoplePaid`). */
+  oldDebtPaid: number;
+  /** Lent out (+) and paid back to you (−), net. */
+  lentNet: number;
   /** Everything paid on loans (principal + interest). */
   debtService: number;
   /** Net saved: deposits − withdrawals − spending paid from savings. */
   saved: number;
-  /** Part of `expenses` that was paid from savings/pots (already counted when saved). */
+  /** Part of `expenses` that was paid from savings/funds (already counted when saved). */
   paidFromSavings: number;
-  /** Bought to resell (Investment categories, or tagged 'investment'): not spending, comes back as sales. */
+  /** Bought to resell: not spending, comes back as sales. */
   invested: number;
   /** Signed totals by category id (savings withdrawals are negative). */
   byCategory: Map<string, number>;
+  /** Movements left out because they're in dollars and no exchange rate is known for them. */
+  unconverted: number;
   net: number;      // income − expenses
-  freeCash: number; // net − saved − invested − loanPaid
+  /**
+   * FREE CASH (what was left): income − living − saved − invested − loan principal − card debt from before
+   * tracking − lent out + money received from people and loans. A card purchase is counted once, when made;
+   * paying it later never subtracts it again.
+   */
+  freeCash: number;
 }
 
 export interface FlowContext {
   accountType: (accountId: string) => Account['type'] | undefined;
-  /** Convert a transaction's amount into base-currency minor units. Defaults to identity for CRC. */
-  toBase?: (amount: number, tx: Transaction) => number;
+  /** Convert an amount to base-currency (CRC) minor units. Return undefined when it can't be converted. */
+  toBase?: (amount: number, tx: Transaction, currency?: string) => number | undefined;
+  /** What kind of debt an id is (to tell people from bank loans). */
+  debtKind?: (debtId: string) => Debt['kind'] | undefined;
+  /** All accounts, for the card old-debt rule. Without them card payments aren't split. */
+  accounts?: Pick<Account, 'id' | 'type' | 'currency' | 'openingBalance' | 'openingDate' | 'cardDueDay'>[];
+  /** The movements the card rule sees (all of them); defaults to the ones being summed. */
+  allTransactions?: Transaction[];
 }
 
 export function isSavingsPlace(side: Side, ctx: FlowContext): boolean {
@@ -117,16 +150,18 @@ export function isSavingsPlace(side: Side, ctx: FlowContext): boolean {
 }
 
 export function emptyFlow(month: MonthKey): MonthFlow {
-  return { month, income: 0, expenses: 0, debtService: 0, saved: 0, paidFromSavings: 0, invested: 0, cardPaid: 0, loanPaid: 0, interestPaid: 0, byCategory: new Map(), net: 0, freeCash: 0 };
+  return {
+    month, income: 0, expenses: 0, costOfDebt: 0, interestPaid: 0, cardPaid: 0, cardPaidOld: 0, cardPaidPreApp: 0,
+    loanPaid: 0, peoplePaid: 0, peopleReceived: 0, loanDrawn: 0, oldDebtPaid: 0, lentNet: 0, debtService: 0,
+    saved: 0, paidFromSavings: 0, invested: 0, byCategory: new Map(), unconverted: 0, net: 0, freeCash: 0,
+  };
 }
 
+/** Month totals, by the rule book (rules.ts). Every screen reads these. */
 export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey, MonthFlow> {
   const flows = new Map<MonthKey, MonthFlow>();
-  const base = (amt: number, tx: Transaction) => {
-    if (ctx.toBase) return ctx.toBase(amt, tx);
-    if (tx.currency !== 'CRC') throw new MoneyError(`Need an exchange rate for ${tx.currency} transaction ${tx.id}`);
-    return amt;
-  };
+  const rctx = ruleContextOf(ctx);
+  const cards = ctx.accounts ? cardDebtSplit(ctx.accounts, ctx.allTransactions ?? txs).byTx : undefined;
   const addCat = (f: MonthFlow, cat: string | undefined, amt: number) => {
     if (cat) f.byCategory.set(cat, (f.byCategory.get(cat) ?? 0) + amt);
   };
@@ -134,36 +169,72 @@ export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey
     const m = monthKey(tx.date);
     let f = flows.get(m);
     if (!f) flows.set(m, (f = emptyFlow(m)));
+    const conv = (amt: number, currency?: string) => (ctx.toBase ? ctx.toBase(amt, tx, currency) : (currency ?? tx.currency) === 'CRC' ? amt : undefined);
+    if (conv(1) === undefined && tx.currency !== 'CRC') { f.unconverted++; continue; }
+    const base = (amt: number) => conv(amt) ?? 0;
+    const type = classify(tx, rctx);
+    const person = type === 'person';
     for (const p of postingsOf(tx, ctx)) {
-      const a = base(p.amount, tx);
+      if (p.currency !== tx.currency) continue; // the far side of a currency exchange: counted on the near side
+      const a = base(p.amount);
       const cat = p.key.startsWith('cat:') && p.key !== 'cat:uncategorized' ? p.key.slice(4) : undefined;
       if (p.book === 'income') { f.income -= a; addCat(f, cat, -a); }
       else if (p.book === 'expense') {
         f.expenses += a; addCat(f, cat, a);
-        if (tx.kind === 'debt_payment') { f.interestPaid += a; f.debtService += a; }
+        if (tx.kind === 'debt_payment') { f.interestPaid += a; f.debtService += a; f.costOfDebt += a; }
+        else if (type === 'cost_of_debt') f.costOfDebt += a;
       } else if (p.key === 'inventory') { f.invested += a; if (tx.kind === 'expense') addCat(f, tx.categoryId, a); }
-      else if (p.key.startsWith('debt:') && tx.kind === 'debt_payment') { f.loanPaid += a; f.debtService += a; addCat(f, tx.categoryId, a); }
-      else if (p.book === 'liability' && a > 0 && tx.kind === 'transfer' && tx.tags.includes('card-payment')) { f.cardPaid += a; addCat(f, tx.categoryId, a); }
+      else if (p.key.startsWith('debt:') && tx.kind === 'debt_payment') {
+        f.loanPaid += a; f.debtService += a; addCat(f, tx.categoryId, a);
+        if (person) f.peoplePaid += a;
+      } else if (p.key.startsWith('debt:') && tx.kind === 'debt_draw') {
+        if (person) f.peopleReceived -= a; else f.loanDrawn -= a;
+      }
+    }
+    if (type === 'card_payment' && tx.kind === 'transfer') {
+      const a = base(tx.amount);
+      f.cardPaid += a; addCat(f, tx.categoryId, a);
+      const split = cards?.get(tx.id);
+      const total = split ? split.old + split.recent : 0;
+      if (split && total > 0) {
+        // The split is in the card's own currency: use its proportions on what was paid in colones.
+        f.cardPaidOld += Math.round((a * split.old) / total);
+        f.cardPaidPreApp += Math.round((a * split.preApp) / total);
+      }
+    }
+    if (type === 'lent' && tx.kind === 'transfer') {
+      const out = rctx.account(tx.to.accountId)?.type === 'receivable';
+      f.lentNet += base(tx.amount) * (out ? 1 : -1);
     }
     // Older resale purchases were moved into a "Resale stock" account: still money invested.
-    if (tx.kind === 'transfer' && tx.tags.includes('investment')) f.invested += base(tx.amount, tx);
+    if (tx.kind === 'transfer' && tx.tags.includes('investment')) f.invested += base(tx.amount);
     if (tx.kind === 'savings') {
-      const a = base(tx.amount, tx) * (tx.direction === 'deposit' ? 1 : -1);
+      const a = base(tx.amount) * (tx.direction === 'deposit' ? 1 : -1);
       f.saved += a; addCat(f, tx.categoryId, a);
     }
     if ((tx.kind === 'expense' && !tx.tags.includes('investment')) || tx.kind === 'debt_payment') {
-      if (isSavingsPlace(tx.from, ctx)) { const a = base(tx.amount, tx); f.saved -= a; f.paidFromSavings += a; }
+      if (isSavingsPlace(tx.from, ctx)) { const a = base(tx.amount); f.saved -= a; f.paidFromSavings += a; }
     }
   }
   for (const f of flows.values()) {
+    f.oldDebtPaid = f.cardPaidOld + (f.loanPaid - f.peoplePaid);
     f.net = f.income - f.expenses;
-    f.freeCash = f.net - f.saved - f.invested - f.loanPaid;
+    f.freeCash = f.net - f.saved - f.invested - f.loanPaid - f.cardPaidPreApp - f.lentNet + f.peopleReceived + f.loanDrawn;
   }
   return flows;
 }
 
+/** Average living costs of the `n` full months before `month` that have any movement (0 when none). */
+export function averageLiving(flows: Map<MonthKey, MonthFlow>, month: MonthKey, n = 3): number {
+  const prior = [...flows.keys()].filter((m) => m < month).sort().slice(-n);
+  if (!prior.length) return 0;
+  return Math.round(prior.reduce((s, m) => s + (flows.get(m)?.expenses ?? 0), 0) / prior.length);
+}
+
 export interface DebtStatus {
   debtId: string;
+  /** Money received from this creditor after the start (she gave you money): raises the balance. */
+  drawn: number;
   /** Sum of non-ledger principal adjustments. */
   adjusted: number;
   principalPaid: number;
@@ -174,23 +245,24 @@ export interface DebtStatus {
 }
 
 export function debtStatus(debt: Debt, txs: Transaction[]): DebtStatus {
-  let principalPaid = 0, interestPaid = 0;
+  let principalPaid = 0, interestPaid = 0, drawn = 0;
   for (const tx of txs) {
+    if (tx.kind === 'debt_draw' && tx.debtId === debt.id) { drawn += tx.amount; continue; }
     if (tx.kind !== 'debt_payment' || tx.debtId !== debt.id) continue;
     principalPaid += tx.amount - tx.interestPortion;
     interestPaid += tx.interestPortion;
   }
   const adjusted = (debt.adjustments ?? []).reduce((a, x) => a + x.amount, 0);
-  const balance = debt.originalAmount - principalPaid - adjusted;
+  const balance = debt.originalAmount + drawn - principalPaid - adjusted;
   let gap = 0;
   if (debt.confirmedBalance) {
     const upTo = txs
-      .filter((t) => t.kind === 'debt_payment' && t.debtId === debt.id && t.date <= debt.confirmedBalance!.date)
-      .reduce((s, t) => s + (t.kind === 'debt_payment' ? t.amount - t.interestPortion : 0), 0);
+      .filter((t) => (t.kind === 'debt_payment' || t.kind === 'debt_draw') && t.debtId === debt.id && t.date <= debt.confirmedBalance!.date)
+      .reduce((s, t) => s + (t.kind === 'debt_payment' ? t.amount - t.interestPortion : t.kind === 'debt_draw' ? -t.amount : 0), 0);
     const adjUpTo = (debt.adjustments ?? []).filter((x) => x.date <= debt.confirmedBalance!.date).reduce((a, x) => a + x.amount, 0);
     gap = debt.confirmedBalance.amount - (debt.originalAmount - upTo - adjUpTo);
   }
-  return { debtId: debt.id, adjusted, principalPaid, interestPaid, balance, gapVsConfirmed: gap };
+  return { debtId: debt.id, drawn, adjusted, principalPaid, interestPaid, balance, gapVsConfirmed: gap };
 }
 
 export interface PotMonth { month: string; byOwner: Record<'mine' | 'hers' | 'shared', number>; net: number; endBalance: number }

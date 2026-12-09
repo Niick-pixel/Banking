@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useSyncExternalStore } from 'react';
 import { db } from '../db/db';
-import { balancesNow, monthlyFlows, type AccountBalance, type MonthFlow } from '../domain/ledger';
-import type { Account, Budget, SelfLoan, Goal, RecurringRule, Category, Debt, InstallmentPlan, Lending, Pot, Product, Transaction, BalanceSnapshot, ImportBatch } from '../domain/schemas';
+import { balancesNow, monthlyFlows, type AccountBalance, type FlowContext, type MonthFlow } from '../domain/ledger';
+import { flowContextFor } from '../domain/rules';
+import type { Account, ExchangeRate, Budget, SelfLoan, Goal, RecurringRule, Category, Debt, InstallmentPlan, Lending, Pot, Product, Transaction, BalanceSnapshot, ImportBatch } from '../domain/schemas';
 
 export interface Ledger {
   ready: boolean;
@@ -11,9 +12,12 @@ export interface Ledger {
   account: Map<string, Account>; pot: Map<string, Pot>; category: Map<string, Category>;
   balances: Map<string, AccountBalance>;
   flows: Map<string, MonthFlow>;
+  rates: ExchangeRate[];
+  /** The one context every total is computed with (rule book: account types, debts, dollar rates, card rule). */
+  flowCtx: FlowContext;
 }
 
-type Raw = Pick<Ledger, 'accounts' | 'pots' | 'categories' | 'transactions' | 'debts' | 'installments' | 'products' | 'lendings' | 'snapshots' | 'batches' | 'budgets' | 'selfLoans' | 'goals' | 'recurring'>;
+type Raw = Pick<Ledger, 'rates' | 'accounts' | 'pots' | 'categories' | 'transactions' | 'debts' | 'installments' | 'products' | 'lendings' | 'snapshots' | 'batches' | 'budgets' | 'selfLoans' | 'goals' | 'recurring'>;
 /** Last loaded data, so forms that mount later start filled instead of empty for a frame. */
 let lastRaw: Raw | undefined;
 
@@ -48,21 +52,23 @@ export function useLedger(): Ledger {
     selfLoans: await db.selfLoans.toArray(),
     goals: await db.goals.toArray(),
     recurring: await db.recurring.toArray(),
+    rates: await db.rates.toArray(),
   }), [], lastRaw);
   if (raw) lastRaw = raw;
   return useMemo(() => {
-    const r = raw ?? { accounts: [], pots: [], categories: [], transactions: [], debts: [], installments: [], products: [], lendings: [], snapshots: [], batches: [], budgets: [], selfLoans: [], goals: [], recurring: [] };
+    const r = raw ?? { rates: [], accounts: [], pots: [], categories: [], transactions: [], debts: [], installments: [], products: [], lendings: [], snapshots: [], batches: [], budgets: [], selfLoans: [], goals: [], recurring: [] };
     const account = new Map(r.accounts.map((a) => [a.id, a]));
     let balances = new Map<string, AccountBalance>();
     let flows = new Map<string, MonthFlow>();
+    const flowCtx = flowContextFor(r);
     try {
       balances = balancesNow(r.accounts, r.transactions, todayISO());
-      flows = monthlyFlows(r.transactions.filter((t) => t.currency === 'CRC'), { accountType: (id) => account.get(id)?.type });
+      flows = monthlyFlows(r.transactions, flowCtx);
     } catch (e) { console.error(e); }
     r.transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
     r.categories.sort((a, b) => a.group.localeCompare(b.group) || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
     return {
-      ready: !!raw, ...r, account, balances, flows,
+      ready: !!raw, ...r, account, balances, flows, flowCtx,
       pot: new Map(r.pots.map((p) => [p.id, p])),
       category: new Map(r.categories.map((c) => [c.id, c])),
     };
@@ -93,7 +99,7 @@ export const healthKey = (h: { id: string; title: string }) => `${h.id}|${h.titl
 export function useHealthAll() {
   const l = useLedger();
   return useMemo(() => {
-    try { return dataHealth({ accounts: l.accounts, pots: l.pots, categories: l.categories, transactions: l.transactions, debts: l.debts, snapshots: l.snapshots, budgets: l.budgets, selfLoans: l.selfLoans }, todayISO()); }
+    try { return dataHealth({ accounts: l.accounts, pots: l.pots, categories: l.categories, transactions: l.transactions, debts: l.debts, snapshots: l.snapshots, budgets: l.budgets, selfLoans: l.selfLoans, rates: l.rates }, todayISO()); }
     catch (e) { console.error(e); return []; }
   }, [l]);
 }

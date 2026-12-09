@@ -20,7 +20,7 @@ export default function Goals() {
   const [payroll, setPayroll] = usePref('payroll');
   const [edit, setEdit] = useState<Goal | 'new' | null>(null);
   const [editPayroll, setEditPayroll] = useState(false);
-  const t = useMemo(() => computeTracker(year, l.transactions.filter((x) => x.currency === 'CRC'), l.categories, l.budgets, { accountType: (id) => l.account.get(id)?.type }), [l, year]);
+  const t = useMemo(() => computeTracker(year, l.transactions, l.categories, l.budgets, l.flowCtx), [l, year]);
   const rate = t.ytd.income ? t.ytd.saved / t.ytd.income : 0;
   const mk = today.slice(0, 7);
   const thisMonth = t.saved[Number(today.slice(5, 7)) - 1] ?? 0;

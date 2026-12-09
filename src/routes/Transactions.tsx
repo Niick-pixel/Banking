@@ -18,7 +18,7 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 const monthLabel = (mk: string) => `${MONTH_NAMES[Number(mk.slice(5)) - 1]} ${mk.slice(0, 4)}`;
 
 const KIND_LABEL: Record<Transaction['kind'], string> = {
-  income: 'Income', expense: 'Expense', transfer: 'Transfer', savings: 'Savings', debt_payment: 'Debt payment', adjustment: 'Adjustment',
+  income: 'Income', expense: 'Expense', transfer: 'Transfer', savings: 'Savings', debt_payment: 'Debt payment', debt_draw: 'Money received (owed back)', adjustment: 'Adjustment',
 };
 
 export default function Transactions() {
@@ -89,7 +89,7 @@ export default function Transactions() {
     let n = 0;
     for (const id of selected) {
       const t = l.transactions.find((x) => x.id === id);
-      if (!t || t.kind === 'transfer' || t.kind === 'adjustment') continue;
+      if (!t || t.kind === 'transfer' || t.kind === 'adjustment' || t.kind === 'debt_draw') continue;
       await saveTransaction(t.kind === 'expense' ? { ...t, categoryId, splits: undefined } : { ...t, categoryId });
       n++;
     }
@@ -205,7 +205,7 @@ export default function Transactions() {
                     const amt = t.kind === 'adjustment' ? t.signedAmount : t.amount;
                     const tone = t.kind === 'income' ? 'income' : t.kind === 'savings' ? 'savings' : t.kind === 'transfer' ? 'neutral' : t.kind === 'debt_payment' ? 'debt' : 'expense';
                     const where = t.kind === 'transfer' || t.kind === 'savings' ? `${placeName(t.from)} → ${placeName(t.to)}`
-                      : t.kind === 'income' ? placeName(t.to) : t.kind === 'adjustment' ? placeName(t.side) : placeName(t.from);
+                      : t.kind === 'income' || t.kind === 'debt_draw' ? placeName(t.to) : t.kind === 'adjustment' ? placeName(t.side) : placeName(t.from);
                     return (
                       <li key={t.id} className="tx-row">
                         <input type="checkbox" aria-label={`Select ${t.description || c?.name}`} checked={selected.has(t.id)} onChange={() => toggleSel(t.id)} />

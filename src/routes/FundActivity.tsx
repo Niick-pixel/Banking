@@ -13,7 +13,7 @@ import type { Transaction } from '../domain/schemas';
 import { formatMoney } from '../lib/money';
 import { formatDateCR } from '../lib/dates';
 
-const KIND: Record<Transaction['kind'], string> = { income: 'Income', expense: 'Spent', transfer: 'Moved', savings: 'Saved', debt_payment: 'Debt payment', adjustment: 'Adjustment' };
+const KIND: Record<Transaction['kind'], string> = { income: 'Income', expense: 'Spent', transfer: 'Moved', savings: 'Saved', debt_payment: 'Debt payment', debt_draw: 'Money received (owed back)', adjustment: 'Adjustment' };
 
 export function FundActivity() {
   const l = useLedger();

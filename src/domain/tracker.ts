@@ -43,7 +43,7 @@ const sum = (a: number[]) => a.reduce((s, x) => s + x, 0);
 
 export function computeTracker(year: number, txs: Transaction[], categories: Category[], budgets: Budget[], ctx: FlowContext): Tracker {
   const yearTx = txs.filter((t) => t.date.startsWith(`${year}-`));
-  const flows = monthlyFlows(yearTx, ctx);
+  const flows = monthlyFlows(yearTx, { ...ctx, allTransactions: ctx.allTransactions ?? txs });
   const mk = (m: number) => `${year}-${String(m + 1).padStart(2, '0')}`;
   const income = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.income ?? 0);
   const expenses = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.expenses ?? 0);
@@ -51,7 +51,7 @@ export function computeTracker(year: number, txs: Transaction[], categories: Cat
   const saved = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.saved ?? 0);
   const invested = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.invested ?? 0);
   const net = income.map((v, i) => v - expenses[i]!);
-  const freeCash = net.map((v, i) => v - saved[i]! - invested[i]! - loanPaid[i]!);
+  const freeCash = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.freeCash ?? 0);
   const monthsWithData = Math.max(1, income.filter((v) => v > 0).length);
   const ytdIncome = sum(income);
 

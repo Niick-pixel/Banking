@@ -35,7 +35,7 @@ export default function Review() {
   const [warnAt] = usePref('budgetWarnPct');
   const next = useCalendar(plus(today, 1), plus(today, 15)).filter((e) => e.status === 'upcoming' && e.tone !== 'info' && e.tone !== 'income');
   const checks = checkInStatus(l.accounts, l.snapshots, today).filter((s) => s.due);
-  const alerts = useMemo(() => budgetAlerts(computeTracker(Number(today.slice(0, 4)), l.transactions.filter((t) => t.currency === 'CRC'), l.categories, l.budgets, { accountType: (id) => l.account.get(id)?.type }), today, warnAt).filter((a) => a.level !== 'warn'), [l, today, warnAt]);
+  const alerts = useMemo(() => budgetAlerts(computeTracker(Number(today.slice(0, 4)), l.transactions, l.categories, l.budgets, l.flowCtx), today, warnAt).filter((a) => a.level !== 'warn'), [l, today, warnAt]);
   const fixes = health.filter((h) => h.level !== 'info');
   const urgent = (coach?.run?.dispatch.inbox ?? []).filter((i) => i.severity === 'critical' || i.severity === 'warning');
   const outNext = next.reduce((s, e) => s + (e.amount ?? 0), 0);

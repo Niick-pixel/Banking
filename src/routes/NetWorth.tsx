@@ -19,7 +19,7 @@ const mLabel = (mk: string) => `${M[Number(mk.slice(5)) - 1]} ${mk.slice(2, 4)}`
 export function useEssentials(year: number) {
   const l = useLedger();
   return useMemo(() => {
-    const t = computeTracker(year, l.transactions.filter((x) => x.currency === 'CRC'), l.categories, l.budgets, { accountType: (id) => l.account.get(id)?.type });
+    const t = computeTracker(year, l.transactions, l.categories, l.budgets, l.flowCtx);
     return t.sections.filter((s) => s.group === 'Fixed' || s.group === 'Living').reduce((s, x) => s + x.subtotal.avg, 0);
   }, [l, year]);
 }

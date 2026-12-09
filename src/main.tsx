@@ -15,6 +15,8 @@ import { bootSync } from './sync';
 import { bootNative } from './db/native';
 import { db } from './db/db';
 import { LockGate } from './app/LockGate';
+import { installErrorLog } from './app/report';
+installErrorLog();
 
 // Pages load the first time you open them, so the app starts faster.
 const DesignPage = lazy(() => import('./routes/DesignPage'));
@@ -35,6 +37,7 @@ const Review = lazy(() => import('./routes/Review'));
 const Inventory = lazy(() => import('./routes/Inventory'));
 const WeakSpots = lazy(() => import('./routes/WeakSpots'));
 const WealthHub = lazy(() => import('./routes/WealthHub'));
+const Repair = lazy(() => import('./routes/Repair'));
 const lazyEl = (el: ReactElement) => <Suspense fallback={<div className="page-loading" aria-busy="true" />}>{el}</Suspense>;
 const page = (C: LazyExoticComponent<ComponentType>) => <Suspense fallback={<div className="page-loading" aria-busy="true" />}><C /></Suspense>;
 
@@ -45,6 +48,7 @@ const router = createBrowserRouter([
       { path: '/', element: <Dashboard /> },
       { path: '/reports', element: page(ReportsSummary) },
       { path: '/review', element: page(Review) },
+      { path: '/repair', element: page(Repair) },
       { path: '/bills', element: <Navigate to="/calendar" replace /> },
       { path: '/calendar', element: lazyEl(<Bills mode="calendar" />) },
       { path: '/inventory', element: page(Inventory) },

@@ -67,6 +67,9 @@ export function postingsOf(tx: Transaction, ctx: JournalContext): Posting[] {
       if (tx.interestPortion) ps.push({ book: 'expense', key: `cat:${tx.categoryId}`, amount: tx.interestPortion, currency: cur });
       return ps;
     }
+    case 'debt_draw':
+      // Money arrives and you owe that much more: an asset up, the loan up. Never income.
+      return [place(tx.to, tx.amount), { book: 'liability', key: `debt:${tx.debtId}`, amount: -tx.amount, currency: cur }];
     case 'transfer': {
       const toCur = tx.toAmount !== undefined ? ctx.accountCurrency?.(tx.to.accountId) ?? cur : cur;
       const ps = [place(tx.from, -tx.amount), place(tx.to, tx.toAmount ?? tx.amount, toCur)];

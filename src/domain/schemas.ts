@@ -177,6 +177,14 @@ export const DebtPaymentTx = z.object({
   interestPortion: z.number().int().nonnegative().default(0),
 });
 
+/**
+ * Money that comes in and raises what you owe: someone you owe gives you money (your girlfriend hands you
+ * money to keep, or lends you more), or a loan is drawn. Never income: you owe it back.
+ */
+export const DebtDrawTx = z.object({
+  ...TxBase, kind: z.literal('debt_draw'), to: Side, amount: PositiveMinor, debtId: Id,
+});
+
 /** Correction to match reality. The only signed kind; excluded from income/expense. */
 export const AdjustmentTx = z.object({
   ...TxBase, kind: z.literal('adjustment'), side: Side, signedAmount: SignedMinor.refine((n) => n !== 0),
@@ -184,7 +192,7 @@ export const AdjustmentTx = z.object({
 });
 
 export const TransactionSchema = z
-  .discriminatedUnion('kind', [IncomeTx, ExpenseTx, TransferTx, SavingsTx, DebtPaymentTx, AdjustmentTx])
+  .discriminatedUnion('kind', [IncomeTx, ExpenseTx, TransferTx, SavingsTx, DebtPaymentTx, DebtDrawTx, AdjustmentTx])
   .superRefine((tx, ctx) => {
     if ('from' in tx && 'to' in tx && tx.from.accountId === tx.to.accountId && tx.from.potId === tx.to.potId) {
       ctx.addIssue({ code: 'custom', message: 'From and to are the same place' });

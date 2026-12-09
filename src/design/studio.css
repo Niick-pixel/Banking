@@ -392,3 +392,29 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .google-btn { display: inline-flex; align-items: center; gap: 10px; background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 999px; padding: 9px 18px 9px 12px; font-weight: 500; font-family: Roboto, 'Segoe UI', system-ui, sans-serif; }
 .google-btn:hover:not(:disabled) { background: #f8f9fa; box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
 .google-btn:disabled { opacity: 0.6; }
+
+/* Check and repair my data */
+.repair-last { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.repair-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .repair-grid { grid-template-columns: 1fr; } }
+.repair-list { display: grid; gap: 12px; min-width: 0; }
+.repair-side { position: sticky; top: 12px; }
+.repair-group-head { display: grid; gap: 4px; margin-bottom: 8px; }
+.repair-check { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
+.repair-check input { width: 16px; height: 16px; flex: none; accent-color: rgb(var(--ink, 20 20 20)); }
+.repair-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.repair-items li { padding: 6px 8px; border-radius: 10px; }
+.repair-items li:hover { background: var(--input-bg); }
+.repair-when { flex: none; width: 76px; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted, inherit); }
+.repair-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repair-months { display: grid; gap: 10px; margin-top: 10px; }
+.repair-month { display: grid; gap: 2px; }
+.repair-row { display: flex; justify-content: space-between; gap: 8px; }
+
+/* Add a movement: type tiles grouped by what the money does, and the live effect line. */
+.qa-kind-groups { display: grid; gap: 8px; border-radius: 14px; padding: 4px; }
+.qa-kind-groups .chipgroup-label { font-size: 11px; letter-spacing: .02em; }
+.qa-effect { display: block; font-size: 13px; padding: 6px 10px; border-radius: 10px; background: color-mix(in oklab, var(--accent) 10%, transparent); border-left: 3px solid var(--accent); }
+.qa-effect.col-living { border-left-color: var(--expense); background: color-mix(in oklab, var(--expense) 9%, transparent); }
+.qa-effect.col-income { border-left-color: var(--income); background: color-mix(in oklab, var(--income) 9%, transparent); }
+.qa-effect.col-moves { border-left-color: var(--debt); background: color-mix(in oklab, var(--debt) 9%, transparent); }

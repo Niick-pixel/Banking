@@ -13,7 +13,7 @@ import type { Transaction } from '../domain/schemas';
 import { formatMoney } from '../lib/money';
 import { formatDateCR } from '../lib/dates';
 
-const KIND: Record<Transaction['kind'], string> = { income: 'Income', expense: 'Expense', transfer: 'Transfer', savings: 'Savings', debt_payment: 'Debt payment', adjustment: 'Adjustment' };
+const KIND: Record<Transaction['kind'], string> = { income: 'Income', expense: 'Expense', transfer: 'Transfer', savings: 'Savings', debt_payment: 'Debt payment', debt_draw: 'Money received (owed back)', adjustment: 'Adjustment' };
 const amountOf = (t: Transaction) => (t.kind === 'adjustment' ? t.signedAmount : t.amount);
 const accOf = (t: Transaction) => ('from' in t ? t.from.accountId : 'to' in t ? t.to.accountId : t.side.accountId);
 const dayDiff = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;

@@ -5,7 +5,8 @@
  * plus an "All movements" sheet with every field.
  */
 import type ExcelJSNS from 'exceljs';
-import type { Account, Budget, Category, Debt, Pot, Transaction } from '../domain/schemas';
+import type { Account, Budget, Category, Debt, ExchangeRate, Pot, Transaction } from '../domain/schemas';
+import { flowContextFor } from '../domain/rules';
 import { CATEGORY_GROUPS } from '../domain/schemas';
 import { computeTracker } from '../domain/tracker';
 import { debtStatus } from '../domain/ledger';
@@ -16,6 +17,7 @@ export interface ExportInput {
   year: number;
   accounts: Account[]; pots: Pot[]; categories: Category[]; transactions: Transaction[];
   budgets: Budget[]; debts: Debt[]; netWorth: BalanceSheet[];
+  rates?: ExchangeRate[];
 }
 
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
@@ -92,7 +94,7 @@ export async function buildWorkbook(inp: ExportInput): Promise<ArrayBuffer> {
   const lastRow = r - 1;
 
   // ── Tracker (live formulas over Transactions) ────────────────────────────
-  const t = computeTracker(inp.year, inp.transactions.filter((x) => x.currency === 'CRC'), inp.categories, inp.budgets, { accountType: (id) => inp.accounts.find((a) => a.id === id)?.type });
+  const t = computeTracker(inp.year, inp.transactions, inp.categories, inp.budgets, flowContextFor(inp));
   const tr = wb.addWorksheet(`${inp.year} Tracker`, { views: [{ state: 'frozen', xSplit: 2, ySplit: 3 }] });
   tr.getCell('A1').value = `${inp.year} PERSONAL FINANCES (exported from Northstar Economy)`;
   tr.getCell('A1').font = { bold: true, size: 14 };

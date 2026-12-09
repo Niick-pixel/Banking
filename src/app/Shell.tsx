@@ -16,7 +16,7 @@ import { engineSet, useEngine, windowHidden } from './engine';
 import { CommandPalette } from './CommandPalette';
 import { todayISO } from '../lib/dates';
 import { useQuickAdd } from './QuickAdd';
-import { autoFixCardPayments, autoFixDebtPayments, postDueCuotas, postDueRecurring, fixPaydaySavingsRules } from '../db/repo';
+import { postDueCuotas, postDueRecurring, fixPaydaySavingsRules } from '../db/repo';
 import { Aurora, GlassDefs, shortMoney } from '../design/components';
 import { formatMoney } from '../lib/money';
 import { useLedger } from './data';
@@ -90,8 +90,6 @@ export default function Shell() {
       void getMirror()?.reconcileNow().catch((e) => getMirror()?.fail(String(e)));
       void processBankAlerts().catch(() => {});
       void postDueCuotas(); void fixPaydaySavingsRules().then(() => postDueRecurring());
-      void autoFixCardPayments().then((n) => { if (n) window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${n} card payment${n > 1 ? 's' : ''} logged as spending ${n > 1 ? 'are' : 'is'} now a payment: the card went down.` })); });
-      void autoFixDebtPayments().then((n) => { if (n) window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${n} loan payment${n > 1 ? 's' : ''} logged as spending ${n > 1 ? 'are' : 'is'} now paying the loan down, not spending.` })); });
     };
     // The background engine decides when (every 15 minutes, after sleep, on a new day, from the tray).
     catchUpRef.current = catchUp;
