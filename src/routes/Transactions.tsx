@@ -14,7 +14,7 @@ import { StartFresh } from './Accounts';
 import { usePersisted, usePersistedSet } from '../app/persist';
 import { ChipGroup } from '../design/components/ChipGroup';
 import { averageLiving } from '../domain/ledger';
-import { ruleContextOf, TYPE_LABEL, type MoveType } from '../domain/rules';
+import { classify, COLUMN, ruleContextOf, TYPE_LABEL, type MoveType } from '../domain/rules';
 import { activityMonth, MOVE_ORDER } from '../domain/views';
 
 const MOVE_TITLE: Record<MoveType, string> = { ...TYPE_LABEL, card_payment: 'Card payments', loan: 'Loans', person: 'Her money', lent: 'Money I lent', saved: 'Savings', between: 'Between my accounts', stock: 'Stock to resell' };
@@ -32,6 +32,8 @@ export default function Transactions() {
   // Filters can arrive in the URL from a chart click: ?month=2026-11&group=Living, ?date=2026-11-03, ?kind=income
   const [params, setParams] = useSearchParams();
   const pMonth = params.get('month') ?? '', pDate = params.get('date') ?? '', pGroup = params.get('group') ?? '', pUncat = params.get('uncat') === '1';
+  // From any number in the app: ?col=living|income|moves (a column of the rule book) or ?type=card_payment|person|saved…
+  const pCol = params.get('col') ?? '', pType = params.get('type') ?? '', pOld = params.get('old') === '1';
   const [q, setQ] = usePersisted('tx.q', '');
   // Multi-select chip filters (remembered); a ?kind= from a chart click overrides them.
   const [kindsSaved, setKinds] = usePersisted<string[]>('tx.kinds', []);
@@ -48,7 +50,10 @@ export default function Transactions() {
   const toBase = (t: Transaction) => { const a = t.kind === 'adjustment' ? t.signedAmount : t.amount; return l.flowCtx.toBase?.(a, t) ?? a; };
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
 
+  const rctx0 = useMemo(() => ruleContextOf(l.flowCtx), [l.flowCtx]);
   const filtered = useMemo(() => l.transactions.filter((t) => {
+    if (pCol || pType) { const ty = classify(t, rctx0); if (pCol && COLUMN[ty] !== pCol) return false; if (pType && ty !== pType) return false; }
+    if (pOld && !((l.cards.byTx.get(t.id)?.old ?? 0) > 0 || (t.kind === 'expense' && classify(t, rctx0) === 'card_payment') || (t.kind === 'debt_payment' && classify(t, rctx0) === 'loan'))) return false;
     if (kinds.length && !kinds.includes(t.kind)) return false;
     if (pDate && t.date !== pDate) return false;
     if (pUncat && !(t.kind === 'expense' && !t.categoryId && !t.splits?.length)) return false;
@@ -63,7 +68,7 @@ export default function Transactions() {
       if (!`${t.description} ${t.notes} ${c} ${t.tags.join(' ')}`.toLowerCase().includes(s)) return false;
     }
     return true;
-  }), [l, q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat]);
+  }), [l, q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, rctx0]);
 
   const months = useMemo(() => {
     const m = new Map<string, Transaction[]>();
@@ -171,13 +176,16 @@ export default function Transactions() {
       <BankInbox />
       <TasaCeroStrip />
 
-      {(pDate || pMonth || pGroup || pUncat) && (
+      {(pDate || pMonth || pGroup || pUncat || pCol || pType || pOld) && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
-          <span className="small muted">From a chart:</span>
+          <span className="small muted">Showing:</span>
           {pDate && <span className="chip" aria-pressed>Day {formatDateCR(pDate)}</span>}
           {pMonth && <span className="chip" aria-pressed>{pMonth.split('-').reverse().join('/')}</span>}
           {pGroup && <span className="chip" aria-pressed>{pGroup}</span>}
           {pUncat && <span className="chip" aria-pressed>No category</span>}
+          {pCol && <span className="chip" aria-pressed>{({ living: 'Living costs', income: 'Money in', moves: 'Money moves', none: 'Corrections' } as Record<string, string>)[pCol] ?? pCol}</span>}
+          {pType && <span className="chip" aria-pressed>{MOVE_TITLE[pType as MoveType] ?? pType}</span>}
+          {pOld && <span className="chip" aria-pressed>Old debt paid</span>}
           <button className="btn btn-sm btn-ghost" onClick={() => { setParams({}, { replace: true }); setKind(''); setCat(''); }}>Clear ✕</button>
         </div>
       )}
@@ -224,21 +232,22 @@ export default function Transactions() {
                 <span className="chev" aria-hidden>{open ? '▾' : '▸'}</span>
                 <span style={{ fontWeight: 700, fontSize: 17 }}>{monthLabel(mk)}</span>
                 <span className="n">n {txs.length}</span>
+
+              </button>
                 {f && (() => {
                   const avg = averageLiving(l.flows, mk);
                   const herChange = f.peopleReceived - f.peoplePaid;
                   return (
                     <span className="month-totals">
-                      <span>Income <Money amount={f.income} tone="income" /></span>
-                      <span title={avg ? `Your average of the 3 months before: ${formatMoney(avg, 'CRC')}` : undefined}>Living costs <Money amount={f.expenses} tone="expense" />{avg > 0 && <span className={`vs ${f.expenses > avg ? 'up' : 'down'}`}> {f.expenses > avg ? '▲' : '▼'}{Math.abs(Math.round(((f.expenses - avg) / avg) * 100))}% vs avg</span>}</span>
-                      {f.oldDebtPaid > 0 && <span>Old debt paid <Money amount={f.oldDebtPaid} tone="debt" /></span>}
-                      {f.saved !== 0 && <span>Saved <Money amount={f.saved} tone="savings" /></span>}
-                      {herChange !== 0 && <span>Owed to her {herChange > 0 ? '+' : '−'}<Money amount={Math.abs(herChange)} tone="debt" /></span>}
+                      <Link to={`/transactions?month=${mk}&col=income`}>Income <Money amount={f.income} tone="income" /></Link>
+                      <Link to={`/transactions?month=${mk}&col=living`} title={avg ? `Your average of the 3 months before: ${formatMoney(avg, 'CRC')}` : undefined}>Living costs <Money amount={f.expenses} tone="expense" />{avg > 0 && <span className={`vs ${f.expenses > avg ? 'up' : 'down'}`}> {f.expenses > avg ? '▲' : '▼'}{Math.abs(Math.round(((f.expenses - avg) / avg) * 100))}% vs avg</span>}</Link>
+                      {f.oldDebtPaid > 0 && <Link to={`/transactions?month=${mk}&old=1`}>Old debt paid <Money amount={f.oldDebtPaid} tone="debt" /></Link>}
+                      {f.saved !== 0 && <Link to={`/transactions?month=${mk}&type=saved`}>Saved <Money amount={f.saved} tone="savings" /></Link>}
+                      {herChange !== 0 && <Link to={`/transactions?month=${mk}&type=person`}>Owed to her {herChange > 0 ? '+' : '−'}<Money amount={Math.abs(herChange)} tone="debt" /></Link>}
                       <span>Free <Money amount={f.freeCash} tone="auto" /></span>
                     </span>
                   );
                 })()}
-              </button>
               </div>
               {open && (view === 'list' ? (
                 <ul className="tx-list">{txs.map((t) => row(t))}</ul>

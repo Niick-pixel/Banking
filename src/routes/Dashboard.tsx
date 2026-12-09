@@ -6,6 +6,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useWhereMoney } from './WhereMoney';
+import { classify, COLUMN, ruleContextOf } from '../domain/rules';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CreditCard, FileText, Landmark, Lightbulb, PiggyBank, Repeat, ShoppingBag, Trophy, Wallet, Flame, Info, ListChecks } from 'lucide-react';
@@ -99,10 +100,17 @@ export default function Dashboard() {
   if (flowMode === 'weekly') {
     const thisWeek = weekStart(today);
     const incomeBy = new Map<string, number>();
-    for (const t of l.transactions) if (t.kind === 'income' && t.currency === 'CRC' && t.date <= today) { const w = weekStart(t.date); incomeBy.set(w, (incomeBy.get(w) ?? 0) + t.amount); }
+    // By the rule book, like every other screen: money in = income, money out = living costs (dollars converted).
     const outBy = new Map<string, number>();
-    // All spending, including movements imported with an estimated date.
-    for (const t of l.transactions) if ((t.kind === 'expense' || t.kind === 'debt_payment') && t.currency === 'CRC' && t.date <= today) { const w = weekStart(t.date); outBy.set(w, (outBy.get(w) ?? 0) + t.amount); }
+    const rctx = ruleContextOf(l.flowCtx);
+    for (const t of l.transactions) {
+      if (t.date > today || t.kind === 'adjustment') continue;
+      const col = COLUMN[classify(t, rctx)];
+      const a = l.flowCtx.toBase?.(t.amount, t) ?? (t.currency === 'CRC' ? t.amount : 0);
+      const w = weekStart(t.date);
+      if (col === 'income') incomeBy.set(w, (incomeBy.get(w) ?? 0) + a);
+      else if (col === 'living') outBy.set(w, (outBy.get(w) ?? 0) + (t.kind === 'debt_payment' ? (l.flowCtx.toBase?.(t.interestPortion, t) ?? t.interestPortion) : a));
+    }
     for (let k = 8; k >= 0; k--) { const w = addDays(thisWeek, -7 * k); flow.push({ label: dm(w), in: incomeBy.get(w) ?? 0, out: outBy.get(w) ?? 0, fc: false, title: `Week of ${dm(w)}` }); }
     if (run) {
       for (let k = 1; k <= 3; k++) {
@@ -177,8 +185,8 @@ export default function Dashboard() {
             <span className="t-val">{crc(liquid)}</span>
             <span className="t-foot">{run ? <><span className="chip-w">{shortMoney(run.safe.value)}</span> safe to spend until {dm(run.safe.until)}</> : 'in liquid accounts'}{where.total.hers > 0 && <> · {shortMoney(where.total.hers)} is hers</>}</span>
           </Link>
-          <Link to="/reports" className="h-tile t2">
-            <span className="t-top">Spent in {MN[month - 1]}<span className="t-ico"><Flame size={15} aria-hidden /></span></span>
+          <Link to={`/transactions?month=${mk}&col=living`} className="h-tile t2" title="Open these movements in Activity">
+            <span className="t-top">Living costs in {MN[month - 1]}<span className="t-ico"><Flame size={15} aria-hidden /></span></span>
             <span className="t-val">{crc(spent)}</span>
             <span className="t-foot">{spentDelta !== undefined ? <><span className="chip-w">{spentDelta >= 0 ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}{Math.abs(spentDelta * 100).toFixed(1)}%</span> vs same day in {MS[Number(shift(mk, -1).slice(5)) - 1]}</> : `${sum.insights.length ? '' : 'no spending yet'}`}</span>
           </Link>

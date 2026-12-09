@@ -24,7 +24,7 @@ import { todayISO } from '../lib/dates';
 import { saveBudget } from '../db/repo';
 import { peopleSummary } from '../domain/people';
 import { usePref } from '../app/prefs';
-import { FundMovesFix } from './FundMovesFix';
+import { RepairBanner } from './RepairBanner';
 
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const GROUP_LABEL: Record<string, string> = { Income: 'Income', Fixed: 'Fixed costs', Living: 'Living', Discretionary: 'Discretionary', 'Debt Service': 'Debt payments', Savings: 'Savings', Investment: 'Resale investment' };
@@ -46,7 +46,7 @@ export default function Tracker({ initial }: { initial?: 'categories' } = {}) {
       <PageHeader title="Budget" sub={view === 'overview' ? 'Your spending against your budget, month by month. Debt payments, her money and savings are in Plans.' : view === 'plans' ? 'Money moves with a target: saving, paying old debt, paying her back. Never counted as spending.' : view === 'year' ? 'The full year, laid out like your workbook.' : 'Your categories and their monthly budgets.'}>
         <Segmented label="View" value={view} onChange={pick} options={[{ value: 'overview', label: 'Spending' }, { value: 'plans', label: 'Plans' }, { value: 'year', label: 'Year table' }, { value: 'categories', label: 'Categories' }]} />
       </PageHeader>
-      {view !== 'categories' && <FundMovesFix />}
+      {view !== 'categories' && <RepairBanner />}
       {view === 'overview' ? <Overview /> : view === 'plans' ? <Plans /> : view === 'year' ? <YearTable /> : <Categories embedded />}
     </div>
   );
@@ -226,7 +226,7 @@ function CategoriesTable({ months }: { months: string[] }) {
             ].map(([label, vals]) => (
               <tr key={label as string}>
                 <th className="bt-name">{label as string}</th>
-                {(vals as number[]).map((v, i) => <td key={i} className={`num ${months[i] === cur ? 'cur' : ''}`} style={{ color: label === 'Left after saving' && v < 0 ? 'var(--expense)' : undefined }}>{fmt(v)}</td>)}
+                {(vals as number[]).map((v, i) => { const q = label === 'Income' ? 'col=income' : label === 'Spending' ? 'col=living' : label === 'Debt paid, her money, saved (see Plans)' ? 'col=moves' : ''; return <td key={i} className={`num ${months[i] === cur ? 'cur' : ''}`} style={{ color: label === 'Left after saving' && v < 0 ? 'var(--expense)' : undefined }}>{q && v ? <Link className="num-link" to={`/transactions?month=${months[i]}&${q}`}>{fmt(v)}</Link> : fmt(v)}</td>; })}
                 <td colSpan={3} />
               </tr>
             ))}
@@ -391,11 +391,11 @@ function Plans() {
   const cardsNow = [...l.cards.now.values()].filter((c) => l.account.get(c.cardId)?.currency === 'CRC');
   const oldLeft = cardsNow.reduce((s, c) => s + c.old, 0);
   const loanPaid = f ? f.loanPaid - f.peoplePaid : 0;
-  const plans: { key: string; title: string; done: number; target: number; note: string; to: string; tone: string }[] = [
-    { key: 'save', title: 'Saving', done: f?.saved ?? 0, target: saveTarget, note: saveTarget ? `target ${formatMoney(saveTarget, 'CRC')} this month (your Savings budgets)` : 'Set a target on your Savings categories (Categories view).', to: '/funds', tone: 'var(--savings)' },
-    { key: 'old', title: 'Old card debt', done: f?.cardPaidOld ?? 0, target: (f?.cardPaidOld ?? 0) + oldLeft, note: oldLeft ? `${formatMoney(oldLeft, 'CRC')} still past due on your cards: it charges interest, pay it first.` : cardsNow.length ? 'No old debt on your cards. 🎉' : (f?.cardPaidOld ?? 0) > 0 ? 'Paid this month to cards the app doesn’t follow yet. Add your cards (Debts & cards → Balance check-in) to see what’s left.' : 'No cards tracked yet: add them in Debts & cards → Balance check-in.', to: '/debts', tone: 'var(--expense)' },
+  const plans: { key: string; title: string; done: number; target: number; note: string; to: string; to2?: string; tone: string }[] = [
+    { key: 'save', title: 'Saving', done: f?.saved ?? 0, target: saveTarget, note: saveTarget ? `target ${formatMoney(saveTarget, 'CRC')} this month (your Savings budgets)` : 'Set a target on your Savings categories (Categories view).', to: `/transactions?month=${cur}&type=saved`, tone: 'var(--savings)' },
+    { key: 'old', title: 'Old card debt', done: f?.cardPaidOld ?? 0, target: (f?.cardPaidOld ?? 0) + oldLeft, to2: `/transactions?month=${cur}&old=1`, note: oldLeft ? `${formatMoney(oldLeft, 'CRC')} still past due on your cards: it charges interest, pay it first.` : cardsNow.length ? 'No old debt on your cards. 🎉' : (f?.cardPaidOld ?? 0) > 0 ? 'Paid this month to cards the app doesn’t follow yet. Add your cards (Debts & cards → Balance check-in) to see what’s left.' : 'No cards tracked yet: add them in Debts & cards → Balance check-in.', to: '/debts', tone: 'var(--expense)' },
     ...people.map((p) => ({ key: p.debt.id, title: `Paying ${p.name} back`, done: p.paid, target: p.paid + p.owed, note: `${formatMoney(f?.peoplePaid ?? 0, 'CRC')} this month · still to pay ${formatMoney(p.stillToPay, 'CRC')} after the ${formatMoney(p.setAside, 'CRC')} set aside`, to: '/people', tone: 'var(--debt)' })),
-    { key: 'loans', title: 'Loan payments', done: loanPaid, target: debtTarget, note: debtTarget ? `planned ${formatMoney(debtTarget, 'CRC')} this month (Debt payments budgets)` : 'No loan payment planned this month.', to: '/debts', tone: 'var(--debt)' },
+    { key: 'loans', title: 'Loan payments', done: loanPaid, target: debtTarget, note: debtTarget ? `planned ${formatMoney(debtTarget, 'CRC')} this month (Debt payments budgets)` : 'No loan payment planned this month.', to: `/transactions?month=${cur}&type=loan`, tone: 'var(--debt)' },
     ...(stockTarget || f?.invested ? [{ key: 'stock', title: 'Stock to resell', done: f?.invested ?? 0, target: stockTarget, note: 'Money put into stock comes back when you sell it.', to: '/inventory', tone: 'var(--accent)' }] : []),
   ];
   return (
@@ -405,7 +405,7 @@ function Plans() {
         return (
           <Glass key={p.key} strong pad={18} className="plan-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}><b>{p.title}</b><Link to={p.to} className="small">Open →</Link></div>
-            <div className="money" style={{ fontSize: 24, fontWeight: 750 }}>{formatMoney(p.done, 'CRC')}{p.target > 0 && <span className="small muted"> of {formatMoney(p.target, 'CRC')}</span>}</div>
+            <div className="money" style={{ fontSize: 24, fontWeight: 750 }}><Link className="num-link" to={p.to2 ?? p.to} title="The movements behind this number">{formatMoney(p.done, 'CRC')}</Link>{p.target > 0 && <span className="small muted"> of {formatMoney(p.target, 'CRC')}</span>}</div>
             <div className="bar" aria-hidden><span style={{ width: `${pct * 100}%`, background: p.tone }} /></div>
             <span className="small muted">{p.note}</span>
           </Glass>

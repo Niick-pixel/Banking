@@ -58,6 +58,7 @@ export function monthReport(ctx: Ctx, month: string): MonthReport | null {
   const prev = ctx.flows.get(shiftMonth(month, -1));
   const verdict = !f.income ? 'No income logged this month.'
     : rate >= target && f.freeCash >= 0 ? `Strong month: saved ${Math.round(rate * 100)}% and stayed in the black.`
+    : rate >= target && f.oldDebtPaid >= -f.freeCash ? `Saved ${Math.round(rate * 100)}% and paid ${Math.round(f.oldDebtPaid / 100).toLocaleString('en-US')} colones of old debt. That debt payment is why ${Math.round(-f.freeCash / 100).toLocaleString('en-US')} more went out than came in.`
     : rate >= target ? `Saved ${Math.round(rate * 100)}%, but spent ${Math.round(-f.freeCash / 100).toLocaleString('en-US')} colones more than was left. That came from savings or credit.`
     : worst[0] ? `Missed the savings target by ${Math.round((target - rate) * 100)} points; ${worst[0].name} cost the most over budget.`
     : `Saved ${Math.round(rate * 100)}% vs a ${Math.round(target * 100)}% target${prev ? `, ${rate > (prev.income ? prev.saved / prev.income : 0) ? 'better' : 'worse'} than last month` : ''}.`;

@@ -3,6 +3,7 @@
  * what went over, what changed vs last month, and how this week looks. Exports top right.
  */
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLedger } from '../app/data';
 import { useCoach } from '../app/coach';
@@ -20,7 +21,8 @@ import { formatDateCR, todayISO } from '../lib/dates';
 
 const crc = (n: number) => formatMoney(Math.round(n), 'CRC', { decimals: 0 });
 const monthName = (mk: string) => new Date(`${mk}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-const SPEND = ['Fixed', 'Living', 'Discretionary', 'Debt Service'];
+/** Living costs only: payments on loans and cards are money moves, shown on their own line. */
+const SPEND = ['Fixed', 'Living', 'Discretionary'];
 
 export default function ReportsSummary() {
   const l = useLedger();
@@ -36,7 +38,7 @@ export default function ReportsSummary() {
   const firstMonth = [...l.flows.keys()].sort()[0] ?? mk;
 
   // Where it went: spending categories, biggest first.
-  const spendRows = f ? [...f.byCategory].map(([id, v]) => ({ c: l.category.get(id), v })).filter((x) => x.c && SPEND.includes(x.c.group) && x.v > 0).sort((a, b) => b.v - a.v) : [];
+  const spendRows = f ? [...f.byCategory].map(([id, v]) => ({ c: l.category.get(id), v })).filter((x) => x.c && SPEND.includes(x.c.group) && x.v > 0).concat(f.costOfDebt > 0 ? [{ c: { id: '', name: 'Interest & card fees', discretionary: false, group: 'Debt Service' } as never, v: f.costOfDebt }] : []).sort((a, b) => b.v - a.v) : [];
   const spendTotal = spendRows.reduce((s, x) => s + x.v, 0);
   const top = spendRows.slice(0, 6);
   const rest = spendTotal - top.reduce((s, x) => s + x.v, 0);
@@ -78,9 +80,11 @@ export default function ReportsSummary() {
             <Glass strong pad={16} className="sum-verdict">
               <p className="sum-line">{r?.verdict ?? 'How the month went.'}</p>
               <div className="sum-kpis">
-                <div><span className="stat-label">Came in</span><b className="money" style={{ color: 'var(--income)' }}>{crc(f.income)}</b>{prev && <Delta now={f.income} before={prev.income} good="up" />}</div>
-                <div><span className="stat-label">Went out</span><b className="money" style={{ color: 'var(--expense)' }}>{crc(f.expenses)}</b>{prev && <Delta now={f.expenses} before={prev.expenses} good="down" />}</div>
-                <div><span className="stat-label">Saved <InfoTip text="Money put into savings (net of what you took out)." /></span><b className="money" style={{ color: 'var(--savings)' }}>{crc(f.saved)}</b>{r && <span className="small faint">{Math.round(r.savingsRate * 100)}% of income · target {Math.round(r.target * 100)}%</span>}</div>
+                <div><span className="stat-label">Came in</span><Link className="num-link" to={`/transactions?month=${mk}&col=income`}><b className="money" style={{ color: 'var(--income)' }}>{crc(f.income)}</b></Link>{prev && <Delta now={f.income} before={prev.income} good="up" />}</div>
+                <div><span className="stat-label">Living costs <InfoTip text="What you spent: purchases, bills and the interest you paid. Paying old debt and paying her back are not spending: they're on their own lines." /></span><Link className="num-link" to={`/transactions?month=${mk}&col=living`}><b className="money" style={{ color: 'var(--expense)' }}>{crc(f.expenses)}</b></Link>{prev && <Delta now={f.expenses} before={prev.expenses} good="down" />}</div>
+                <div><span className="stat-label">Saved <InfoTip text="Money put into savings (net of what you took out)." /></span><Link className="num-link" to={`/transactions?month=${mk}&type=saved`}><b className="money" style={{ color: 'var(--savings)' }}>{crc(f.saved)}</b></Link>{r && <span className="small faint">{Math.round(r.savingsRate * 100)}% of income · target {Math.round(r.target * 100)}%</span>}</div>
+                {f.oldDebtPaid > 0 && <div><span className="stat-label">Old debt paid <InfoTip text="Card debt past its due date and loan principal you paid off. Not spending: it lowers what you owe." /></span><Link className="num-link" to={`/transactions?month=${mk}&old=1`}><b className="money" style={{ color: 'var(--debt)' }}>{crc(f.oldDebtPaid)}</b></Link></div>}
+                {(f.peoplePaid || f.peopleReceived) ? <div><span className="stat-label">Her money</span><Link className="num-link" to={`/transactions?month=${mk}&type=person`}><b className="money" style={{ color: 'var(--debt)' }}>{f.peopleReceived > f.peoplePaid ? '+' : '−'}{crc(Math.abs(f.peopleReceived - f.peoplePaid))}</b></Link><span className="small faint">{f.peoplePaid ? `paid back ${crc(f.peoplePaid)}` : ''}{f.peopleReceived ? ` · she gave ${crc(f.peopleReceived)}` : ''}</span></div> : null}
                 <div><span className="stat-label">Left over <InfoTip text="Income minus spending, savings and resale stock bought. Negative means it came from savings or credit." /></span><b className="money" style={{ color: f.freeCash >= 0 ? 'var(--income)' : 'var(--expense)' }}>{crc(f.freeCash)}</b></div>
               </div>
             </Glass>
@@ -91,7 +95,7 @@ export default function ReportsSummary() {
                 <div className="sum-bars">
                   {top.map((x) => (
                     <div key={x.c!.id} className="sum-bar">
-                      <span className="sum-bar-name">{x.c!.name}{x.c!.discretionary && <> <Pill tone="debt">avoidable</Pill></>}</span>
+                      <Link className="sum-bar-name num-link" to={`/transactions?month=${mk}&cat=${x.c!.id}`}>{x.c!.name}{x.c!.discretionary && <> <Pill tone="debt">avoidable</Pill></>}</Link>
                       <span className="sum-bar-track" aria-hidden><span style={{ width: `${(x.v / top[0]!.v) * 100}%` }} /></span>
                       <b className="money">{crc(x.v)}</b><span className="small faint">{Math.round((x.v / spendTotal) * 100)}%</span>
                     </div>
