@@ -387,3 +387,8 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .bank-main { display: grid; gap: 2px; min-width: 0; }
 .bank-amt { font-size: 16px; }
 .bank-actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+/* "Sign in with Google": Google's light button (white, grey border, the four-colour G). */
+.google-btn { display: inline-flex; align-items: center; gap: 10px; background: #fff; color: #1f1f1f; border: 1px solid #747775; border-radius: 999px; padding: 9px 18px 9px 12px; font-weight: 500; font-family: Roboto, 'Segoe UI', system-ui, sans-serif; }
+.google-btn:hover:not(:disabled) { background: #f8f9fa; box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+.google-btn:disabled { opacity: 0.6; }

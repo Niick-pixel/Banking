@@ -8,6 +8,8 @@ mod engine;
 mod store;
 #[cfg(desktop)]
 mod mail;
+#[cfg(desktop)]
+mod oauth;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -232,6 +234,12 @@ pub fn run() {
             mail::mail_connect,
             #[cfg(desktop)]
             mail::mail_check_now,
+            #[cfg(desktop)]
+            mail::mail_google_sign_in,
+            #[cfg(desktop)]
+            mail::mail_google_cancel,
+            #[cfg(desktop)]
+            mail::mail_google_client,
             #[cfg(desktop)]
             mail::mail_disconnect,
             #[cfg(desktop)]

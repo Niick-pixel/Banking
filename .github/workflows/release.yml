@@ -50,6 +50,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Optional: a Google "Desktop app" OAuth client built into the app for "Sign in with Google"
+          # (BAC alerts). Without these secrets, the client ID is entered once in Settings instead.
+          NORTHSTAR_GOOGLE_CLIENT_ID: ${{ secrets.NORTHSTAR_GOOGLE_CLIENT_ID }}
+          NORTHSTAR_GOOGLE_CLIENT_SECRET: ${{ secrets.NORTHSTAR_GOOGLE_CLIENT_SECRET }}
         with:
           # __VERSION__ = the app version from package.json, so the tag is always v<version>
           # whether this run came from a pushed tag or from "Run workflow".

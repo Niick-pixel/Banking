@@ -1,12 +1,12 @@
 //! BAC Credomatic transaction alerts, read from your Gmail by the engine.
 //!
 //! BAC emails every card movement ("Notificación de transacción …") from notificacion@notificacionesbaccr.com.
-//! Every 15 minutes the engine connects to Gmail over IMAP (TLS, imap.gmail.com:993) with a Google *app
-//! password*, looks only at messages from that sender newer than the last one it saw, reads them without
+//! Every 15 minutes the engine connects to Gmail over IMAP (TLS, imap.gmail.com:993), signed in with
+//! Google (OAuth, `XOAUTH2`; see oauth.rs) or, the older way, with an app password. It looks only at messages from that sender newer than the last one it saw, reads them without
 //! marking them read, and stores each movement in the app database (`bank_alerts`). The app then logs it
 //! (or asks you) and the engine sends a Windows notification.
 //!
-//! The password is kept in Windows Credential Manager, never in the data file, the vault or the logs.
+//! The Google sign-in (or the app password) is kept in Windows Credential Manager, never in the data file, the vault or the logs.
 
 use mailparse::{parse_mail, ParsedMail};
 use serde::{Deserialize, Serialize};
@@ -301,6 +301,42 @@ fn connect() -> Result<imap::Client<Tls>, String> {
     Ok(client)
 }
 
+/// How the engine signs in to Gmail.
+pub enum Auth {
+    /// A Google access token from "Sign in with Google".
+    Google(String),
+    /// A 16-letter app password.
+    Password(String),
+}
+
+/// Gmail refused the Google token (expired early or revoked): get a fresh one and try once more.
+pub const GOOGLE_REFUSED: &str = "Gmail refused the Google sign-in.";
+const PASSWORD_REFUSED: &str = "Gmail refused the sign-in. Use an app password (16 letters), not your normal password.";
+
+struct XOAuth2(String);
+impl imap::Authenticator for XOAuth2 {
+    type Response = String;
+    fn process(&self, challenge: &[u8]) -> String {
+        // First prompt is empty: send the token. A non-empty one is Gmail's error details: answer empty
+        // so it finishes with NO.
+        if challenge.is_empty() { self.0.clone() } else { String::new() }
+    }
+}
+
+fn sign_in_imap(user: &str, auth: &Auth) -> Result<imap::Session<Tls>, String> {
+    let client = connect()?;
+    match auth {
+        Auth::Google(token) => client.authenticate("XOAUTH2", &XOAuth2(crate::oauth::xoauth2(user, token))).map_err(|(e, _)| {
+            let msg = e.to_string();
+            if matches!(e, imap::Error::No(_) | imap::Error::Bad(_)) || msg.to_lowercase().contains("auth") { GOOGLE_REFUSED.to_string() } else { format!("Gmail sign-in failed: {msg}") }
+        }),
+        Auth::Password(password) => client.login(user, password).map_err(|(e, _)| {
+            let msg = e.to_string();
+            if msg.to_lowercase().contains("auth") || msg.contains("Invalid credentials") { PASSWORD_REFUSED.to_string() } else { format!("Gmail sign-in failed: {msg}") }
+        }),
+    }
+}
+
 /// Where Gmail keeps everything (archived mail too): the folder flagged \All, whatever its name in your language.
 fn all_mail<T: Read + Write>(s: &mut imap::Session<T>) -> String {
     if let Ok(names) = s.list(Some(""), Some("*")) {
@@ -322,16 +358,8 @@ pub struct FetchResult {
 }
 
 /// Fetch BAC alerts newer than `after_uid` (or from the last `first_days` days on the first run).
-pub fn fetch(user: &str, password: &str, after_uid: u32, uid_validity: u32, first_days: u32) -> Result<FetchResult, String> {
-    let client = connect()?;
-    let mut s = client.login(user, password).map_err(|(e, _)| {
-        let msg = e.to_string();
-        if msg.to_lowercase().contains("auth") || msg.contains("Invalid credentials") {
-            "Gmail refused the sign-in. Use an app password (16 letters), not your normal password.".to_string()
-        } else {
-            format!("Gmail sign-in failed: {msg}")
-        }
-    })?;
+pub fn fetch(user: &str, auth: &Auth, after_uid: u32, uid_validity: u32, first_days: u32) -> Result<FetchResult, String> {
+    let mut s = sign_in_imap(user, auth)?;
     let folder = all_mail(&mut s);
     let mb = s.examine(&folder).map_err(|e| e.to_string())?; // read-only: nothing is marked read
     let validity = mb.uid_validity.unwrap_or(0);
@@ -468,6 +496,14 @@ pub struct MailStatus {
     pub waiting: usize,
     pub total: usize,
     pub checking: bool,
+    /// "google" or "password".
+    pub auth: String,
+    /// A Google client is available, so "Sign in with Google" works.
+    pub google_ready: bool,
+    /// That client is built into this copy of the app.
+    pub google_built_in: bool,
+    /// The client ID typed in Settings (when not built in).
+    pub google_client_id: Option<String>,
 }
 
 fn with_store<R: Runtime, T>(app: &AppHandle<R>, f: impl FnOnce(&mut crate::store::Store) -> T) -> Option<T> {
@@ -498,12 +534,22 @@ pub fn check<R: Runtime>(app: &AppHandle<R>, user: &str) -> Result<usize, String
         return Ok(0);
     }
     let result = (|| {
-        let password = load_password(user).ok_or("No app password saved. Connect Gmail again in Settings.")?;
+        let google = crate::engine::mail_auth(app) == "google";
         let (after, validity) = with_store(app, |s| {
             (s.get_meta("mailLastUid").and_then(|v| v.parse().ok()).unwrap_or(0u32), s.get_meta("mailUidValidity").and_then(|v| v.parse().ok()).unwrap_or(0u32))
         })
         .unwrap_or((0, 0));
-        let got = fetch(user, &password, after, validity, 45)?;
+        let got = if google {
+            let token = crate::oauth::access_token(app, user, false)?;
+            match fetch(user, &Auth::Google(token), after, validity, 45) {
+                Err(e) if e == GOOGLE_REFUSED => fetch(user, &Auth::Google(crate::oauth::access_token(app, user, true)?), after, validity, 45),
+                r => r,
+            }
+            .map_err(|e| if e == GOOGLE_REFUSED { crate::oauth::SIGN_IN_AGAIN.to_string() } else { e })?
+        } else {
+            let password = load_password(user).ok_or("No app password saved. Connect Gmail again in Settings.")?;
+            fetch(user, &Auth::Password(password), after, validity, 45)?
+        };
         let fresh = with_store(app, |s| {
             let fresh = s.add_alerts(&got.alerts).unwrap_or_default();
             let _ = s.put_meta("mailLastUid", &got.last_uid.max(after).to_string());
@@ -545,19 +591,28 @@ pub fn check_in_background<R: Runtime>(app: &AppHandle<R>) {
 #[tauri::command]
 pub fn mail_status<R: Runtime>(app: AppHandle<R>) -> MailStatus {
     let user = crate::engine::mail_user(&app);
+    let auth = crate::engine::mail_auth(&app);
+    let gc = crate::oauth::client(&app);
+    let google_ready = gc.is_some();
+    let google_built_in = gc.as_ref().map(|c| c.built_in).unwrap_or(false);
+    let google_client_id = gc.filter(|c| !c.built_in).map(|c| c.id);
     with_store(&app, |s| {
         let all = s.alerts(None).unwrap_or_default();
         MailStatus {
-            connected: user.is_some(),
+            connected: user.as_deref().map(|u| auth != "google" || crate::oauth::has_sign_in(u)).unwrap_or(false),
             user: user.clone(),
             last_check: s.get_meta("mailLastCheck").and_then(|v| v.parse().ok()),
             last_error: s.get_meta("mailLastError").filter(|e| !e.is_empty()),
             waiting: all.iter().filter(|a| a["status"] == "new").count(),
             total: all.len(),
             checking: CHECKING.load(Ordering::SeqCst),
+            auth: auth.clone(),
+            google_ready,
+            google_built_in,
+            google_client_id: google_client_id.clone(),
         }
     })
-    .unwrap_or(MailStatus { connected: user.is_some(), user, ..Default::default() })
+    .unwrap_or(MailStatus { connected: user.is_some(), user, auth, google_ready, google_built_in, google_client_id, ..Default::default() })
 }
 
 /// Sign in once to prove the app password works, then remember it (Credential Manager) and fetch.
@@ -569,14 +624,70 @@ pub async fn mail_connect<R: Runtime>(app: AppHandle<R>, user: String, password:
         return Err("Type your Gmail address.".into());
     }
     let (u, p) = (user.clone(), password.clone());
-    tauri::async_runtime::spawn_blocking(move || connect().and_then(|c| c.login(&u, &p).map(|mut s| { let _ = s.logout(); }).map_err(|(e, _)| e.to_string())))
+    tauri::async_runtime::spawn_blocking(move || sign_in_imap(&u, &Auth::Password(p)).map(|mut s| { let _ = s.logout(); }))
         .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| if e.to_lowercase().contains("auth") || e.contains("credentials") { "Gmail refused the sign-in. Use an app password (16 letters), not your normal password.".to_string() } else { e })?;
+        .map_err(|e| e.to_string())??;
     save_password(&user, &password)?;
-    crate::engine::set_mail_user(&app, Some(user.clone()));
+    switch_account(&app, &user, "password");
     let a = app.clone();
     tauri::async_runtime::spawn_blocking(move || check(&a, &user)).await.map_err(|e| e.to_string())?
+}
+
+/// Remember who reads the alerts. A different mailbox starts its own "already read" counter.
+fn switch_account<R: Runtime>(app: &AppHandle<R>, user: &str, auth: &str) {
+    let before = crate::engine::mail_user(app);
+    if before.as_deref() != Some(user) {
+        with_store(app, |s| {
+            let _ = s.put_meta("mailLastUid", "0");
+            let _ = s.put_meta("mailUidValidity", "0");
+        });
+    }
+    // Moving from an app password to Google (or back): forget the old secret.
+    if let Some(b) = before {
+        if crate::engine::mail_auth(app) == "password" && auth == "google" {
+            forget_password(&b);
+        }
+    }
+    crate::engine::set_mail_user(app, Some(user.to_string()), Some(auth));
+}
+
+/// "Sign in with Google": opens your browser, waits for you to allow access, then checks right away.
+#[tauri::command]
+pub async fn mail_google_sign_in<R: Runtime>(app: AppHandle<R>) -> Result<usize, String> {
+    let a = app.clone();
+    let email = tauri::async_runtime::spawn_blocking(move || crate::oauth::sign_in(&a)).await.map_err(|e| e.to_string())??;
+    // Prove Gmail takes it before calling it connected.
+    let (a, e) = (app.clone(), email.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let token = crate::oauth::access_token(&a, &e, false)?;
+        sign_in_imap(&e, &Auth::Google(token)).map(|mut s| { let _ = s.logout(); })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| if e == GOOGLE_REFUSED { "Gmail didn't accept the Google sign-in. Make sure you ticked “Read, compose, send and permanently delete all your email from Gmail” on Google's screen (the app only reads BAC's emails).".to_string() } else { e })?;
+    switch_account(&app, &email, "google");
+    tauri::async_runtime::spawn_blocking(move || check(&app, &email)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn mail_google_cancel() {
+    crate::oauth::cancel();
+}
+
+/// Save (or clear, with an empty id) your own Google client, for copies of the app without one built in.
+#[tauri::command]
+pub fn mail_google_client<R: Runtime>(app: AppHandle<R>, id: String, secret: String) -> Result<(), String> {
+    let id = id.trim().to_string();
+    if id.is_empty() {
+        crate::engine::set_google_client(&app, None, None);
+        return Ok(());
+    }
+    if !crate::oauth::valid_client_id(&id) {
+        return Err("That isn't a Google client ID. It ends in .apps.googleusercontent.com.".into());
+    }
+    let secret = secret.trim().to_string();
+    crate::engine::set_google_client(&app, Some(id), (!secret.is_empty()).then_some(secret));
+    Ok(())
 }
 
 #[tauri::command]
@@ -585,12 +696,18 @@ pub async fn mail_check_now<R: Runtime>(app: AppHandle<R>) -> Result<usize, Stri
     tauri::async_runtime::spawn_blocking(move || check(&app, &user)).await.map_err(|e| e.to_string())?
 }
 
+/// Forget the sign-in on this PC. A Google sign-in is also revoked at Google.
 #[tauri::command]
-pub fn mail_disconnect<R: Runtime>(app: AppHandle<R>) {
+pub async fn mail_disconnect<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     if let Some(u) = crate::engine::mail_user(&app) {
+        if crate::engine::mail_auth(&app) == "google" {
+            let u2 = u.clone();
+            let _ = tauri::async_runtime::spawn_blocking(move || crate::oauth::sign_out(&u2)).await;
+        }
         forget_password(&u);
     }
-    crate::engine::set_mail_user(&app, None);
+    crate::engine::set_mail_user(&app, None, None);
+    Ok(())
 }
 
 #[tauri::command]

@@ -40,10 +40,15 @@ pub struct EngineSettings {
     pub tz_offset: Option<i64>,
     /// Gmail address for BAC alerts (the app password is in Windows Credential Manager).
     pub mail_user: Option<String>,
+    /// How Gmail is reached: "google" (Sign in with Google) or "password" (an app password).
+    pub mail_auth: Option<String>,
+    /// Your own Google client (when this copy of the app has none built in).
+    pub google_client_id: Option<String>,
+    pub google_client_secret: Option<String>,
 }
 impl Default for EngineSettings {
     fn default() -> Self {
-        Self { close_to_tray: true, autostart_initialized: false, tray_notice_shown: false, tz_offset: None, mail_user: None }
+        Self { close_to_tray: true, autostart_initialized: false, tray_notice_shown: false, tz_offset: None, mail_user: None, mail_auth: None, google_client_id: None, google_client_secret: None }
     }
 }
 
@@ -139,10 +144,33 @@ pub fn mail_user<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
     app.try_state::<EngineState>()?.settings.lock().ok()?.mail_user.clone()
 }
 
-pub fn set_mail_user<R: Runtime>(app: &AppHandle<R>, user: Option<String>) {
+/// "google" or "password" (older setups without the field used an app password).
+pub fn mail_auth<R: Runtime>(app: &AppHandle<R>) -> String {
+    app.try_state::<EngineState>()
+        .and_then(|st| st.settings.lock().ok().and_then(|s| s.mail_auth.clone()))
+        .unwrap_or_else(|| "password".into())
+}
+
+pub fn set_mail_user<R: Runtime>(app: &AppHandle<R>, user: Option<String>, auth: Option<&str>) {
     if let Some(state) = app.try_state::<EngineState>() {
         let mut s = state.settings.lock().unwrap();
         s.mail_user = user;
+        s.mail_auth = auth.map(String::from);
+        store(&state.path, &s);
+    }
+}
+
+pub fn google_client<R: Runtime>(app: &AppHandle<R>) -> (Option<String>, Option<String>) {
+    app.try_state::<EngineState>()
+        .and_then(|st| st.settings.lock().ok().map(|s| (s.google_client_id.clone(), s.google_client_secret.clone())))
+        .unwrap_or((None, None))
+}
+
+pub fn set_google_client<R: Runtime>(app: &AppHandle<R>, id: Option<String>, secret: Option<String>) {
+    if let Some(state) = app.try_state::<EngineState>() {
+        let mut s = state.settings.lock().unwrap();
+        s.google_client_id = id;
+        s.google_client_secret = secret;
         store(&state.path, &s);
     }
 }

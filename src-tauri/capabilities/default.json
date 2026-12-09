@@ -17,6 +17,9 @@
       "allow": [
         {
           "url": "https://myaccount.google.com/*"
+        },
+        {
+          "url": "https://console.cloud.google.com/*"
         }
       ]
     },
