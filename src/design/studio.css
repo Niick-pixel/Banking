@@ -355,10 +355,11 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 /* Add window: kind first, then every question; unanswered ones glow light orange. */
 :root { --need: 255 159 67; --need-ink: #a14a06; }
 :root[data-theme="dark"] { --need-ink: #fdba74; }
-.qa-need { box-shadow: 0 0 0 1.5px rgb(var(--need) / .7), 0 0 16px 3px rgb(var(--need) / .28); border-radius: 14px; transition: box-shadow .35s ease; }
+/* Drawn inside the box (inset), so no column or scroll area can ever cut it off. */
+.qa-need { box-shadow: inset 0 0 0 1.5px rgb(var(--need) / .75), inset 0 0 18px rgb(var(--need) / .16); background-color: rgb(var(--need) / .06); border-radius: 14px; transition: box-shadow .35s ease, background-color .35s ease; }
 .qa-grid .qa-col > .field { padding: 6px 8px; margin: 0; border-radius: 14px; }
-.chipgroup.qa-need, .qa-cat-box.qa-need { padding: 6px; }
-.qa-strip.qa-need { padding: 4px; }
+.qa-grid .qa-col > .chipgroup { padding: 6px; border-radius: 14px; }
+.qa-strip { padding: 4px; border-radius: 14px; }
 .qa-grid .req, .qa-strip .req { color: var(--need-ink); }
 .status.todo { color: var(--need-ink) !important; }
 .qa-grid.kind-pending .qa-col > :not(.qa-kind), .qa-strip.qa-locked {

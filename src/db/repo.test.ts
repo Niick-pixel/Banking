@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AufwindDB } from './db';
-import { fixPaydaySavingsRules, mergeCategory, saveBudget, saveCategory, postDueRecurring, saveRecurring, confirmOccurrence, skipOccurrence, commitImport, deleteTransaction, lastAuditId, postDueCuotas, saveInstallmentPlan, saveTransaction, undoAudit, undoImport, UndoBlockedError } from './repo';
+import { autoFixCardPayments, fixPaydaySavingsRules, mergeCategory, saveBudget, saveCategory, postDueRecurring, saveRecurring, confirmOccurrence, skipOccurrence, commitImport, deleteTransaction, lastAuditId, postDueCuotas, saveInstallmentPlan, saveTransaction, undoAudit, undoImport, UndoBlockedError } from './repo';
 import { parseWorkbook } from '../import/workbook';
 import { gridFromXlsx } from '../import/grid';
 import { account, crc, tx } from '../test/factories';
@@ -116,5 +116,21 @@ describe('payday savings rules', () => {
     expect(r.schedule).toEqual({ type: 'days', days: [1, 16] });
     expect(r.name).toBe('Ahorro Objetivo');
     expect(await fixPaydaySavingsRules(d)).toBe(0);
+  });
+});
+
+describe('autoFixCardPayments', () => {
+  it('turns a card payment logged as spending on the card into a payment from checking, and leaves fees alone', async () => {
+    await d.accounts.bulkPut([account('chk', 'checking'), account('visa', 'credit_card')]);
+    await d.categories.put({ id: 'pay', name: 'Credit card payment', group: 'Debt Service', archived: false, createdAt: 0, updatedAt: 0 } as never);
+    await d.transactions.bulkPut([
+      tx({ id: 'p', kind: 'expense', date: '2026-12-09', from: { accountId: 'visa' }, amount: crc(75_693), categoryId: 'pay' }),
+      { ...tx({ id: 'f', kind: 'expense', date: '2026-12-09', from: { accountId: 'visa' }, amount: crc(5_000), categoryId: 'pay' }), tags: ['card-charge'] },
+    ]);
+    expect(await autoFixCardPayments(d)).toBe(1);
+    const p = await d.transactions.get('p');
+    expect(p).toMatchObject({ kind: 'transfer', from: { accountId: 'chk' }, to: { accountId: 'visa' }, categoryId: 'pay' });
+    expect((await d.transactions.get('f'))!.kind).toBe('expense');
+    expect(await autoFixCardPayments(d)).toBe(0); // idempotent
   });
 });
