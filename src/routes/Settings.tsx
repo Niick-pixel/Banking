@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Coins, Compass, ArrowUp, ArrowDown, Database, DollarSign, HelpCircle, LayoutDashboard, Palette, PieChart, RefreshCw, Shield, type LucideIcon } from 'lucide-react';
+import { Bell, Landmark, Coins, Compass, ArrowUp, ArrowDown, Database, DollarSign, HelpCircle, LayoutDashboard, Palette, PieChart, RefreshCw, Shield, type LucideIcon } from 'lucide-react';
 import { Glass, Pill, Segmented } from '../design/components';
 import { PageHeader } from '../ui/Sheet';
 import { APP_VERSION, chooseFolder, hasSavedFolderNeedingPermission, openDataFolder, reconnectFolder, suggestedFolder, useSync } from '../sync';
@@ -19,6 +19,7 @@ import { usePref } from '../app/prefs';
 import { notificationsAllowed } from '../app/reminders';
 import { checkNow, useEngineStatus } from '../app/engine';
 import { backupNow, getMirror, type MirrorStatus } from '../db/native';
+import { mailCheckNow, mailConnect, mailDisconnect, mailStatus, processBankAlerts, type MailStatus } from '../app/bankalerts';
 import { DASH_CARDS, type FxPrefs } from '../domain/prefs';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { CATEGORY_GROUPS, type Category } from '../domain/schemas';
@@ -51,7 +52,7 @@ function backupLabel(n: string) {
   return n;
 }
 
-type CatId = 'coach' | 'appearance' | 'dashboard' | 'money' | 'budgets' | 'fx' | 'notifications' | 'data' | 'security' | 'updates' | 'help';
+type CatId = 'coach' | 'appearance' | 'dashboard' | 'money' | 'budgets' | 'fx' | 'notifications' | 'bank' | 'data' | 'security' | 'updates' | 'help';
 const CATS: { id: CatId; label: string; icon: LucideIcon; blurb: string; desktopOnly?: boolean }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette, blurb: 'Themes, size, motion' },
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, blurb: 'Which cards to show' },
@@ -60,6 +61,7 @@ const CATS: { id: CatId; label: string; icon: LucideIcon; blurb: string; desktop
   { id: 'budgets', label: 'Budgets & categories', icon: PieChart, blurb: 'Alerts, names, groups' },
   { id: 'fx', label: 'Exchange rates', icon: DollarSign, blurb: 'BCCR and dollar expenses' },
   { id: 'notifications', label: 'Notifications', icon: Bell, blurb: 'Bills and due dates' },
+  { id: 'bank', label: 'Bank alerts', icon: Landmark, blurb: 'BAC emails become movements', desktopOnly: true },
   { id: 'data', label: 'Data & sync', icon: Database, blurb: 'Folder, backups, import' },
   { id: 'security', label: 'Security', icon: Shield, blurb: 'Encryption and app lock' },
   { id: 'updates', label: 'Updates', icon: RefreshCw, blurb: 'Version and updates', desktopOnly: true },
@@ -381,6 +383,57 @@ function NotificationsPanel({ onMsg }: { onMsg: (m: string) => void }) {
 const kb = (b: number) => (b > 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const when = (ms?: number | null) => (ms ? new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
+function BankPanel() {
+  const [st, setSt] = useState<MailStatus | null>(null);
+  const [user, setUser] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const refresh = () => void mailStatus().then(setSt);
+  useEffect(() => { refresh(); window.addEventListener('northstar:bank-alerts', refresh); return () => window.removeEventListener('northstar:bank-alerts', refresh); }, []);
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true); setMsg(null);
+    try { setMsg({ ok: true, text: await fn() }); } catch (e) { setMsg({ ok: false, text: String(e) }); } finally { setBusy(false); refresh(); }
+  };
+  const after = async (n: number) => { const r = await processBankAlerts(); return n ? `Found ${n} new BAC movement${n > 1 ? 's' : ''}: ${r.logged} logged, ${r.duplicates} already there, ${r.waiting} waiting on Activity.` : 'Connected. No new BAC movements right now.'; };
+  return (
+    <>
+      <Section title="BAC alerts from your email" sub="BAC emails you every card movement. The background engine reads those emails (only from notificacionesbaccr.com, without marking them read) every 15 minutes, and each one becomes a movement: logged for you when the card and the place are known, otherwise waiting on Activity for one tap.">
+        {st?.connected ? (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <span className="small" role="status">Connected as <b>{st.user}</b> · last check {st.lastCheck ? new Date(st.lastCheck).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'} · {st.total} alert{st.total === 1 ? '' : 's'} read · {st.waiting} waiting{st.checking ? ' · checking…' : ''}</span>
+            {st.lastError && <span className="small" role="alert" style={{ color: 'var(--expense)' }}>Last check failed: {st.lastError}</span>}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" disabled={busy} onClick={() => void run(async () => after(await mailCheckNow()))}>Check now</button>
+              <button className="btn btn-ghost" disabled={busy} onClick={() => void run(async () => { await mailDisconnect(); return 'Disconnected. The app password was removed from this PC.'; })}>Disconnect</button>
+            </div>
+          </div>
+        ) : (
+          <form style={{ display: 'grid', gap: 10 }} onSubmit={(e) => { e.preventDefault(); void run(async () => { const n = await mailConnect(user, pw); setPw(''); return after(n); }); }}>
+            <ol className="small" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4 }}>
+              <li>In Google, turn on <b>2-Step Verification</b>, then create an <b>app password</b> named “Northstar” at <a href="https://myaccount.google.com/apppasswords" onClick={(e) => { e.preventDefault(); void import('@tauri-apps/plugin-opener').then((o) => o.openUrl('https://myaccount.google.com/apppasswords')); }}>myaccount.google.com/apppasswords</a>. It's 16 letters and only works for reading mail; your real password is never used.</li>
+              <li>Type your Gmail address and that app password here. It's kept in <b>Windows Credential Manager</b> on this PC, never in your data file, backups or OneDrive.</li>
+            </ol>
+            <div className="grid2">
+              <div className="field"><label htmlFor="bk-u">Gmail address</label><input id="bk-u" className="input" type="email" autoComplete="email" value={user} onChange={(e) => setUser(e.target.value)} required /></div>
+              <div className="field"><label htmlFor="bk-p">App password</label><input id="bk-p" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="xxxx xxxx xxxx xxxx" value={pw} onChange={(e) => setPw(e.target.value)} required /></div>
+            </div>
+            <div><button className="btn btn-ink" type="submit" disabled={busy || !user || pw.replace(/\s/g, '').length < 16}>{busy ? 'Connecting…' : 'Connect Gmail'}</button></div>
+          </form>
+        )}
+        {msg && <p className="small" role={msg.ok ? 'status' : 'alert'} style={{ margin: 0, color: msg.ok ? undefined : 'var(--expense)' }}>{msg.text}</p>}
+      </Section>
+      <Section title="Get an email for every movement" sub="BAC only emails the movements you ask for. To catch everything:">
+        <ol className="small" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4 }}>
+          <li>In BAC <b>Banca en Línea</b> (or the app), open <b>Notificaciones / Alertas</b>.</li>
+          <li>For <b>each card</b> (credit and debit), turn on transaction alerts <b>by email</b> with the minimum amount at <b>₡0</b>, for purchases, withdrawals and online purchases.</li>
+          <li>Add each card's last 4 digits in Debts &amp; cards → edit card (or Accounts) so alerts land on the right account. The app also asks the first time it sees a new card.</li>
+        </ol>
+      </Section>
+    </>
+  );
+}
+
 function DatabasePanel({ run }: { run: (label: string, fn: () => Promise<unknown>) => Promise<void> }) {
   const [st, setSt] = useState<MirrorStatus>(getMirror()?.status ?? { phase: 'off' });
   useEffect(() => { const m = getMirror(); if (!m) return; void m.refreshInfo(); const off = m.subscribe(setSt); return () => { off(); }; }, []);
@@ -597,6 +650,7 @@ export default function Settings() {
               {cat === 'budgets' && <BudgetsPanel />}
               {cat === 'fx' && <FxPanel />}
               {cat === 'notifications' && <><EnginePanel /><NotificationsPanel onMsg={setMsg} /></>}
+              {cat === 'bank' && <BankPanel />}
               {cat === 'data' && <><DatabasePanel run={run} /><DataPanel run={run} /></>}
               {cat === 'security' && <SecurityPanel />}
               {cat === 'updates' && <UpdatesPanel onMsg={setMsg} />}

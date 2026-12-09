@@ -1,0 +1,618 @@
+//! BAC Credomatic transaction alerts, read from your Gmail by the engine.
+//!
+//! BAC emails every card movement ("Notificación de transacción …") from notificacion@notificacionesbaccr.com.
+//! Every 15 minutes the engine connects to Gmail over IMAP (TLS, imap.gmail.com:993) with a Google *app
+//! password*, looks only at messages from that sender newer than the last one it saw, reads them without
+//! marking them read, and stores each movement in the app database (`bank_alerts`). The app then logs it
+//! (or asks you) and the engine sends a Windows notification.
+//!
+//! The password is kept in Windows Credential Manager, never in the data file, the vault or the logs.
+
+use mailparse::{parse_mail, ParsedMail};
+use serde::{Deserialize, Serialize};
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::sync::Arc;
+use std::time::Duration;
+
+pub const SENDER: &str = "notificacionesbaccr.com";
+pub const IMAP_HOST: &str = "imap.gmail.com";
+pub const KEYRING_SERVICE: &str = "Northstar Economy (Gmail app password)";
+
+/// One movement from a BAC alert email.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct BankAlert {
+    /// Stable id: authorization + reference (BAC's own), or the email's Message-ID.
+    pub id: String,
+    pub merchant: String,
+    pub place: String,
+    /// Local date and time as written in the email: "2026-07-27T12:14".
+    pub at: String,
+    pub brand: String,
+    pub last4: String,
+    pub authorization: String,
+    pub reference: String,
+    /// "COMPRA", "RETIRO", "DEVOLUCION"…
+    pub kind: String,
+    pub currency: String,
+    /// In minor units (céntimos / cents).
+    pub amount: i64,
+    pub subject: String,
+}
+
+// ── Parsing ──────────────────────────────────────────────────────────────────
+
+fn decode_entities(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let end = rest.find(';').filter(|&e| e <= 10);
+        let Some(e) = end else {
+            out.push('&');
+            rest = &rest[1..];
+            continue;
+        };
+        let ent = &rest[1..e];
+        let ch = match ent {
+            "nbsp" => Some(' '),
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            "aacute" => Some('á'),
+            "eacute" => Some('é'),
+            "iacute" => Some('í'),
+            "oacute" => Some('ó'),
+            "uacute" => Some('ú'),
+            "ntilde" => Some('ñ'),
+            "Aacute" => Some('Á'),
+            "Eacute" => Some('É'),
+            "Iacute" => Some('Í'),
+            "Oacute" => Some('Ó'),
+            "Uacute" => Some('Ú'),
+            "Ntilde" => Some('Ñ'),
+            "iquest" => Some('¿'),
+            _ if ent.starts_with("#x") || ent.starts_with("#X") => u32::from_str_radix(&ent[2..], 16).ok().and_then(char::from_u32),
+            _ if ent.starts_with('#') => ent[1..].parse().ok().and_then(char::from_u32),
+            _ => None,
+        };
+        match ch {
+            Some(c) => {
+                out.push(c);
+                rest = &rest[e + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// HTML → text where table cells are separated by " | " and rows by newlines (the same shape as the
+/// plain-text version of the email).
+pub fn html_to_cells(html: &str) -> String {
+    let mut out = String::with_capacity(html.len() / 3);
+    let mut chars = html.char_indices().peekable();
+    let lower = html.to_ascii_lowercase();
+    let mut skip_until: Option<&str> = None;
+    while let Some((i, c)) = chars.next() {
+        if let Some(end) = skip_until {
+            if lower[i..].starts_with(end) {
+                skip_until = None;
+            }
+            continue;
+        }
+        if c == '<' {
+            let tag_end = html[i..].find('>').map(|e| i + e).unwrap_or(html.len() - 1);
+            let tag = &lower[i + 1..tag_end];
+            let name: String = tag.trim_start_matches('/').chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+            if !tag.starts_with('/') && (name == "style" || name == "script" || name == "head") {
+                skip_until = Some(if name == "style" { "</style" } else if name == "script" { "</script" } else { "</head" });
+            }
+            match name.as_str() {
+                "td" | "th" if tag.starts_with('/') => out.push_str(" | "),
+                "tr" | "br" | "p" | "div" | "table" | "h1" | "h2" | "h3" | "h4" | "h5" => out.push('\n'),
+                _ => {}
+            }
+            while let Some(&(j, _)) = chars.peek() {
+                if j > tag_end {
+                    break;
+                }
+                chars.next();
+            }
+            continue;
+        }
+        out.push(c);
+    }
+    let text = decode_entities(&out);
+    text.lines()
+        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|l| !l.trim_matches(|c: char| c == '|' || c.is_whitespace()).is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The cell after `label` ("Comercio:" → "SUPER EJEMPLO").
+fn field(text: &str, label: &str) -> Option<String> {
+    let i = text.find(label)? + label.len();
+    let rest = text[i..].trim_start_matches(|c: char| c == '|' || c.is_whitespace() || c == ':');
+    let end = rest.find(['|', '\n']).unwrap_or(rest.len());
+    let v = rest[..end].trim().to_string();
+    (!v.is_empty()).then_some(v)
+}
+
+fn month_number(m: &str) -> Option<u32> {
+    let m = m.to_lowercase();
+    let m = m.trim_end_matches('.');
+    let names = [
+        ["jan", "ene"], ["feb", "feb"], ["mar", "mar"], ["apr", "abr"], ["may", "may"], ["jun", "jun"],
+        ["jul", "jul"], ["aug", "ago"], ["sep", "set"], ["oct", "oct"], ["nov", "nov"], ["dec", "dic"],
+    ];
+    names.iter().position(|pair| pair.iter().any(|n| m.starts_with(n))).map(|i| i as u32 + 1)
+}
+
+/// "Jul 27, 2026, 12:14" or "27/07/2026 12:14" → "2026-07-27T12:14".
+pub fn parse_when(s: &str) -> Option<String> {
+    let parts: Vec<&str> = s.split(|c: char| c == ',' || c.is_whitespace()).filter(|p| !p.is_empty()).collect();
+    if parts.len() >= 3 && parts[0].chars().next()?.is_alphabetic() {
+        let m = month_number(parts[0])?;
+        let d: u32 = parts[1].parse().ok()?;
+        let y: u32 = parts[2].parse().ok()?;
+        let t = parts.get(3).copied().unwrap_or("00:00");
+        return Some(format!("{y:04}-{m:02}-{d:02}T{}", hhmm(t)?));
+    }
+    // dd/mm/yyyy or dd-mm-yyyy
+    let first = parts.first()?;
+    let dmy: Vec<&str> = first.split(['/', '-']).collect();
+    if dmy.len() == 3 {
+        let (d, m, y): (u32, u32, u32) = (dmy[0].parse().ok()?, dmy[1].parse().ok()?, dmy[2].parse().ok()?);
+        let t = parts.get(1).copied().unwrap_or("00:00");
+        return Some(format!("{y:04}-{m:02}-{d:02}T{}", hhmm(t)?));
+    }
+    None
+}
+
+fn hhmm(t: &str) -> Option<String> {
+    let mut it = t.split(':');
+    let h: u32 = it.next()?.parse().ok()?;
+    let m: u32 = it.next().unwrap_or("0").parse().ok()?;
+    (h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
+}
+
+/// "CRC 15,000.00" → ("CRC", 1500000). Also "USD 12.50", "₡15.000,00", "$ 3.99".
+pub fn parse_amount(s: &str) -> Option<(String, i64)> {
+    let s = s.trim();
+    let cur = if s.contains("USD") || s.starts_with('$') { "USD" } else { "CRC" };
+    let digits: String = s.chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect();
+    if digits.is_empty() {
+        return None;
+    }
+    // The last separator followed by exactly two digits is the decimal point.
+    let (int_part, frac) = match digits.rfind(['.', ',']) {
+        Some(i) if (1..=2).contains(&(digits.len() - i - 1)) => (&digits[..i], &digits[i + 1..]),
+        _ => (digits.as_str(), "00"),
+    };
+    let int: i64 = int_part.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse().ok()?;
+    let frac: i64 = if frac.len() == 1 { frac.parse::<i64>().ok()? * 10 } else { frac.parse().ok()? };
+    Some((cur.to_string(), int * 100 + frac))
+}
+
+/// The card line: "MASTER | ************1234" → ("MASTER", "1234").
+fn card(text: &str) -> Option<(String, String)> {
+    let i = text.find("****")?;
+    let after: String = text[i..].trim_start_matches('*').chars().take_while(|c| c.is_ascii_digit()).collect();
+    if after.len() < 4 {
+        return None;
+    }
+    let last4 = after[after.len() - 4..].to_string();
+    let before = text[..i].trim_end_matches(|c: char| c == '|' || c.is_whitespace());
+    let brand = before.rsplit(['|', '\n']).next().unwrap_or("").trim().to_string();
+    Some((brand, last4))
+}
+
+/// Read one BAC alert. `body` may be the HTML or the plain-text part.
+pub fn parse_alert(subject: &str, body: &str, message_id: &str) -> Option<BankAlert> {
+    if !subject.to_lowercase().contains("transacci") {
+        return None; // login alerts and the like
+    }
+    let text = if body.contains('<') && body.contains('>') { html_to_cells(body) } else { body.to_string() };
+    let merchant = field(&text, "Comercio:")?;
+    let (currency, amount) = parse_amount(&field(&text, "Monto:")?)?;
+    let at = field(&text, "Fecha:").and_then(|f| parse_when(&f))?;
+    let (brand, last4) = card(&text).unwrap_or_default();
+    let authorization = field(&text, "Autorización:").or_else(|| field(&text, "Autorizacion:")).unwrap_or_default();
+    let reference = field(&text, "Referencia:").unwrap_or_default();
+    let id = if !authorization.is_empty() || !reference.is_empty() { format!("bac:{authorization}:{reference}") } else { format!("msg:{message_id}") };
+    Some(BankAlert {
+        id,
+        merchant,
+        place: field(&text, "Ciudad y país:").or_else(|| field(&text, "Ciudad y pais:")).unwrap_or_default(),
+        at,
+        brand,
+        last4,
+        authorization,
+        reference,
+        kind: field(&text, "Tipo de Transacción:").or_else(|| field(&text, "Tipo de Transaccion:")).unwrap_or_else(|| "COMPRA".into()).to_uppercase(),
+        currency,
+        amount,
+        subject: subject.to_string(),
+    })
+}
+
+fn best_body(m: &ParsedMail) -> Option<String> {
+    if m.subparts.is_empty() {
+        return m.get_body().ok();
+    }
+    let mut plain = None;
+    for p in &m.subparts {
+        let ct = p.ctype.mimetype.to_lowercase();
+        if ct == "text/html" {
+            return p.get_body().ok();
+        }
+        if ct == "text/plain" && plain.is_none() {
+            plain = p.get_body().ok();
+        }
+        if ct.starts_with("multipart/") {
+            if let Some(b) = best_body(p) {
+                return Some(b);
+            }
+        }
+    }
+    plain
+}
+
+/// Parse a raw email (RFC 822 bytes).
+pub fn parse_raw(raw: &[u8]) -> Option<BankAlert> {
+    let m = parse_mail(raw).ok()?;
+    let header = |k: &str| m.headers.iter().find(|h| h.get_key().eq_ignore_ascii_case(k)).map(|h| h.get_value()).unwrap_or_default();
+    let from = header("From").to_lowercase();
+    if !from.contains(SENDER) {
+        return None;
+    }
+    parse_alert(&header("Subject"), &best_body(&m)?, &header("Message-ID"))
+}
+
+// ── Gmail over IMAP ─────────────────────────────────────────────────────────
+
+type Tls = rustls::StreamOwned<rustls::ClientConnection, TcpStream>;
+
+fn connect() -> Result<imap::Client<Tls>, String> {
+    let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| e.to_string())?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let tcp = TcpStream::connect((IMAP_HOST, 993)).map_err(|e| format!("Can't reach Gmail: {e}"))?;
+    tcp.set_read_timeout(Some(Duration::from_secs(30))).ok();
+    tcp.set_write_timeout(Some(Duration::from_secs(30))).ok();
+    let name = rustls::pki_types::ServerName::try_from(IMAP_HOST).map_err(|e| e.to_string())?;
+    let conn = rustls::ClientConnection::new(Arc::new(config), name).map_err(|e| e.to_string())?;
+    let mut client = imap::Client::new(rustls::StreamOwned::new(conn, tcp));
+    client.read_greeting().map_err(|e| format!("Gmail didn't answer: {e}"))?;
+    Ok(client)
+}
+
+/// Where Gmail keeps everything (archived mail too): the folder flagged \All, whatever its name in your language.
+fn all_mail<T: Read + Write>(s: &mut imap::Session<T>) -> String {
+    if let Ok(names) = s.list(Some(""), Some("*")) {
+        for n in names.iter() {
+            if n.attributes().iter().any(|a| matches!(a, imap::types::NameAttribute::Custom(c) if c.eq_ignore_ascii_case("\\All"))) {
+                return n.name().to_string();
+            }
+        }
+    }
+    "INBOX".into()
+}
+
+#[derive(Serialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct FetchResult {
+    pub alerts: Vec<BankAlert>,
+    pub last_uid: u32,
+    pub uid_validity: u32,
+}
+
+/// Fetch BAC alerts newer than `after_uid` (or from the last `first_days` days on the first run).
+pub fn fetch(user: &str, password: &str, after_uid: u32, uid_validity: u32, first_days: u32) -> Result<FetchResult, String> {
+    let client = connect()?;
+    let mut s = client.login(user, password).map_err(|(e, _)| {
+        let msg = e.to_string();
+        if msg.to_lowercase().contains("auth") || msg.contains("Invalid credentials") {
+            "Gmail refused the sign-in. Use an app password (16 letters), not your normal password.".to_string()
+        } else {
+            format!("Gmail sign-in failed: {msg}")
+        }
+    })?;
+    let folder = all_mail(&mut s);
+    let mb = s.examine(&folder).map_err(|e| e.to_string())?; // read-only: nothing is marked read
+    let validity = mb.uid_validity.unwrap_or(0);
+    let fresh = validity != uid_validity || after_uid == 0;
+    let query = if fresh {
+        let since = std::time::SystemTime::now() - Duration::from_secs(first_days as u64 * 86_400);
+        let days = since.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0) as i64;
+        format!("FROM \"{SENDER}\" SINCE {}", imap_date(days))
+    } else {
+        format!("FROM \"{SENDER}\" UID {}:*", after_uid + 1)
+    };
+    let mut uids: Vec<u32> = s.uid_search(&query).map_err(|e| e.to_string())?.into_iter().filter(|u| fresh || *u > after_uid).collect();
+    uids.sort_unstable();
+    let mut out = FetchResult { alerts: vec![], last_uid: if fresh { 0 } else { after_uid }, uid_validity: validity };
+    for chunk in uids.chunks(25) {
+        let set = chunk.iter().map(|u| u.to_string()).collect::<Vec<_>>().join(",");
+        let msgs = s.uid_fetch(&set, "(UID BODY.PEEK[])").map_err(|e| e.to_string())?;
+        for m in msgs.iter() {
+            if let Some(body) = m.body() {
+                if let Some(a) = parse_raw(body) {
+                    out.alerts.push(a);
+                }
+            }
+            if let Some(u) = m.uid {
+                out.last_uid = out.last_uid.max(u);
+            }
+        }
+    }
+    let _ = s.logout();
+    Ok(out)
+}
+
+/// Days since 1970 → "09-Dec-2026" (IMAP date).
+fn imap_date(days: i64) -> String {
+    let iso = crate::store::local_date((days * 86_400) as u64, 0);
+    let (y, m, d) = (&iso[0..4], &iso[5..7], &iso[8..10]);
+    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    format!("{d}-{}-{y}", M[m.parse::<usize>().unwrap_or(1) - 1])
+}
+
+pub fn save_password(user: &str, password: &str) -> Result<(), String> {
+    keyring::Entry::new(KEYRING_SERVICE, user).and_then(|e| e.set_password(password)).map_err(|e| format!("Couldn't save it in Windows Credential Manager: {e}"))
+}
+pub fn load_password(user: &str) -> Option<String> {
+    keyring::Entry::new(KEYRING_SERVICE, user).ok()?.get_password().ok()
+}
+pub fn forget_password(user: &str) {
+    if let Ok(e) = keyring::Entry::new(KEYRING_SERVICE, user) {
+        let _ = e.delete_credential();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Same layout as BAC's emails; the person, card and numbers are made up.
+    const HTML: &str = r#"<html><head><style>td{color:red}</style></head><body>
+<table><tr><td><h2>Hola ANA PRUEBA</h2><h5>A continuaci&oacute;n le detallamos la transacci&oacute;n realizada:</h5></td></tr></table>
+<table>
+<tr><td>Comercio:</td><td>SUPER &amp; MAS CURRIDABAT</td></tr>
+<tr><td>Ciudad y pa&iacute;s:</td><td>SAN JOSE, Costa Rica</td></tr>
+<tr><td>Fecha:</td><td>Dec 9, 2026, 18:05</td></tr>
+<tr><td>VISA</td><td>************1234</td></tr>
+<tr><td>Autorizaci&oacute;n:</td><td>123456</td></tr>
+<tr><td>Referencia:</td><td>987654321</td></tr>
+<tr><td>Tipo de Transacci&oacute;n:</td><td>COMPRA</td></tr>
+<tr><td>Monto:</td><td>CRC 23,450.50</td></tr>
+</table></body></html>"#;
+
+    const TEXT: &str = "| | ## Hola ANA PRUEBA ##### A continuación le detallamos la transacción realizada: | |\n| Comercio: | DLC* COMIDA EJEMPLO |\n| Ciudad y país: | SAN JOSE, Costa Rica |\n| Fecha: | Jun 11, 2026, 15:47 |\n| MASTER | ************9999 |\n| Autorización: | 111222 |\n| Referencia: | 333444555 |\n| Tipo de Transacción: | COMPRA |\n| Monto: | USD 11.06 |";
+
+    #[test]
+    fn reads_the_html_alert() {
+        let a = parse_alert("Notificación de transacción SUPER & MAS CURRIDABAT 09-12-2026 - 18:05", HTML, "<x@bac>").unwrap();
+        assert_eq!(a.merchant, "SUPER & MAS CURRIDABAT");
+        assert_eq!(a.place, "SAN JOSE, Costa Rica");
+        assert_eq!(a.at, "2026-12-09T18:05");
+        assert_eq!((a.brand.as_str(), a.last4.as_str()), ("VISA", "1234"));
+        assert_eq!((a.currency.as_str(), a.amount), ("CRC", 2_345_050));
+        assert_eq!(a.kind, "COMPRA");
+        assert_eq!(a.id, "bac:123456:987654321");
+    }
+
+    #[test]
+    fn reads_the_plain_text_alert_in_dollars() {
+        let a = parse_alert("Notificación de transacción DLC* COMIDA EJEMPLO 11-06-2026 - 15:47", TEXT, "").unwrap();
+        assert_eq!((a.merchant.as_str(), a.at.as_str(), a.last4.as_str()), ("DLC* COMIDA EJEMPLO", "2026-06-11T15:47", "9999"));
+        assert_eq!((a.currency.as_str(), a.amount, a.brand.as_str()), ("USD", 1106, "MASTER"));
+    }
+
+    #[test]
+    fn ignores_other_bac_emails() {
+        assert!(parse_alert("Alerta de nuevo inicio de sesión", HTML, "").is_none());
+    }
+
+    #[test]
+    fn parses_a_whole_email() {
+        let raw = format!("From: =?UTF-8?Q?Notificaci=C3=B3n?= <notificacion@notificacionesbaccr.com>\r\nSubject: =?UTF-8?Q?Notificaci=C3=B3n_de_transacci=C3=B3n_SUPER?=\r\nMessage-ID: <abc@bac>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nver HTML\r\n--b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{HTML}\r\n--b--\r\n");
+        let a = parse_raw(raw.as_bytes()).unwrap();
+        assert_eq!(a.amount, 2_345_050);
+        // Someone else's email with the same body isn't trusted.
+        assert!(parse_raw(raw.replace("notificacionesbaccr.com", "phish.example").as_bytes()).is_none());
+    }
+
+    #[test]
+    fn amounts_and_dates() {
+        assert_eq!(parse_amount("CRC 15,000.00"), Some(("CRC".into(), 1_500_000)));
+        assert_eq!(parse_amount("₡15.000,00"), Some(("CRC".into(), 1_500_000)));
+        assert_eq!(parse_amount("USD 1,234.5"), Some(("USD".into(), 123_450)));
+        assert_eq!(parse_amount("CRC 15.000"), Some(("CRC".into(), 1_500_000)));
+        assert_eq!(parse_when("Jul 27, 2026, 12:14").as_deref(), Some("2026-07-27T12:14"));
+        assert_eq!(parse_when("27 dic. 2026 09:03"), None);
+        assert_eq!(parse_when("27/12/2026 09:03").as_deref(), Some("2026-12-27T09:03"));
+        assert_eq!(parse_when("Sep 1, 2026, 7:05").as_deref(), Some("2026-09-01T07:05"));
+        assert_eq!(imap_date(20_796), "09-Dec-2026");
+    }
+}
+
+// ── Engine side ─────────────────────────────────────────────────────────────
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
+
+static CHECKING: AtomicBool = AtomicBool::new(false);
+
+#[derive(Serialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct MailStatus {
+    pub connected: bool,
+    pub user: Option<String>,
+    pub last_check: Option<i64>,
+    pub last_error: Option<String>,
+    pub waiting: usize,
+    pub total: usize,
+    pub checking: bool,
+}
+
+fn with_store<R: Runtime, T>(app: &AppHandle<R>, f: impl FnOnce(&mut crate::store::Store) -> T) -> Option<T> {
+    let st = app.try_state::<crate::store::StoreState>()?;
+    let mut g = st.0.lock().ok()?;
+    g.as_mut().map(f)
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+fn fmt_amount(a: &BankAlert) -> String {
+    let major = a.amount / 100;
+    let mut s = major.to_string();
+    let mut i = s.len() as isize - 3;
+    while i > 0 {
+        s.insert(i as usize, ',');
+        i -= 3;
+    }
+    let sym = if a.currency == "USD" { "$" } else { "₡" };
+    if a.amount % 100 != 0 { format!("{sym}{s}.{:02}", a.amount % 100) } else { format!("{sym}{s}") }
+}
+
+/// Check Gmail once (in the background). Safe to call often: overlapping calls are skipped.
+pub fn check<R: Runtime>(app: &AppHandle<R>, user: &str) -> Result<usize, String> {
+    if CHECKING.swap(true, Ordering::SeqCst) {
+        return Ok(0);
+    }
+    let result = (|| {
+        let password = load_password(user).ok_or("No app password saved. Connect Gmail again in Settings.")?;
+        let (after, validity) = with_store(app, |s| {
+            (s.get_meta("mailLastUid").and_then(|v| v.parse().ok()).unwrap_or(0u32), s.get_meta("mailUidValidity").and_then(|v| v.parse().ok()).unwrap_or(0u32))
+        })
+        .unwrap_or((0, 0));
+        let got = fetch(user, &password, after, validity, 45)?;
+        let fresh = with_store(app, |s| {
+            let fresh = s.add_alerts(&got.alerts).unwrap_or_default();
+            let _ = s.put_meta("mailLastUid", &got.last_uid.max(after).to_string());
+            let _ = s.put_meta("mailUidValidity", &got.uid_validity.to_string());
+            fresh
+        })
+        .unwrap_or_default();
+        Ok::<_, String>(fresh)
+    })();
+    CHECKING.store(false, Ordering::SeqCst);
+    with_store(app, |s| {
+        let _ = s.put_meta("mailLastCheck", &now_ms().to_string());
+        let _ = s.put_meta("mailLastError", result.as_ref().err().map(|e| e.as_str()).unwrap_or(""));
+    });
+    let fresh = result?;
+    if !fresh.is_empty() {
+        use tauri_plugin_notification::NotificationExt;
+        let (title, body) = if fresh.len() == 1 {
+            let a = &fresh[0];
+            (format!("BAC: {} at {}", fmt_amount(a), a.merchant), format!("{} ••{} · {}", a.brand, a.last4, a.at.replace('T', " ")))
+        } else {
+            (format!("{} new BAC movements", fresh.len()), fresh.iter().take(3).map(|a| format!("{} {}", fmt_amount(a), a.merchant)).collect::<Vec<_>>().join(" · "))
+        };
+        let _ = app.notification().builder().title(title).body(body).show();
+    }
+    let _ = app.emit("engine:bank-alerts", fresh.len());
+    Ok(fresh.len())
+}
+
+/// From the engine's tick: check in a background thread so the scheduler never waits on the network.
+pub fn check_in_background<R: Runtime>(app: &AppHandle<R>) {
+    let Some(user) = crate::engine::mail_user(app) else { return };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let _ = check(&app, &user);
+    });
+}
+
+#[tauri::command]
+pub fn mail_status<R: Runtime>(app: AppHandle<R>) -> MailStatus {
+    let user = crate::engine::mail_user(&app);
+    with_store(&app, |s| {
+        let all = s.alerts(None).unwrap_or_default();
+        MailStatus {
+            connected: user.is_some(),
+            user: user.clone(),
+            last_check: s.get_meta("mailLastCheck").and_then(|v| v.parse().ok()),
+            last_error: s.get_meta("mailLastError").filter(|e| !e.is_empty()),
+            waiting: all.iter().filter(|a| a["status"] == "new").count(),
+            total: all.len(),
+            checking: CHECKING.load(Ordering::SeqCst),
+        }
+    })
+    .unwrap_or(MailStatus { connected: user.is_some(), user, ..Default::default() })
+}
+
+/// Sign in once to prove the app password works, then remember it (Credential Manager) and fetch.
+#[tauri::command]
+pub async fn mail_connect<R: Runtime>(app: AppHandle<R>, user: String, password: String) -> Result<usize, String> {
+    let user = user.trim().to_lowercase();
+    let password: String = password.chars().filter(|c| !c.is_whitespace()).collect();
+    if !user.contains('@') {
+        return Err("Type your Gmail address.".into());
+    }
+    let (u, p) = (user.clone(), password.clone());
+    tauri::async_runtime::spawn_blocking(move || connect().and_then(|c| c.login(&u, &p).map(|mut s| { let _ = s.logout(); }).map_err(|(e, _)| e.to_string())))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| if e.to_lowercase().contains("auth") || e.contains("credentials") { "Gmail refused the sign-in. Use an app password (16 letters), not your normal password.".to_string() } else { e })?;
+    save_password(&user, &password)?;
+    crate::engine::set_mail_user(&app, Some(user.clone()));
+    let a = app.clone();
+    tauri::async_runtime::spawn_blocking(move || check(&a, &user)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn mail_check_now<R: Runtime>(app: AppHandle<R>) -> Result<usize, String> {
+    let user = crate::engine::mail_user(&app).ok_or("Gmail isn't connected.")?;
+    tauri::async_runtime::spawn_blocking(move || check(&app, &user)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn mail_disconnect<R: Runtime>(app: AppHandle<R>) {
+    if let Some(u) = crate::engine::mail_user(&app) {
+        forget_password(&u);
+    }
+    crate::engine::set_mail_user(&app, None);
+}
+
+#[tauri::command]
+pub fn bank_alerts<R: Runtime>(app: AppHandle<R>, status: Option<String>) -> Vec<serde_json::Value> {
+    with_store(&app, |s| s.alerts(status.as_deref()).unwrap_or_default()).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn bank_alert_resolve<R: Runtime>(app: AppHandle<R>, id: String, status: String, tx_id: Option<String>) -> Result<(), String> {
+    if !["new", "logged", "duplicate", "dismissed"].contains(&status.as_str()) {
+        return Err("Unknown status".into());
+    }
+    with_store(&app, |s| s.resolve_alert(&id, &status, tx_id.as_deref()).map(|_| ()).map_err(|e| e.to_string())).unwrap_or_else(|| Err("Database unavailable".into()))
+}
+
+#[cfg(test)]
+mod live {
+    /// Run with: cargo test -- --ignored gmail_tls (needs internet). Checks TLS + greeting only, no sign-in.
+    #[test]
+    #[ignore]
+    fn gmail_tls() {
+        let c = super::connect().expect("connect");
+        drop(c);
+    }
+}

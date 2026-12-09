@@ -163,6 +163,7 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
         </div>
         <span className="small muted">The due date shows in the Calendar with what you owe, and can notify you.</span>
       </>}
+      {(a.type === 'credit_card' || a.type === 'checking') && <div className="field"><label htmlFor="ac-l4">Card ends in (4 digits)</label><input id="ac-l4" className="input" inputMode="numeric" maxLength={4} placeholder="e.g. 1234, to match BAC alerts" value={a.cardLast4 ?? ''} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setA({ ...a, cardLast4: v.length === 4 ? v : undefined }); }} /></div>}
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
         {account && <button type="button" className="btn btn-ghost" onClick={() => void saveAccount({ ...a, archived: true }).then(onDone)}>Archive</button>}

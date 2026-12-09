@@ -70,3 +70,8 @@ export function cuotaFirstDefault(today: ISODate): ISODate {
   const m = month === 12 ? 1 : month + 1;
   return toISO(y, m, Math.min(day, daysInMonth(y, m)));
 }
+
+/** Shift an ISO date by whole days (UTC arithmetic, no time zone surprises). */
+export function addDays(d: ISODate, days: number): ISODate {
+  return new Date(Date.parse(`${d}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
