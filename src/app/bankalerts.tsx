@@ -16,10 +16,23 @@ import { Glass, Pill } from '../design/components';
 
 const invoke = async <T,>(cmd: string, args?: Record<string, unknown>) => (await import('@tauri-apps/api/core')).invoke<T>(cmd, args);
 
-export interface MailStatus { connected: boolean; user?: string | null; lastCheck?: number | null; lastError?: string | null; waiting: number; total: number; checking: boolean }
+export interface MailStatus {
+  connected: boolean; user?: string | null; lastCheck?: number | null; lastError?: string | null; waiting: number; total: number; checking: boolean;
+  /** How Gmail is reached. */
+  auth: 'google' | 'password';
+  /** "Sign in with Google" works (a Google client is built in or saved). */
+  googleReady: boolean;
+  googleBuiltIn: boolean;
+  /** Your own client ID, when it isn't built in. */
+  googleClientId?: string | null;
+}
 
 export const mailStatus = () => (isTauri() ? invoke<MailStatus>('mail_status').catch(() => null) : Promise.resolve(null));
 export const mailConnect = (user: string, password: string) => invoke<number>('mail_connect', { user, password });
+/** Opens the browser on Google's sign-in page and waits (up to 5 minutes) for you to allow access. */
+export const mailGoogleSignIn = () => invoke<number>('mail_google_sign_in');
+export const mailGoogleCancel = () => invoke<void>('mail_google_cancel');
+export const mailGoogleClient = (id: string, secret: string) => invoke<void>('mail_google_client', { id, secret });
 export const mailCheckNow = () => invoke<number>('mail_check_now');
 export const mailDisconnect = () => invoke<void>('mail_disconnect');
 const listAlerts = (status?: string) => invoke<BankAlert[]>('bank_alerts', { status: status ?? null });

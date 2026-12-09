@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Bell, Landmark, Coins, Compass, ArrowUp, ArrowDown, Database, DollarSign, HelpCircle, LayoutDashboard, Palette, PieChart, RefreshCw, Shield, type LucideIcon } from 'lucide-react';
@@ -19,7 +19,7 @@ import { usePref } from '../app/prefs';
 import { notificationsAllowed } from '../app/reminders';
 import { checkNow, useEngineStatus } from '../app/engine';
 import { backupNow, getMirror, type MirrorStatus } from '../db/native';
-import { mailCheckNow, mailConnect, mailDisconnect, mailStatus, processBankAlerts, type MailStatus } from '../app/bankalerts';
+import { mailCheckNow, mailConnect, mailDisconnect, mailGoogleCancel, mailGoogleClient, mailGoogleSignIn, mailStatus, processBankAlerts, type MailStatus } from '../app/bankalerts';
 import { DASH_CARDS, type FxPrefs } from '../domain/prefs';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { CATEGORY_GROUPS, type Category } from '../domain/schemas';
@@ -383,45 +383,121 @@ function NotificationsPanel({ onMsg }: { onMsg: (m: string) => void }) {
 const kb = (b: number) => (b > 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const when = (ms?: number | null) => (ms ? new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
+const openExternal = (url: string) => (e: MouseEvent) => { e.preventDefault(); void import('@tauri-apps/plugin-opener').then((o) => o.openUrl(url)); };
+
+/** Google's "G", for the sign-in button (Google's sign-in branding guidelines). */
+function GoogleG() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+
+function GoogleClientForm({ st, onSaved }: { st: MailStatus | null; onSaved: () => void }) {
+  const [id, setId] = useState(st?.googleClientId ?? '');
+  const [secret, setSecret] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const save = async (e: FormEvent) => {
+    e.preventDefault(); setErr(null);
+    try { await mailGoogleClient(id, secret); setSecret(''); onSaved(); } catch (x) { setErr(String(x)); }
+  };
+  return (
+    <form style={{ display: 'grid', gap: 10 }} onSubmit={(e) => void save(e)}>
+      <p className="small" style={{ margin: 0 }}>“Sign in with Google” needs a Google <b>client ID</b>: your app's own key with Google, free, made once (about 5 minutes). Only your Google account can use it.</p>
+      <ol className="small" style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4, listStyle: 'decimal' }}>
+        <li>Open the <a href="https://console.cloud.google.com/projectcreate" onClick={openExternal('https://console.cloud.google.com/projectcreate')}>Google Cloud console</a> and create a project named <b>Northstar</b>.</li>
+        <li>In <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" onClick={openExternal('https://console.cloud.google.com/apis/library/gmail.googleapis.com')}>APIs &amp; Services → Gmail API</a>, press <b>Enable</b>.</li>
+        <li>Open <a href="https://console.cloud.google.com/auth/overview" onClick={openExternal('https://console.cloud.google.com/auth/overview')}>Google Auth Platform</a> → <b>Get started</b>: app name <b>Northstar</b>, your Gmail as support and contact email, audience <b>External</b>.</li>
+        <li>In <b>Audience</b>, press <b>Publish app</b> (In production). Otherwise Google ends the sign-in every 7 days. Google will call the app “unverified”: that's normal for a personal app.</li>
+        <li>In <a href="https://console.cloud.google.com/auth/clients" onClick={openExternal('https://console.cloud.google.com/auth/clients')}>Clients</a> → <b>Create client</b> → type <b>Desktop app</b>, name <b>Northstar</b>. Copy the client ID and client secret here.</li>
+      </ol>
+      <div className="grid2">
+        <div className="field"><label htmlFor="gc-id">Client ID</label><input id="gc-id" className="input" autoComplete="off" spellCheck={false} placeholder="1234…apps.googleusercontent.com" value={id} onChange={(e) => setId(e.target.value)} required /></div>
+        <div className="field"><label htmlFor="gc-s">Client secret</label><input id="gc-s" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="GOCSPX-…" value={secret} onChange={(e) => setSecret(e.target.value)} /></div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button className="btn btn-ink" type="submit" disabled={!id.trim()}>Save client</button>
+        {st?.googleClientId && <button className="btn btn-ghost" type="button" onClick={() => void mailGoogleClient('', '').then(onSaved)}>Remove</button>}
+        {err && <span className="small" role="alert" style={{ color: 'var(--expense)' }}>{err}</span>}
+      </div>
+    </form>
+  );
+}
+
 function BankPanel() {
   const [st, setSt] = useState<MailStatus | null>(null);
   const [user, setUser] = useState('');
   const [pw, setPw] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<null | 'google' | 'other'>(null);
+  const [editClient, setEditClient] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const refresh = () => void mailStatus().then(setSt);
   useEffect(() => { refresh(); window.addEventListener('northstar:bank-alerts', refresh); return () => window.removeEventListener('northstar:bank-alerts', refresh); }, []);
-  const run = async (fn: () => Promise<string>) => {
-    setBusy(true); setMsg(null);
-    try { setMsg({ ok: true, text: await fn() }); } catch (e) { setMsg({ ok: false, text: String(e) }); } finally { setBusy(false); refresh(); }
+  const run = async (fn: () => Promise<string>, kind: 'google' | 'other' = 'other') => {
+    setBusy(kind); setMsg(null);
+    try { setMsg({ ok: true, text: await fn() }); } catch (e) { setMsg({ ok: false, text: String(e) }); } finally { setBusy(null); refresh(); }
   };
   const after = async (n: number) => { const r = await processBankAlerts(); return n ? `Found ${n} new BAC movement${n > 1 ? 's' : ''}: ${r.logged} logged, ${r.duplicates} already there, ${r.waiting} waiting on Activity.` : 'Connected. No new BAC movements right now.'; };
+  const google = () => void run(async () => after(await mailGoogleSignIn()), 'google');
+  const signInButton = (label: string) => busy === 'google' ? (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <span className="small" role="status">Waiting for you in the browser… choose your account and press <b>Continue</b> / <b>Allow</b>.</span>
+      <button className="btn btn-ghost" type="button" onClick={() => void mailGoogleCancel()}>Cancel</button>
+    </div>
+  ) : (
+    <button className="btn google-btn" type="button" disabled={!!busy} onClick={google}><GoogleG /> {label}</button>
+  );
+  const passwordForm = (
+    <form style={{ display: 'grid', gap: 10 }} onSubmit={(e) => { e.preventDefault(); void run(async () => { const n = await mailConnect(user, pw); setPw(''); return after(n); }); }}>
+      <p className="small" style={{ margin: 0 }}>With 2-Step Verification on, create an <b>app password</b> named “Northstar” at <a href="https://myaccount.google.com/apppasswords" onClick={openExternal('https://myaccount.google.com/apppasswords')}>myaccount.google.com/apppasswords</a> and type it here with your Gmail address. It's kept in Windows Credential Manager.</p>
+      <div className="grid2">
+        <div className="field"><label htmlFor="bk-u">Gmail address</label><input id="bk-u" className="input" type="email" autoComplete="email" value={user} onChange={(e) => setUser(e.target.value)} required /></div>
+        <div className="field"><label htmlFor="bk-p">App password</label><input id="bk-p" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="xxxx xxxx xxxx xxxx" value={pw} onChange={(e) => setPw(e.target.value)} required /></div>
+      </div>
+      <div><button className="btn" type="submit" disabled={!!busy || !user || pw.replace(/\s/g, '').length < 16}>{busy === 'other' ? 'Connecting…' : 'Connect with app password'}</button></div>
+    </form>
+  );
+  const viaGoogle = st?.auth === 'google';
   return (
     <>
       <Section title="BAC alerts from your email" sub="BAC emails you every card movement. The background engine reads those emails (only from notificacionesbaccr.com, without marking them read) every 15 minutes, and each one becomes a movement: logged for you when the card and the place are known, otherwise waiting on Activity for one tap.">
         {st?.connected ? (
           <div style={{ display: 'grid', gap: 8 }}>
-            <span className="small" role="status">Connected as <b>{st.user}</b> · last check {st.lastCheck ? new Date(st.lastCheck).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'} · {st.total} alert{st.total === 1 ? '' : 's'} read · {st.waiting} waiting{st.checking ? ' · checking…' : ''}</span>
-            {st.lastError && <span className="small" role="alert" style={{ color: 'var(--expense)' }}>Last check failed: {st.lastError}</span>}
+            <span className="small" role="status">{viaGoogle ? <>Signed in with Google as</> : <>Connected with an app password as</>} <b>{st.user}</b> · last check {st.lastCheck ? new Date(st.lastCheck).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'} · {st.total} alert{st.total === 1 ? '' : 's'} read · {st.waiting} waiting{st.checking ? ' · checking…' : ''}</span>
+            {st.lastError && (
+              <div style={{ display: 'grid', gap: 6 }}>
+                <span className="small" role="alert" style={{ color: 'var(--expense)' }}>Last check failed: {st.lastError}</span>
+                {viaGoogle && /sign in with google/i.test(st.lastError) && st.googleReady && <div>{signInButton('Sign in with Google again')}</div>}
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn" disabled={busy} onClick={() => void run(async () => after(await mailCheckNow()))}>Check now</button>
-              <button className="btn btn-ghost" disabled={busy} onClick={() => void run(async () => { await mailDisconnect(); return 'Disconnected. The app password was removed from this PC.'; })}>Disconnect</button>
+              <button className="btn" disabled={!!busy} onClick={() => void run(async () => after(await mailCheckNow()))}>Check now</button>
+              {!viaGoogle && st.googleReady && signInButton('Switch to Sign in with Google')}
+              <button className="btn btn-ghost" disabled={!!busy} onClick={() => void run(async () => { await mailDisconnect(); return viaGoogle ? 'Signed out. Google access was revoked and removed from this PC.' : 'Disconnected. The app password was removed from this PC.'; })}>{viaGoogle ? 'Sign out' : 'Disconnect'}</button>
             </div>
           </div>
-        ) : (
-          <form style={{ display: 'grid', gap: 10 }} onSubmit={(e) => { e.preventDefault(); void run(async () => { const n = await mailConnect(user, pw); setPw(''); return after(n); }); }}>
-            <ol className="small" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4 }}>
-              <li>In Google, turn on <b>2-Step Verification</b>, then create an <b>app password</b> named “Northstar” at <a href="https://myaccount.google.com/apppasswords" onClick={(e) => { e.preventDefault(); void import('@tauri-apps/plugin-opener').then((o) => o.openUrl('https://myaccount.google.com/apppasswords')); }}>myaccount.google.com/apppasswords</a>. It's 16 letters and only works for reading mail; your real password is never used.</li>
-              <li>Type your Gmail address and that app password here. It's kept in <b>Windows Credential Manager</b> on this PC, never in your data file, backups or OneDrive.</li>
-            </ol>
-            <div className="grid2">
-              <div className="field"><label htmlFor="bk-u">Gmail address</label><input id="bk-u" className="input" type="email" autoComplete="email" value={user} onChange={(e) => setUser(e.target.value)} required /></div>
-              <div className="field"><label htmlFor="bk-p">App password</label><input id="bk-p" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="xxxx xxxx xxxx xxxx" value={pw} onChange={(e) => setPw(e.target.value)} required /></div>
-            </div>
-            <div><button className="btn btn-ink" type="submit" disabled={busy || !user || pw.replace(/\s/g, '').length < 16}>{busy ? 'Connecting…' : 'Connect Gmail'}</button></div>
-          </form>
-        )}
+        ) : st?.googleReady && !editClient ? (
+          <div style={{ display: 'grid', gap: 10 }}>
+            <p className="small" style={{ margin: 0 }}>Your browser opens Google's own sign-in page. Sign in there (your password and 2-Step stay with Google) and allow access. The app gets a revocable key, kept in <b>Windows Credential Manager</b>, and only ever reads BAC's emails.</p>
+            <div>{signInButton('Sign in with Google')}</div>
+          </div>
+        ) : st && !st.googleReady ? (
+          <GoogleClientForm st={st} onSaved={() => { setEditClient(false); refresh(); }} />
+        ) : editClient ? <GoogleClientForm st={st} onSaved={() => { setEditClient(false); refresh(); }} /> : <span className="small muted">Loading…</span>}
         {msg && <p className="small" role={msg.ok ? 'status' : 'alert'} style={{ margin: 0, color: msg.ok ? undefined : 'var(--expense)' }}>{msg.text}</p>}
+        {!st?.connected && st && (
+          <details className="small">
+            <summary>Other ways to connect</summary>
+            <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
+              {st.googleReady && !st.googleBuiltIn && !editClient && <span>Google client: <code>{st.googleClientId?.slice(0, 14)}…</code> <button className="btn btn-sm btn-ghost" type="button" onClick={() => setEditClient(true)}>Change</button></span>}
+              {passwordForm}
+            </div>
+          </details>
+        )}
       </Section>
       <Section title="Get an email for every movement" sub="BAC only emails the movements you ask for. To catch everything:">
         <ol className="small" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4 }}>
