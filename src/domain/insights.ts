@@ -1,6 +1,6 @@
 /** Plain monthly summary. No gamification: what happened, in numbers. */
 import type { Budget, Category } from './schemas';
-import type { MonthFlow } from './ledger';
+import { emptyFlow, type MonthFlow } from './ledger';
 import { budgetFor } from './tracker';
 import { formatMoney } from '../lib/money';
 
@@ -14,13 +14,14 @@ export interface MonthSummary {
   insights: Insight[];
 }
 
-const SPEND_GROUPS = new Set(['Fixed', 'Living', 'Discretionary', 'Debt Service']);
+// Loan principal is debt going down, not spending, so Debt Service is not a spending group.
+const SPEND_GROUPS = new Set(['Fixed', 'Living', 'Discretionary']);
 const fmt = (n: number) => formatMoney(n, 'CRC');
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function monthSummary(month: MonthFlow | undefined, prev: MonthFlow | undefined, categories: Category[], budgets: Budget[], savingsTarget: number): MonthSummary {
   const cats = new Map(categories.map((c) => [c.id, c]));
-  const f = month ?? { month: '', income: 0, expenses: 0, debtService: 0, saved: 0, paidFromSavings: 0, byCategory: new Map(), net: 0, freeCash: 0 };
+  const f = month ?? emptyFlow('');
   const savingsRate = f.income ? f.saved / f.income : 0;
   const prevSavingsRate = prev?.income ? prev.saved / prev.income : undefined;
   const spend = [...f.byCategory.entries()].map(([id, amount]) => ({ category: cats.get(id)!, amount })).filter((x) => x.category && SPEND_GROUPS.has(x.category.group) && x.amount > 0);

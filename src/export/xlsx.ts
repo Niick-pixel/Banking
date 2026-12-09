@@ -133,7 +133,7 @@ export async function buildWorkbook(inp: ExportInput): Promise<ArrayBuffer> {
   const sumOf = (groups: Category['group'][], c: number) => groups.map((g) => `${colL(c)}${totalsRows[g]![0]}`).join('+');
   const bottom: [string, Category['group'][] | null, (m: number) => number][] = [
     ['TOTAL INCOME', ['Income'], (m) => t.income[m]!],
-    ['TOTAL EXPENSES', ['Fixed', 'Living', 'Discretionary', 'Debt Service'], (m) => t.expenses[m]!],
+    ['TOTAL EXPENSES', ['Fixed', 'Living', 'Discretionary', 'Debt Service'], (m) => t.expenses[m]! + t.loanPaid[m]!], // the workbook is cash basis: loan payments count here
     ['TOTAL SAVED', ['Savings'], (m) => t.saved[m]!],
   ];
   const bottomRows: Record<string, number> = {};
@@ -149,7 +149,7 @@ export async function buildWorkbook(inp: ExportInput): Promise<ArrayBuffer> {
   for (let c = 3; c <= 15; c++) {
     const L = colL(c);
     const m = c - 3;
-    net.getCell(c).value = { formula: `${L}${bottomRows['TOTAL INCOME']}-${L}${bottomRows['TOTAL EXPENSES']}`, result: major(c === 15 ? t.ytd.net : t.net[m]!) };
+    net.getCell(c).value = { formula: `${L}${bottomRows['TOTAL INCOME']}-${L}${bottomRows['TOTAL EXPENSES']}`, result: major(c === 15 ? t.ytd.net - t.ytd.loanPaid : t.net[m]! - t.loanPaid[m]!) };
     free.getCell(c).value = { formula: `${L}${net.number}-${L}${bottomRows['TOTAL SAVED']}`, result: major(c === 15 ? t.ytd.freeCash : t.freeCash[m]!) };
   }
   tr.eachRow((row) => row.eachCell((cell, c) => { if (c >= 2) cell.numFmt = CRC_FMT; }));

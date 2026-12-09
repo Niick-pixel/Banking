@@ -28,6 +28,8 @@ import { FundMovesFix } from './FundMovesFix';
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const GROUP_LABEL: Record<string, string> = { Income: 'Income', Fixed: 'Fixed costs', Living: 'Living', Discretionary: 'Discretionary', 'Debt Service': 'Debt payments', Savings: 'Savings', Investment: 'Resale investment' };
 const SPEND = ['Fixed', 'Living', 'Discretionary', 'Debt Service'];
+/** Real spending. Loan payments (Debt Service) pay debt down; they are tracked on their own line. */
+const SPENDING = ['Fixed', 'Living', 'Discretionary'];
 const fmt = (v: number) => (v === 0 ? '—' : formatMoney(v, 'CRC', { parens: true }));
 const short = (v: number) => { const a = Math.abs(v) / 100; const s = a >= 1_000_000 ? `${(a / 1_000_000).toFixed(1)}M` : a >= 1000 ? `${Math.round(a / 1000)}k` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}₡${s}`; };
 const shiftMonth = (mk: string, d: number) => { const [y, m] = mk.split('-').map(Number) as [number, number]; const i = y * 12 + m - 1 + d; return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`; };
@@ -59,7 +61,7 @@ function Overview() {
   const months = useMemo(() => Array.from({ length: span }, (_, i) => shiftMonth(cur, i - span + 1)), [cur, span]);
   const [income, spend, budgetLine, axis, grid] = useCssVar(['--chart-income', '--chart-2', '--chart-4', '--chart-axis', '--chart-grid']);
   const cats = l.categories.filter((c) => !c.archived);
-  const spendCats = cats.filter((c) => SPEND.includes(c.group));
+  const spendCats = cats.filter((c) => SPENDING.includes(c.group));
   const flow = (m: string) => l.flows.get(m);
   const spentIn = (m: string) => flow(m)?.expenses ?? 0;
   const budgetIn = (m: string) => spendCats.reduce((s, c) => s + budgetFor(l.budgets, c.id, m), 0);
@@ -81,7 +83,7 @@ function Overview() {
       <div className="budget-bottom">
       <div className="bkpis">
         <Glass pad={18} className="bkpi">
-          <span className="bkpi-label">Spent this month <InfoTip text="Everything you paid this month: fixed costs, living, discretionary and debt payments. Savings are not spending." /></span>
+          <span className="bkpi-label">Spent this month <InfoTip text="What you spent this month: fixed costs, living and discretionary, plus loan interest. Paying back a loan or a card is not spending (the debt goes down), and savings are not spending." /></span>
           <b className="money bkpi-val">{formatMoney(spent, 'CRC')}</b>
           {sc !== null && <span className="small" style={{ color: sc > 0 ? 'var(--expense)' : 'var(--income)' }}>{sc > 0 ? '↑' : '↓'} {Math.abs(sc)}% vs last month</span>}
         </Glass>
@@ -217,6 +219,7 @@ function CategoriesTable({ months }: { months: string[] }) {
             {[
               ['Income', months.map((m) => l.flows.get(m)?.income ?? 0)],
               ['Spending', months.map((m) => l.flows.get(m)?.expenses ?? 0)],
+              ...(months.some((m) => l.flows.get(m)?.loanPaid) ? [['Paid down debt (not spending)', months.map((m) => l.flows.get(m)?.loanPaid ?? 0)]] : []),
               ['Saved', months.map((m) => l.flows.get(m)?.saved ?? 0)],
               ...(months.some((m) => l.flows.get(m)?.invested) ? [['Invested in resale stock', months.map((m) => l.flows.get(m)?.invested ?? 0)]] : []),
               ['Left after saving', months.map((m) => l.flows.get(m)?.freeCash ?? 0)],
@@ -322,10 +325,11 @@ function YearTable() {
             ))}
             <tbody className="bottom">
               <BottomRow label="Total income" values={t.income} ytd={t.ytd.income} budget={t.budgetTotals.income} n={t.monthsWithData} />
-              <BottomRow label="Total expenses" values={t.expenses} ytd={t.ytd.expenses} budget={t.budgetTotals.expenses} n={t.monthsWithData} />
+              <BottomRow label="Total spending" values={t.expenses} ytd={t.ytd.expenses} budget={t.budgetTotals.expenses} n={t.monthsWithData} />
               <BottomRow label="Net income" values={t.net} ytd={t.ytd.net} budget={t.budgetTotals.income - t.budgetTotals.expenses} n={t.monthsWithData} signed />
+              <BottomRow label="Paid down debt (not spending)" values={t.loanPaid} ytd={t.ytd.loanPaid} budget={t.budgetTotals.debt} n={t.monthsWithData} />
               <BottomRow label="Total saved" values={t.saved} ytd={t.ytd.saved} budget={t.budgetTotals.saved} n={t.monthsWithData} />
-              <BottomRow label="Left after saving (free cash)" values={t.freeCash} ytd={t.ytd.freeCash} budget={t.budgetTotals.income - t.budgetTotals.expenses - t.budgetTotals.saved - t.budgetTotals.invested} n={t.monthsWithData} signed strong />
+              <BottomRow label="Left after saving (free cash)" values={t.freeCash} ytd={t.ytd.freeCash} budget={t.budgetTotals.income - t.budgetTotals.expenses - t.budgetTotals.debt - t.budgetTotals.saved - t.budgetTotals.invested} n={t.monthsWithData} signed strong />
             </tbody>
           </table>
         </div>

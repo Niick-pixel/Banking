@@ -385,7 +385,9 @@ export function parseWorkbook(grid: Grid, opts: ParseOptions): ImportPlan {
         const f = flows.get(mk);
         const t = { income: totals.income[i] ?? 0, expenses: totals.expenses[i] ?? 0, saved: totals.saved[i] ?? 0 };
         if (!f && !t.income && !t.expenses && !t.saved) continue;
-        reconciliation.push({ month: mk, tracker: t, imported: { income: f?.income ?? 0, expenses: f?.expenses ?? 0, saved: f?.saved ?? 0 } });
+        // The workbook counts loan payments as expenses (cash basis); the app calls the principal
+        // "debt paid down". Compare like with like.
+        reconciliation.push({ month: mk, tracker: t, imported: { income: f?.income ?? 0, expenses: (f?.expenses ?? 0) + (f?.loanPaid ?? 0), saved: f?.saved ?? 0 } });
       }
     }
   }
