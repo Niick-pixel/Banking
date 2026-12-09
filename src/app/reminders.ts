@@ -24,6 +24,37 @@ export async function send(title: string, body: string) {
   else new Notification(title, { body, icon: `${import.meta.env.BASE_URL}icon.png` });
 }
 
+export interface PlannedReminder { key: string; fireOn: string; title: string; body: string }
+const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The reminders for the coming week, each with the day it may be sent: a heads-up now for bills further
+ * out, then the day before and on the day. The desktop engine keeps this plan and sends them itself.
+ */
+export function planReminders(events: CalendarEvent[], pendingCount: number, today: string, tomorrow: string): PlannedReminder[] {
+  const out: PlannedReminder[] = [];
+  for (const e of events) {
+    if (e.status === 'posted' || e.status === 'skipped' || e.tone === 'info' || e.tone === 'income') continue;
+    const body = e.amount ? formatMoney(e.amount, 'CRC') : 'Open Northstar Economy for details';
+    if (e.date > tomorrow) {
+      const days = Math.round((Date.parse(e.date) - Date.parse(today)) / 86_400_000);
+      out.push({ key: `week|${e.date}|${e.title}`, fireOn: today, title: `In ${days} days: ${e.title}`, body });
+    }
+    const before = dayBefore(e.date);
+    if (before >= today) out.push({ key: `${before}|${e.title}|before`, fireOn: before, title: `Tomorrow: ${e.title}`, body });
+    out.push({ key: `${e.date}|${e.title}`, fireOn: e.date, title: `Today: ${e.title}`, body });
+  }
+  if (pendingCount > 0) out.push({ key: `${today}|pending|${pendingCount}`, fireOn: today, title: 'Northstar Economy', body: `${pendingCount} item(s) waiting for you to confirm` });
+  return out;
+}
+
+/** Desktop: hand the plan to the engine, which sends each reminder once on its day, window or not. */
+export async function planNative(events: CalendarEvent[], pendingCount: number, today: string, tomorrow: string, enabled: boolean) {
+  if (!isTauri()) return false;
+  const { invoke } = await import('@tauri-apps/api/core');
+  try { await invoke('store_plan_reminders', { plan: enabled ? planReminders(events, pendingCount, today, tomorrow) : [], today }); return true; } catch { return false; }
+}
+
 /** Notify about bills a week ahead (once), again the day before and on the day, plus reminders waiting for confirmation. */
 export async function notifyDue(events: CalendarEvent[], pendingCount: number, today: string, tomorrow: string) {
   if (!(await notificationsAllowed())) return;

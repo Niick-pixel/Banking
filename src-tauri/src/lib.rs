@@ -4,6 +4,8 @@
 
 #[cfg(desktop)]
 mod engine;
+#[cfg(desktop)]
+mod store;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -209,7 +211,19 @@ pub fn run() {
             #[cfg(desktop)]
             engine::engine_check_now,
             #[cfg(desktop)]
-            engine::window_visible
+            engine::window_visible,
+            #[cfg(desktop)]
+            store::store_apply,
+            #[cfg(desktop)]
+            store::store_snapshot,
+            #[cfg(desktop)]
+            store::store_info,
+            #[cfg(desktop)]
+            store::store_mark_migrated,
+            #[cfg(desktop)]
+            store::store_backup_now,
+            #[cfg(desktop)]
+            store::store_plan_reminders
         ])
         .run(tauri::generate_context!())
         .expect("error while running Northstar Economy");

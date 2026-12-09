@@ -36,10 +36,12 @@ pub struct EngineSettings {
     pub autostart_initialized: bool,
     /// We tell you once that closing the window keeps it running.
     pub tray_notice_shown: bool,
+    /// Your UTC offset in seconds (remembered so the first check after sign-in knows your date).
+    pub tz_offset: Option<i64>,
 }
 impl Default for EngineSettings {
     fn default() -> Self {
-        Self { close_to_tray: true, autostart_initialized: false, tray_notice_shown: false }
+        Self { close_to_tray: true, autostart_initialized: false, tray_notice_shown: false, tz_offset: None }
     }
 }
 
@@ -125,9 +127,12 @@ pub fn tick<R: Runtime>(app: &AppHandle<R>, reason: &str) {
         st.last_reason = reason.to_string();
     }
     let _ = app.emit("engine:tick", Tick { at, reason: reason.to_string() });
+    // Jobs the engine does itself, window or not: today's database backup and due reminders.
+    let today = crate::store::local_date(at, TZ_OFFSET.load(std::sync::atomic::Ordering::Relaxed));
+    crate::store::native_jobs(app, &today);
 }
 
-static TZ_OFFSET: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+pub static TZ_OFFSET: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 
 fn start_scheduler<R: Runtime>(app: AppHandle<R>) {
     std::thread::spawn(move || {
@@ -192,6 +197,10 @@ fn build_tray<R: Runtime>(app: &AppHandle<R>, autostart_on: bool) -> tauri::Resu
 pub fn setup<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let path = app.path().app_config_dir().map(|d| d.join("engine.json")).unwrap_or_else(|_| PathBuf::from("engine.json"));
     let mut settings = load(&path);
+    app.manage(crate::store::open_for(app));
+    if let Some(off) = settings.tz_offset {
+        TZ_OFFSET.store(off, std::sync::atomic::Ordering::Relaxed);
+    }
     let background = std::env::args().any(|a| a == BACKGROUND_ARG);
 
     // First run: start with Windows, quietly in the tray. You can turn it off from the tray or Settings.
@@ -277,6 +286,11 @@ pub fn engine_set<R: Runtime>(app: AppHandle<R>, state: tauri::State<'_, EngineS
     }
     if let Some(off) = change.tz_offset {
         TZ_OFFSET.store(off, std::sync::atomic::Ordering::Relaxed);
+        let mut s = state.settings.lock().unwrap();
+        if s.tz_offset != Some(off) {
+            s.tz_offset = Some(off);
+            store(&state.path, &s);
+        }
     }
     if let Some(text) = change.tooltip {
         if let Some(tray) = app.tray_by_id("main") {

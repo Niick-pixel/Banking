@@ -18,6 +18,7 @@ import { todayISO } from '../lib/dates';
 import { usePref } from '../app/prefs';
 import { notificationsAllowed } from '../app/reminders';
 import { checkNow, useEngineStatus } from '../app/engine';
+import { backupNow, getMirror, type MirrorStatus } from '../db/native';
 import { DASH_CARDS, type FxPrefs } from '../domain/prefs';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { CATEGORY_GROUPS, type Category } from '../domain/schemas';
@@ -377,6 +378,35 @@ function NotificationsPanel({ onMsg }: { onMsg: (m: string) => void }) {
   );
 }
 
+const kb = (b: number) => (b > 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const when = (ms?: number | null) => (ms ? new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+
+function DatabasePanel({ run }: { run: (label: string, fn: () => Promise<unknown>) => Promise<void> }) {
+  const [st, setSt] = useState<MirrorStatus>(getMirror()?.status ?? { phase: 'off' });
+  useEffect(() => { const m = getMirror(); if (!m) return; void m.refreshInfo(); const off = m.subscribe(setSt); return () => { off(); }; }, []);
+  if (!isTauri()) return null;
+  const i = st.info;
+  const folder = i?.path.replace(/[\\/][^\\/]+$/, '');
+  return (
+    <Section title="App database" sub="Your data is saved in the app's own SQLite database, owned by the background engine. Every change is written within a moment, in one transaction, so a crash or power cut can't leave it half-saved. It's backed up every day (the last 14 days are kept) and checked for damage on start.">
+      {st.phase === 'error' && <p className="small" role="alert" style={{ color: 'var(--expense)', margin: 0 }}>Couldn't save to the database: {st.message}. Your changes are kept in the window and saved on the next try.</p>}
+      {i ? (
+        <div className="small" style={{ display: 'grid', gap: 4 }}>
+          <span><b>{i.records.toLocaleString()}</b> records · {kb(i.bytes)} · health check: <b style={{ color: i.integrity === 'ok' ? 'var(--income)' : 'var(--expense)' }}>{i.integrity === 'ok' ? 'OK' : i.integrity}</b></span>
+          <span>Last saved {when(st.lastSaved ?? i.lastWrite)} · moved in {when(i.migratedAt)}</span>
+          <span>Last backup: {i.lastBackup ? i.lastBackup.replace('northstar-', '').replace('.db', '') : 'none yet (made on the next check)'} · {i.backups.length} kept</span>
+          <span className="muted" style={{ wordBreak: 'break-all' }}>{i.path}</span>
+        </div>
+      ) : <span className="small muted">{st.phase === 'starting' ? 'Opening…' : 'Not available.'}</span>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn" onClick={() => void run('Database backed up', async () => { await backupNow(todayISO()); await getMirror()?.refreshInfo(); })}>Back up now</button>
+        <button className="btn" onClick={() => void run('Checked', async () => { await getMirror()?.reconcileNow(); await getMirror()?.refreshInfo(); })}>Check and re-save everything</button>
+        {folder && <button className="btn" onClick={async () => { const { openPath } = await import('@tauri-apps/plugin-opener'); await openPath(folder); }}>Open folder</button>}
+      </div>
+    </Section>
+  );
+}
+
 function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) => Promise<void> }) {
   const { engine, status } = useSync();
   const [backups, setBackups] = useState<string[]>([]);
@@ -567,7 +597,7 @@ export default function Settings() {
               {cat === 'budgets' && <BudgetsPanel />}
               {cat === 'fx' && <FxPanel />}
               {cat === 'notifications' && <><EnginePanel /><NotificationsPanel onMsg={setMsg} /></>}
-              {cat === 'data' && <DataPanel run={run} />}
+              {cat === 'data' && <><DatabasePanel run={run} /><DataPanel run={run} /></>}
               {cat === 'security' && <SecurityPanel />}
               {cat === 'updates' && <UpdatesPanel onMsg={setMsg} />}
               {cat === 'help' && <HelpPanel />}
