@@ -9,7 +9,8 @@ import { Toast } from '../ui/Sheet';
 import { ago } from '../routes/Settings';
 import { useCalendar, usePendingReminders } from './useRecurring';
 import { usePref } from './prefs';
-import { notifyDue, notificationsAllowed, send } from './reminders';
+import { notifyDue, notificationsAllowed, planNative, send } from './reminders';
+import { getMirror } from '../db/native';
 import { engineSet, useEngine, windowHidden } from './engine';
 import { CommandPalette } from './CommandPalette';
 import { todayISO } from '../lib/dates';
@@ -80,10 +81,12 @@ export default function Shell() {
   const weekOut = new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
   const soon = useCalendar(today, weekOut);
   const pending = usePendingReminders();
-  useEffect(() => { if (notify) void notifyDue(soon, pending.length, today, tomorrow); }, [notify, soon, pending.length, today, tomorrow]);
+  // Desktop: the engine keeps the reminder plan and sends them itself (even with the window closed).
+  useEffect(() => { void planNative(soon, pending.length, today, tomorrow, !!notify).then((native) => { if (!native && notify) void notifyDue(soon, pending.length, today, tomorrow); }); }, [notify, soon, pending.length, today, tomorrow]);
   const catchUpRef = useRef<() => void>(() => {});
   useEffect(() => {
     const catchUp = () => {
+      void getMirror()?.reconcileNow().catch((e) => getMirror()?.fail(String(e)));
       void postDueCuotas(); void fixPaydaySavingsRules().then(() => postDueRecurring());
       void autoFixCardPayments().then((n) => { if (n) window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${n} card payment${n > 1 ? 's' : ''} logged as spending ${n > 1 ? 'are' : 'is'} now a payment: the card went down.` })); });
       void autoFixDebtPayments().then((n) => { if (n) window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${n} loan payment${n > 1 ? 's' : ''} logged as spending ${n > 1 ? 'are' : 'is'} now paying the loan down, not spending.` })); });

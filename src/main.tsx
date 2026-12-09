@@ -12,6 +12,8 @@ import { QuickAddProvider } from './app/QuickAdd';
 import Dashboard from './routes/Dashboard';
 import { CoachProvider } from './app/coach';
 import { bootSync } from './sync';
+import { bootNative } from './db/native';
+import { db } from './db/db';
 import { LockGate } from './app/LockGate';
 
 // Pages load the first time you open them, so the app starts faster.
@@ -73,14 +75,16 @@ const router = createBrowserRouter([
   },
 ], { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });
 
-void bootSync();
+// Desktop: the app's own database (SQLite, in the Rust engine) is brought in line first.
+const ready = bootNative(db).catch(() => {});
+void ready.then(() => bootSync());
 
 // Installed web app (iPhone "Add to Home Screen", Android, desktop Chrome/Edge): work offline.
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !('__TAURI_INTERNALS__' in window)) {
   window.addEventListener('load', () => void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }));
 }
 
-createRoot(document.getElementById('root')!).render(
+void ready.finally(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <LockGate>
@@ -88,4 +92,4 @@ createRoot(document.getElementById('root')!).render(
       </LockGate>
     </ThemeProvider>
   </StrictMode>,
-);
+));

@@ -54,7 +54,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     setWait(f.waitMs); setErr(f.waitMs ? `Too many tries. Wait ${Math.ceil(f.waitMs / 1000)} s.` : 'Wrong PIN'); input.current?.focus();
   }
   async function erase() {
-    if (prompt('This deletes the copy of your data on THIS device. Your data folder (OneDrive) and its backups are not touched; the app reloads from them. Type ERASE to continue.') !== 'ERASE') return;
+    if (prompt('This deletes the working copy of your data on THIS device. The app database, your data folder (OneDrive) and their backups are not touched; the app reloads from them. Type ERASE to continue.') !== 'ERASE') return;
     localStorage.removeItem('aufwind.lock'); localStorage.removeItem('aufwind.sync.state'); localStorage.removeItem('aufwind.sync.dirty'); clearFails();
     await db.delete(); location.reload();
   }
