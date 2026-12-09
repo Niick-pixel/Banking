@@ -26,7 +26,7 @@ import { usePref } from '../app/prefs';
 import { FundMovesFix } from './FundMovesFix';
 
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const GROUP_LABEL: Record<string, string> = { Income: 'Income', Fixed: 'Fixed costs', Living: 'Living', Discretionary: 'Discretionary', 'Debt Service': 'Debt payments', Savings: 'Savings' };
+const GROUP_LABEL: Record<string, string> = { Income: 'Income', Fixed: 'Fixed costs', Living: 'Living', Discretionary: 'Discretionary', 'Debt Service': 'Debt payments', Savings: 'Savings', Investment: 'Resale investment' };
 const SPEND = ['Fixed', 'Living', 'Discretionary', 'Debt Service'];
 const fmt = (v: number) => (v === 0 ? '—' : formatMoney(v, 'CRC', { parens: true }));
 const short = (v: number) => { const a = Math.abs(v) / 100; const s = a >= 1_000_000 ? `${(a / 1_000_000).toFixed(1)}M` : a >= 1000 ? `${Math.round(a / 1000)}k` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}₡${s}`; };
@@ -172,7 +172,7 @@ function CategoriesTable({ months }: { months: string[] }) {
   const colors = useCssVar(SPEND.map((_, i) => SLOT[i % SLOT.length]!));
   const val = (c: Category, m: string) => l.flows.get(m)?.byCategory.get(c.id) ?? 0;
   // Income first, then spending, then savings.
-  const groups: Category['group'][] = ['Income', ...CATEGORY_GROUPS.filter((g) => g !== 'Income' && g !== 'Savings'), 'Savings'];
+  const groups: Category['group'][] = ['Income', ...CATEGORY_GROUPS.filter((g) => g !== 'Income' && g !== 'Savings' && g !== 'Investment'), 'Savings', 'Investment'];
   return (
     <Glass strong pad={0} className="btable-card">
       <div className="btable-head">
@@ -218,6 +218,7 @@ function CategoriesTable({ months }: { months: string[] }) {
               ['Income', months.map((m) => l.flows.get(m)?.income ?? 0)],
               ['Spending', months.map((m) => l.flows.get(m)?.expenses ?? 0)],
               ['Saved', months.map((m) => l.flows.get(m)?.saved ?? 0)],
+              ...(months.some((m) => l.flows.get(m)?.invested) ? [['Invested in resale stock', months.map((m) => l.flows.get(m)?.invested ?? 0)]] : []),
               ['Left after saving', months.map((m) => l.flows.get(m)?.freeCash ?? 0)],
             ].map(([label, vals]) => (
               <tr key={label as string}>
@@ -324,7 +325,7 @@ function YearTable() {
               <BottomRow label="Total expenses" values={t.expenses} ytd={t.ytd.expenses} budget={t.budgetTotals.expenses} n={t.monthsWithData} />
               <BottomRow label="Net income" values={t.net} ytd={t.ytd.net} budget={t.budgetTotals.income - t.budgetTotals.expenses} n={t.monthsWithData} signed />
               <BottomRow label="Total saved" values={t.saved} ytd={t.ytd.saved} budget={t.budgetTotals.saved} n={t.monthsWithData} />
-              <BottomRow label="Left after saving (free cash)" values={t.freeCash} ytd={t.ytd.freeCash} budget={t.budgetTotals.income - t.budgetTotals.expenses - t.budgetTotals.saved} n={t.monthsWithData} signed strong />
+              <BottomRow label="Left after saving (free cash)" values={t.freeCash} ytd={t.ytd.freeCash} budget={t.budgetTotals.income - t.budgetTotals.expenses - t.budgetTotals.saved - t.budgetTotals.invested} n={t.monthsWithData} signed strong />
             </tbody>
           </table>
         </div>

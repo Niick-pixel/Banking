@@ -93,10 +93,12 @@ export interface MonthFlow {
   saved: number;
   /** Part of `expenses` that was paid from savings/pots (already counted when saved). */
   paidFromSavings: number;
+  /** Bought to resell (Investment categories, or tagged 'investment'): not spending, comes back as sales. */
+  invested: number;
   /** Signed totals by category id (savings withdrawals are negative). */
   byCategory: Map<string, number>;
   net: number;      // income − expenses
-  freeCash: number; // net − saved
+  freeCash: number; // net − saved − invested
 }
 
 export interface FlowContext {
@@ -112,7 +114,7 @@ export function isSavingsPlace(side: Side, ctx: FlowContext): boolean {
 }
 
 function emptyFlow(month: MonthKey): MonthFlow {
-  return { month, income: 0, expenses: 0, debtService: 0, saved: 0, paidFromSavings: 0, byCategory: new Map(), net: 0, freeCash: 0 };
+  return { month, income: 0, expenses: 0, debtService: 0, saved: 0, paidFromSavings: 0, invested: 0, byCategory: new Map(), net: 0, freeCash: 0 };
 }
 
 export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey, MonthFlow> {
@@ -137,6 +139,11 @@ export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey
       }
       case 'expense': {
         const a = base(tx.amount, tx);
+        if (tx.tags.includes('investment')) {
+          // Stock bought to resell: its own line, never spending.
+          f.invested += a; addCat(f, tx.categoryId, a);
+          break;
+        }
         f.expenses += a;
         if (tx.splits?.length) for (const s of tx.splits) addCat(f, s.categoryId, base(s.amount, tx));
         else addCat(f, tx.categoryId, a);
@@ -155,13 +162,16 @@ export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey
         break;
       }
       case 'transfer':
+        // Older resale purchases were moved into a "Resale stock" account.
+        if (tx.tags.includes('investment')) f.invested += base(tx.amount, tx);
+        break;
       case 'adjustment':
         break;
     }
   }
   for (const f of flows.values()) {
     f.net = f.income - f.expenses;
-    f.freeCash = f.net - f.saved;
+    f.freeCash = f.net - f.saved - f.invested;
   }
   return flows;
 }

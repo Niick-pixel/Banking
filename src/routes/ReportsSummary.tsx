@@ -81,7 +81,7 @@ export default function ReportsSummary() {
                 <div><span className="stat-label">Came in</span><b className="money" style={{ color: 'var(--income)' }}>{crc(f.income)}</b>{prev && <Delta now={f.income} before={prev.income} good="up" />}</div>
                 <div><span className="stat-label">Went out</span><b className="money" style={{ color: 'var(--expense)' }}>{crc(f.expenses)}</b>{prev && <Delta now={f.expenses} before={prev.expenses} good="down" />}</div>
                 <div><span className="stat-label">Saved <InfoTip text="Money put into savings (net of what you took out)." /></span><b className="money" style={{ color: 'var(--savings)' }}>{crc(f.saved)}</b>{r && <span className="small faint">{Math.round(r.savingsRate * 100)}% of income · target {Math.round(r.target * 100)}%</span>}</div>
-                <div><span className="stat-label">Left over <InfoTip text="Income minus spending minus savings. Negative means it came from savings or credit." /></span><b className="money" style={{ color: f.freeCash >= 0 ? 'var(--income)' : 'var(--expense)' }}>{crc(f.freeCash)}</b></div>
+                <div><span className="stat-label">Left over <InfoTip text="Income minus spending, savings and resale stock bought. Negative means it came from savings or credit." /></span><b className="money" style={{ color: f.freeCash >= 0 ? 'var(--income)' : 'var(--expense)' }}>{crc(f.freeCash)}</b></div>
               </div>
             </Glass>
 

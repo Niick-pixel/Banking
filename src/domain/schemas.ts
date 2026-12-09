@@ -70,7 +70,8 @@ export const PotSchema = z.object({
 export type Pot = z.infer<typeof PotSchema>;
 
 // ── Categories ─────────────────────────────────────────────────────────────
-export const CATEGORY_GROUPS = ['Income', 'Fixed', 'Living', 'Discretionary', 'Debt Service', 'Savings'] as const;
+/** Investment: money spent on goods to resell. Not spending (it comes back when you sell), budgeted on its own. */
+export const CATEGORY_GROUPS = ['Income', 'Fixed', 'Living', 'Discretionary', 'Debt Service', 'Savings', 'Investment'] as const;
 export const CategoryGroup = z.enum(CATEGORY_GROUPS);
 export const CategorySchema = z.object({
   id: Id,

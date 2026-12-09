@@ -22,9 +22,9 @@ export interface Tracker {
   year: number;
   monthsWithData: number;
   sections: TrackerSection[];
-  income: number[]; expenses: number[]; saved: number[]; net: number[]; freeCash: number[];
-  ytd: { income: number; expenses: number; saved: number; net: number; freeCash: number };
-  budgetTotals: { income: number; expenses: number; saved: number };
+  income: number[]; expenses: number[]; saved: number[]; invested: number[]; net: number[]; freeCash: number[];
+  ytd: { income: number; expenses: number; saved: number; invested: number; net: number; freeCash: number };
+  budgetTotals: { income: number; expenses: number; saved: number; invested: number };
 }
 
 export function budgetFor(budgets: Budget[], categoryId: string, month: string): number {
@@ -42,8 +42,9 @@ export function computeTracker(year: number, txs: Transaction[], categories: Cat
   const income = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.income ?? 0);
   const expenses = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.expenses ?? 0);
   const saved = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.saved ?? 0);
+  const invested = Array.from({ length: 12 }, (_, m) => flows.get(mk(m))?.invested ?? 0);
   const net = income.map((v, i) => v - expenses[i]!);
-  const freeCash = net.map((v, i) => v - saved[i]!);
+  const freeCash = net.map((v, i) => v - saved[i]! - invested[i]!);
   const monthsWithData = Math.max(1, income.filter((v) => v > 0).length);
   const ytdIncome = sum(income);
 
@@ -68,9 +69,9 @@ export function computeTracker(year: number, txs: Transaction[], categories: Cat
   });
   const bt = (gs: Category['group'][]) => sum(sections.filter((s) => gs.includes(s.group)).map((s) => s.subtotal.budget));
   return {
-    year, monthsWithData, sections, income, expenses, saved, net, freeCash,
-    ytd: { income: ytdIncome, expenses: sum(expenses), saved: sum(saved), net: sum(net), freeCash: sum(freeCash) },
-    budgetTotals: { income: bt(['Income']), expenses: bt(['Fixed', 'Living', 'Discretionary', 'Debt Service']), saved: bt(['Savings']) },
+    year, monthsWithData, sections, income, expenses, saved, invested, net, freeCash,
+    ytd: { income: ytdIncome, expenses: sum(expenses), saved: sum(saved), invested: sum(invested), net: sum(net), freeCash: sum(freeCash) },
+    budgetTotals: { income: bt(['Income']), expenses: bt(['Fixed', 'Living', 'Discretionary', 'Debt Service']), saved: bt(['Savings']), invested: bt(['Investment']) },
   };
 }
 

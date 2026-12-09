@@ -90,3 +90,39 @@ describe('sales report', () => {
     expect(s.map((x) => x.revenue)).toEqual([12_000_00, 29_000_00]);
   });
 });
+
+import { investByMonth, investmentReport, stockBoughtAsSpending } from './inventory';
+import { monthlyFlows } from './ledger';
+
+describe('resale investment', () => {
+  const buy = (id: string, productId: string | undefined, qty: number, amount: number, date = '2026-11-05'): Transaction =>
+    ({ id, kind: 'expense', date, dateEstimated: false, currency: 'CRC', description: '', tags: ['investment', 'inventory'], notes: '', from: { accountId: 'sav' }, amount, categoryId: 'resale', productId, qty: productId ? qty : undefined, costEach: Math.round(amount / qty), createdAt: 0, updatedAt: 0 });
+  const p = prod('a', { stockIn: 4, unitCost: 1_000_000, shipping: 200_000 });
+  const sold = { ...sale('s1', 'a', 1, 2_000_000), costEach: 1_200_000 } as Transaction;
+
+  it('per SKU: invested, sold, net profit, ROI and what is still on the shelf', () => {
+    const { lines, total } = investmentReport([buy('b1', 'a', 4, 4_800_000), sold, buy('b2', undefined, 1, 500_000)], [p], '');
+    const a = lines.find((x) => x.productId === 'a')!;
+    expect(a).toMatchObject({ invested: 4_800_000, bought: 4, sold: 1, revenue: 2_000_000, cogs: 1_200_000, profit: 800_000, stock: 3, stockValue: 3_600_000 });
+    expect(lines.find((x) => !x.productId)!.invested).toBe(500_000);
+    expect(total.invested).toBe(5_300_000);
+    expect(total.roi).toBeCloseTo(800_000 / 5_300_000, 6);
+    expect(total.position).toBe(2_000_000 + 3_600_000 - 5_300_000);
+  });
+  it('a period only counts what happened in it', () => {
+    const { total } = investmentReport([buy('b1', 'a', 4, 4_800_000, '2026-10-01'), sold], [p], '2026-11');
+    expect(total.invested).toBe(0);
+    expect(total.revenue).toBe(2_000_000);
+    expect(investByMonth([buy('b1', 'a', 4, 4_800_000, '2026-10-01'), sold], ['2026-10', '2026-11']).map((x) => x.invested)).toEqual([4_800_000, 0]);
+  });
+  it('is never spending: the budget gets its own invested line', () => {
+    const f = monthlyFlows([buy('b1', 'a', 4, 4_800_000)], { accountType: () => 'checking' }).get('2026-11')!;
+    expect(f.expenses).toBe(0);
+    expect(f.invested).toBe(4_800_000);
+    expect(f.byCategory.get('resale')).toBe(4_800_000);
+  });
+  it('finds older Restock purchases still counted as spending', () => {
+    const old = { ...buy('o', 'a', 1, 100), tags: ['inventory'] } as Transaction;
+    expect(stockBoughtAsSpending([old, buy('b1', 'a', 1, 100)]).map((t) => t.id)).toEqual(['o']);
+  });
+});

@@ -15,8 +15,8 @@ import { todayISO } from '../lib/dates';
 import { usePersisted } from '../app/persist';
 
 type Group = Category['group'];
-const GROUP_LABEL: Record<Group, string> = { Income: 'Income', Fixed: 'Fixed costs', Living: 'Living / variable', Discretionary: 'Discretionary', 'Debt Service': 'Debt service', Savings: 'Savings' };
-const BUDGET_WORD: Record<Group, string> = { Income: 'Expected / month', Fixed: 'Budget / month', Living: 'Budget / month', Discretionary: 'Budget / month', 'Debt Service': 'Budget / month', Savings: 'Target / month' };
+const GROUP_LABEL: Record<Group, string> = { Income: 'Income', Fixed: 'Fixed costs', Living: 'Living / variable', Discretionary: 'Discretionary', 'Debt Service': 'Debt service', Savings: 'Savings', Investment: 'Resale investment' };
+const BUDGET_WORD: Record<Group, string> = { Income: 'Expected / month', Fixed: 'Budget / month', Living: 'Budget / month', Discretionary: 'Budget / month', 'Debt Service': 'Budget / month', Savings: 'Target / month', Investment: 'Plan to invest / month' };
 
 /** Budget → Categories (a view of the Budget page, top right). */
 export default function Categories({ embedded }: { embedded?: boolean } = {}) {

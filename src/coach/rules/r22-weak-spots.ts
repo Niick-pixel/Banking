@@ -15,6 +15,8 @@ export const R22 = rule({
       why: { formula: 'points from: over target, growth, months over, small buys, payday/weekend share, share of spending; × how essential it is', inputs: { recent: crc(a.recent), target: crc(a.target), normal: crc(a.normal), points: String(a.points), score: a.score.toFixed(1) }, threshold: 'score ≥ 3' },
       impactCRC: a.excess, actWithinDays: 14, confidence: 0.75,
       action: { label: 'Open weak spots', kind: 'open', payload: { to: '/weak-spots', categoryId: a.categoryIds.length === 1 ? a.categoryIds[0] : undefined } },
+      topic: a.label,
+      series: { label: `${a.label} per month`, months: a.months.map((m) => ({ month: m.month, value: m.amount })), upIsBad: true },
       dedupeKey: `R22:${a.areaId}:${ctx.month}`,
     }));
   },

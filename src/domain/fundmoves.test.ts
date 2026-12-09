@@ -79,3 +79,39 @@ describe('duplicate cluster', () => {
   });
 });
 
+
+import { debtTimeline, strayDebtMoney } from './fundmoves';
+import type { Account, Debt } from './schemas';
+
+describe('money meant for a debt that never reached it', () => {
+  const loanCat = cat('loan', 'Loan repayment - Girlfriend', 'Debt Service');
+  const cs = [...cats, loanCat];
+  const debt = { id: 'd1', creditor: 'Girlfriend - iPhone + Macbook payoff', kind: 'family', currency: 'CRC', originalAmount: 52_700_000, annualRateBps: 0, startDate: '2026-01-01', status: 'active', checklist: {}, notes: '', adjustments: [], fundPotId: 'p-hers', createdAt: now, updatedAt: now } as unknown as Debt;
+  const accs = [{ id: 'chk', type: 'checking' }, { id: 'card', type: 'credit_card' }, { id: 'sav', type: 'savings' }] as Account[];
+  const base = { dateEstimated: false, currency: 'CRC' as const, description: '', tags: [] as string[], notes: '', createdAt: now, updatedAt: now };
+  const spent = { ...base, id: 'e1', kind: 'expense', date: '2026-12-08', from: { accountId: 'chk' }, amount: 2_000_000, categoryId: 'loan' } as Transaction;
+  const onCard = { ...spent, id: 'e2', from: { accountId: 'card' } } as Transaction;
+  const elsewhere = { ...base, id: 's1', kind: 'savings', direction: 'deposit', date: '2026-12-08', from: { accountId: 'chk' }, to: { accountId: 'sav' }, amount: 2_000_000, categoryId: 'hers' } as Transaction;
+  const ok = { ...elsewhere, id: 's2', to: { accountId: 'chk', potId: 'p-hers' } } as Transaction;
+
+  it('finds ₡20,000 logged as spending under the loan category and offers both fixes', () => {
+    const [s] = strayDebtMoney([spent], [debt], pots, cs, accs);
+    expect(s).toMatchObject({ why: 'spent', debt: { id: 'd1' } });
+    expect(s!.asSaving).toMatchObject({ id: 'e1', kind: 'savings', direction: 'deposit', to: { potId: 'p-hers' }, categoryId: 'hers', amount: 2_000_000 });
+    expect(s!.asPayment).toMatchObject({ id: 'e1', kind: 'debt_payment', debtId: 'd1', categoryId: 'loan' });
+  });
+  it('a card purchase can only be a payment (a card cannot fill a savings fund)', () => {
+    const [s] = strayDebtMoney([onCard], [debt], pots, cs, accs);
+    expect(s!.asSaving).toBeUndefined();
+    expect(s!.asPayment).toBeDefined();
+  });
+  it('finds Savings - Hers that went to another account, and leaves the fund deposit alone', () => {
+    const out = strayDebtMoney([elsewhere, ok], [debt], pots, cs, accs);
+    expect(out.map((x) => x.tx.id)).toEqual(['s1']);
+    expect(out[0]!.asSaving).toMatchObject({ to: { accountId: 'chk', potId: 'p-hers' } });
+  });
+  it('the timeline shows savings into the fund next to payments', () => {
+    const pay = { ...base, id: 'p1', kind: 'debt_payment', date: '2026-09-30', from: { accountId: 'chk' }, amount: 3_000_000, debtId: 'd1', categoryId: 'loan', interestPortion: 0 } as Transaction;
+    expect(debtTimeline(debt, [pay, ok, spent]).map((r) => [r.tx.id, r.type])).toEqual([['s2', 'saved'], ['p1', 'paid']]);
+  });
+});

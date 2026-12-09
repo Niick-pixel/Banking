@@ -19,7 +19,7 @@ export interface ExportInput {
 }
 
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
-const GROUP_LABEL: Record<Category['group'], string> = { Income: 'INCOME', Fixed: 'FIXED COSTS', Living: 'LIVING / VARIABLE', Discretionary: 'DISCRETIONARY', 'Debt Service': 'DEBT SERVICE', Savings: 'SAVINGS' };
+const GROUP_LABEL: Record<Category['group'], string> = { Income: 'INCOME', Fixed: 'FIXED COSTS', Living: 'LIVING / VARIABLE', Discretionary: 'DISCRETIONARY', 'Debt Service': 'DEBT SERVICE', Savings: 'SAVINGS', Investment: 'RESALE INVESTMENT' };
 const CRC_FMT = '"₡"#,##0.00;[Red]-"₡"#,##0.00';
 const major = (minor: number) => minor / 100;
 const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);

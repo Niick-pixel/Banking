@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useLedger } from '../app/data';
 import { Glass } from '../design/components';
-import { asSavings, intoFund, uncountedFundMoves, unfundedSavings } from '../domain/fundmoves';
+import { asSavings, intoFund, strayDebtMoney, uncountedFundMoves, unfundedSavings } from '../domain/fundmoves';
 import type { Transaction } from '../domain/schemas';
 import type { FlowContext } from '../domain/ledger';
 import { saveTransaction } from '../db/repo';
@@ -14,11 +14,13 @@ export function useFundMoves() {
   return useMemo(() => {
     const ctx: FlowContext = { accountType: (id) => l.account.get(id)?.type };
     const place = (s: { accountId: string; potId?: string }) => `${l.account.get(s.accountId)?.name ?? '?'}${s.potId ? ` · ${l.pot.get(s.potId)?.name ?? '?'}` : ''}`;
+    // Money meant for a debt is shown (and fixed) on that debt's card instead.
+    const stray = new Set(strayDebtMoney(l.transactions, l.debts, l.pots, l.categories, l.accounts).map((x) => x.tx.id));
     const items = [
       ...uncountedFundMoves(l.transactions, ctx).map((t) => ({ tx: t as Transaction & { amount: number }, fixed: asSavings(t, ctx, l.categories, l.pots) as Transaction | null, label: `${place(t.from)} → ${place(t.to)}`, why: 'transfer' as const })),
       // Savings put into an account with funds but not into the fund its category belongs to.
       ...unfundedSavings(l.transactions, l.pots, l.categories).map(({ tx, pot }) => ({ tx: tx as Transaction & { amount: number }, fixed: intoFund(tx, pot) as Transaction | null, label: `${place(tx.direction === 'deposit' ? tx.to : tx.from)} → should be in ${pot.name}`, why: 'fund' as const })),
-    ];
+    ].filter((i) => !stray.has(i.tx.id));
     const fix = async (ids?: string[]) => { for (const i of items) if (i.fixed && (!ids || ids.includes(i.tx.id))) await saveTransaction(i.fixed); };
     return { items, fix, categoryName: (id: string) => l.category.get(id)?.name ?? '' };
   }, [l]);
