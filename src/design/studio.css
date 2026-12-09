@@ -351,3 +351,30 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .row-memo { display: block; font-size: 10.5px; font-weight: 500; color: var(--ink-3, var(--muted)); letter-spacing: .01em; }
 .checkin-moves { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: color-mix(in oklab, var(--income) 8%, transparent); border: 1px solid color-mix(in oklab, var(--income) 30%, transparent); }
 .checkin-move { display: flex; gap: 10px; align-items: center; }
+
+/* Add window: kind first, then every question; unanswered ones glow light orange. */
+:root { --need: 255 159 67; --need-ink: #a14a06; }
+:root[data-theme="dark"] { --need-ink: #fdba74; }
+.qa-need { box-shadow: 0 0 0 1.5px rgb(var(--need) / .7), 0 0 16px 3px rgb(var(--need) / .28); border-radius: 14px; transition: box-shadow .35s ease; }
+.qa-grid .qa-col > .field { padding: 6px 8px; margin: 0; border-radius: 14px; }
+.chipgroup.qa-need, .qa-cat-box.qa-need { padding: 6px; }
+.qa-strip.qa-need { padding: 4px; }
+.qa-grid .req, .qa-strip .req { color: var(--need-ink); }
+.status.todo { color: var(--need-ink) !important; }
+.qa-grid.kind-pending .qa-col > :not(.qa-kind), .qa-strip.qa-locked {
+  opacity: .38; filter: grayscale(1); pointer-events: none; user-select: none; transition: opacity .3s ease, filter .3s ease;
+}
+.qa-grid .qa-col > *, .qa-grid .qa-cats, .qa-strip { transition: opacity .3s ease, filter .3s ease; }
+.qa-grid.kind-pending .qa-cats::before { content: 'Pick the kind first'; display: block; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--text-faint); margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .qa-need, .qa-grid .qa-col > *, .qa-strip { transition: none; } }
+
+/* One picture of a loan (Debts + Funds). */
+.loanpic { display: grid; gap: 10px; }
+.loanpic-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: color-mix(in oklab, var(--ink, currentColor) 9%, transparent); }
+.loanpic-bar span { display: block; height: 100%; }
+.lp-paid { background: var(--debt); }
+.loanpic-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.loanpic-stats > div { display: grid; gap: 2px; color: var(--text-muted, inherit); }
+.loanpic-stats b { color: var(--text, inherit); font-size: 15px; }
+.lp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.lp-left { background: color-mix(in oklab, var(--ink, currentColor) 18%, transparent); }

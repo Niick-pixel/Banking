@@ -11,7 +11,8 @@ import { debtTimeline, strayDebtMoney, type StrayDebtMoney } from '../domain/fun
 import type { Debt } from '../domain/schemas';
 import { saveTransaction } from '../db/repo';
 import { formatMoney } from '../lib/money';
-import { formatDateCR } from '../lib/dates';
+import { formatDateCR, todayISO } from '../lib/dates';
+import { loanPicture } from '../domain/debts';
 
 const firstName = (d: Debt) => d.creditor.split(/\s[-–]\s/)[0]!.trim();
 
@@ -100,6 +101,43 @@ export function DebtHistory({ debt, limit = 6 }: { debt: Debt; limit?: number })
         ))}
       </ul>
       {rows.length > limit && <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }} onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${rows.length}`}</button>}
+    </div>
+  );
+}
+
+export function useLoanPicture(debt: Debt) {
+  const l = useLedger();
+  const fund = debt.fundPotId ? l.pot.get(debt.fundPotId) : undefined;
+  const fundBal = fund ? l.balances.get(fund.accountId)?.pots.get(fund.id) ?? 0 : 0;
+  return { fund, pic: loanPicture(debt, l.transactions, fundBal, todayISO()) };
+}
+
+/**
+ * The one picture of a loan, shown the same on Debts and on Funds:
+ * borrowed = paid + saved for it + left to save, one bar, one monthly plan, one "paid off by".
+ */
+export function LoanPictureCard({ debt }: { debt: Debt }) {
+  const { fund, pic } = useLoanPicture(debt);
+  const who = firstName(debt);
+  const owner = fund?.owner === 'mine' ? 'mine' : 'hers';
+  return (
+    <div className="loanpic">
+      <div className="loanpic-bar" role="img" aria-label={`Of ${formatMoney(pic.borrowed, 'CRC')}: ${formatMoney(pic.paid, 'CRC')} paid, ${formatMoney(pic.saved, 'CRC')} saved, ${formatMoney(pic.leftToSave, 'CRC')} left to save`}>
+        <span className="lp-paid" style={{ width: `${pic.shares.paid * 100}%` }} />
+        <span className="lp-saved" style={{ width: `${pic.shares.saved * 100}%`, background: `var(--chart-${owner})` }} />
+      </div>
+      <div className="loanpic-stats small">
+        <div><span className="lp-dot lp-paid" />Paid to {who}<b className="money">{formatMoney(pic.paid, 'CRC')}</b></div>
+        <div><span className="lp-dot" style={{ background: `var(--chart-${owner})` }} />Saved for {who}{fund ? ` · in ${fund.name.replace(/\s*\(.*\)\s*$/, '')}` : ''}<b className="money" style={{ color: `var(--${owner})` }}>{formatMoney(pic.saved, 'CRC')}</b></div>
+        <div><span className="lp-dot lp-left" />Left to save<b className="money">{formatMoney(pic.leftToSave, 'CRC')}</b></div>
+        <div>Monthly plan<b className="money">{pic.monthly ? formatMoney(pic.monthly, 'CRC') : 'not set'}</b></div>
+        <div>Paid off by<b>{pic.owed === 0 ? 'done 🎉' : pic.never ? 'never: plan ≤ interest' : pic.payoffDate ? formatDateCR(pic.payoffDate) : '—'}</b></div>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        You still owe {who} <b>{formatMoney(pic.owed, 'CRC')}</b>
+        {fund ? <>: <b>{formatMoney(pic.saved, 'CRC')}</b> is already saved in {fund.name} (yours to hand over, not to spend) and <b>{formatMoney(pic.leftToSave, 'CRC')}</b> is left to save</> : null}.
+        {' '}Saving for {who} doesn't lower what you owe; giving it to {who} ("Pay from {fund?.name ?? 'the fund'}") does, and it isn't counted as spending twice.
+      </p>
     </div>
   );
 }

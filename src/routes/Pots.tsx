@@ -4,18 +4,16 @@ import { useLedger } from '../app/data';
 import { useCssVar } from '../app/theme';
 import { Glass, Money, Pill, Segmented } from '../design/components';
 import { PageHeader, Sheet } from '../ui/Sheet';
-import { debtStatus, potsByMonth, balancesNow } from '../domain/ledger';
-import { fundProgress } from '../domain/debts';
-import { budgetFor } from '../domain/tracker';
+import { potsByMonth, balancesNow } from '../domain/ledger';
 import { newId, saveTransaction } from '../db/repo';
 import type { Debt, Pot } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
-import { formatDateCR, todayISO } from '../lib/dates';
+import { todayISO } from '../lib/dates';
 import { PayDebtForm } from './PayDebt';
 import { InfoTip } from '../design/components/InfoTip';
 import { FundMovesFix } from './FundMovesFix';
 import { FundActivity } from './FundActivity';
-import { DebtHistory, DebtStrayFix } from './DebtMoney';
+import { DebtHistory, DebtStrayFix, LoanPictureCard } from './DebtMoney';
 import { asSavings, crossesSavings } from '../domain/fundmoves';
 import type { FlowContext } from '../domain/ledger';
 import { usePersisted } from '../app/persist';
@@ -66,28 +64,16 @@ export default function Pots() {
 
       {funded.map((d) => {
         const pot = l.pot.get(d.fundPotId!)!;
-        const st = debtStatus(d, l.transactions);
         const setAside = potBal(pot);
-        const hersCat = l.categories.find((c) => c.group === 'Savings' && (pot.owner === 'hers' ? /hers|her /i : /mine/i).test(c.name));
-        const plan = (hersCat ? budgetFor(l.budgets, hersCat.id, today.slice(0, 7)) : 0) || d.plannedMonthlyPayment || 0;
-        const f = fundProgress(Math.max(0, st.balance), setAside, plan, today);
         return (
           <Glass key={d.id} strong pad={14} className="fund-debt">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
               <h2 className="card-h" style={{ margin: 0 }}>Paying back: {d.creditor}</h2>
               <button className="btn btn-primary btn-sm" disabled={setAside <= 0} onClick={() => setPay(d)}>Pay from {pot.name}</button>
             </div>
-            <div className="fund-debt-stats small">
-              <div><div className="muted">Still owed</div><b className="money">{formatMoney(f.owed, 'CRC')}</b></div>
-              <div><div className="muted">Already saved for it</div><b className="money" style={{ color: `var(--${pot.owner})` }}>{formatMoney(f.setAside, 'CRC')}</b></div>
-              <div><div className="muted">Still to save</div><b className="money">{formatMoney(f.toSetAside, 'CRC')}</b></div>
-              <div><div className="muted">Monthly set-aside</div><b className="money">{plan ? formatMoney(plan, 'CRC') : '—'}</b></div>
-              <div><div className="muted">Can pay in full by</div><b>{f.payInFullBy ? formatDateCR(f.payInFullBy) : '—'}</b></div>
-            </div>
-            <div className="bar" style={{ height: 8 }} role="img" aria-label={`${Math.round(f.covered * 100)}% covered`}><span style={{ width: `${f.covered * 100}%`, background: `var(--chart-${pot.owner === 'hers' ? 'hers' : 'mine'})` }} /></div>
+            <LoanPictureCard debt={d} />
             <DebtStrayFix debt={d} />
             <DebtHistory debt={d} limit={5} />
-            <div className="small muted">You owe {formatMoney(f.owed, 'CRC')} = {formatMoney(f.setAside, 'CRC')} already saved in {pot.name} + {formatMoney(f.toSetAside, 'CRC')} still to save ({Math.round(f.covered * 100)}% covered). Not extra debt. <InfoTip text="Paying from the fund lowers both the fund and the debt in one step, so it's never counted as spending twice." /></div>
           </Glass>
         );
       })}

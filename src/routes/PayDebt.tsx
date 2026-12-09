@@ -1,3 +1,4 @@
+import { debtCategory } from '../domain/fundmoves';
 import { useMemo, useState } from 'react';
 import { useLedger } from '../app/data';
 import { places } from '../app/QuickAdd';
@@ -27,7 +28,7 @@ export function PayDebtForm({ debt, defaultAmount, onDone }: { debt: Debt; defau
   const [interestRaw, setInterestRaw] = useState('');
   const interest = interestRaw === '' ? suggestedInterest : parseAmountInput(interestRaw, 'CRC') ?? 0;
   const debtCats = l.categories.filter((c) => c.group === 'Debt Service');
-  const [categoryId, setCategoryId] = useState(debt.categoryId ?? debtCats.find((c) => /loan|préstamo/i.test(c.name))?.id ?? debtCats[0]?.id ?? '');
+  const [categoryId, setCategoryId] = useState(debtCategory(debt, l.categories)?.id ?? debt.categoryId ?? debtCats.find((c) => /loan|préstamo/i.test(c.name))?.id ?? '');
   const [date, setDate] = useState(todayISO());
   const [err, setErr] = useState('');
   const fromPot = from.split('|')[1];
