@@ -2,9 +2,12 @@
  * Data-health checks: the workbook's silent bugs, made loud. Every check is a
  * pure function over the ledger; the Dashboard shows a badge, Settings the list.
  */
-import type { Account, BalanceSnapshot, Budget, Category, Debt, Pot, SelfLoan, Transaction } from './schemas';
+import type { ExchangeRate, Account, BalanceSnapshot, Budget, Category, Debt, Pot, SelfLoan, Transaction } from './schemas';
 import { debtStatus, monthlyFlows, balancesNow } from './ledger';
 import { selfLoanProgress } from './debts';
+import { flowContextFor } from './rules';
+import { repairProposals } from './repair';
+import { imbalance, postingsOf } from './journal';
 import { uncountedFundMoves } from './fundmoves';
 import { daysBetween, monthKey, type ISODate } from '../lib/dates';
 import { formatMoney } from '../lib/money';
@@ -13,6 +16,7 @@ export interface HealthIssue { id: string; level: 'error' | 'warn' | 'info'; tit
 export interface HealthInput {
   accounts: Account[]; pots: Pot[]; categories: Category[]; transactions: Transaction[]; debts: Debt[];
   snapshots: BalanceSnapshot[]; budgets: Budget[]; selfLoans: SelfLoan[];
+  rates?: Pick<ExchangeRate, 'date' | 'sell'>[];
 }
 const fmt = (n: number) => formatMoney(n, 'CRC');
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/g, ' ').trim();
@@ -43,6 +47,23 @@ export function possibleDuplicates(txs: Transaction[]): [Transaction, Transactio
 
 export function dataHealth(inp: HealthInput, today: ISODate): HealthIssue[] {
   const issues: HealthIssue[] = [];
+
+  // 0. The rule book's own checks (Phase 1): these are the ones that make totals wrong.
+  const known = new Set(inp.accounts.map((a) => a.id));
+  const orphans = inp.transactions.filter((t) => ('from' in t && !known.has(t.from.accountId)) || ('to' in t && !known.has(t.to.accountId)) || (t.kind === 'adjustment' && !known.has(t.side.accountId)));
+  if (orphans.length) {
+    issues.push({ id: 'orphans', level: 'error', title: `${orphans.length} movement(s) point at an account that no longer exists`, detail: `Balances can't be worked out while they do: ${orphans.slice(0, 3).map((t) => `${t.date} ${t.description || t.kind}`).join(', ')}. Edit them and pick an account.`, to: '/transactions' });
+    return issues; // everything below needs balances
+  }
+  const ctx = flowContextFor(inp);
+  const proposals = repairProposals({ accounts: inp.accounts, pots: inp.pots, categories: inp.categories, transactions: inp.transactions, debts: inp.debts }, ctx);
+  const sure = proposals.filter((p) => p.confident).length;
+  if (sure) issues.push({ id: 'repair', level: 'error', title: `${sure} movement(s) are counted the wrong way`, detail: 'Logged before the new rules (for example a payment logged as spending). Review and repair them: you see every change first.', to: '/repair' });
+  else if (proposals.length) issues.push({ id: 'repair-maybe', level: 'info', title: `${proposals.length} movement(s) may be counted the wrong way`, detail: 'Income that mentions someone you owe. If they gave you that money, it raises what you owe them instead.', to: '/repair' });
+  const noRate = inp.transactions.filter((t) => t.currency !== 'CRC' && ctx.toBase?.(1, t) === undefined);
+  if (noRate.length) issues.push({ id: 'no-rate', level: 'warn', title: `${noRate.length} dollar movement(s) are left out of your totals`, detail: 'No exchange rate is known for them yet. Settings → Exchange rates → get today’s BCCR rate.', to: '/settings' });
+  const unbalanced = inp.transactions.filter((t) => Object.keys(imbalance(postingsOf(t, ctx))).length > 0);
+  if (unbalanced.length) issues.push({ id: 'unbalanced', level: 'error', title: `${unbalanced.length} movement(s) don't add up`, detail: `Their money in and out don't match: ${unbalanced.slice(0, 3).map((t) => `${t.date} ${t.description || t.kind}`).join(', ')}. Open and save them again.`, to: '/transactions' });
   const catIds = new Set(inp.categories.filter((c) => !c.archived).map((c) => c.id));
   const accType = new Map(inp.accounts.map((a) => [a.id, a.type]));
 
@@ -89,7 +110,7 @@ export function dataHealth(inp: HealthInput, today: ISODate): HealthIssue[] {
   // 6. Months with no rent logged (rent has a budget), completed months only
   const rent = inp.categories.find((c) => /rent|alquiler/i.test(c.name) && inp.budgets.some((b) => b.categoryId === c.id && b.amount > 0));
   if (rent && inp.transactions.length) {
-    const flows = monthlyFlows(inp.transactions.filter((t) => t.currency === 'CRC'), { accountType: (id) => accType.get(id) });
+    const flows = monthlyFlows(inp.transactions, flowContextFor(inp));
     const months = [...flows.keys()].sort();
     const current = monthKey(today);
     const missing = months.filter((m) => m < current && (flows.get(m)?.income ?? 0) > 0 && !(flows.get(m)?.byCategory.get(rent.id)));

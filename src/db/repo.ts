@@ -311,3 +311,40 @@ export async function autoFixCardPayments(d = db): Promise<number> {
   }
   return n;
 }
+
+// ── Data repair (docs/REWORK_PLAN.md, Phase 1) ──────────────────────────────
+
+export interface RepairRecord { at: number; count: number; befores: Transaction[] }
+const REPAIR_KEY = 'repair:last';
+
+/**
+ * Apply the repairs you approved: a database backup first (desktop app), then each movement is replaced
+ * by its corrected version, all in one database transaction. The originals are kept so it can be undone.
+ */
+export async function applyRepair(chosen: { before: Transaction; after: Transaction }[], d = db): Promise<RepairRecord> {
+  try {
+    const { isTauri } = await import('../sync/backends');
+    if (isTauri()) { const { backupNow } = await import('./native'); await backupNow(todayISO()); }
+  } catch { /* a backup failure shouldn't block the repair; the daily backup still exists */ }
+  const rec: RepairRecord = { at: Date.now(), count: chosen.length, befores: chosen.map((c) => c.before) };
+  await d.transaction('rw', d.transactions, d.audit, d.settings, async () => {
+    for (const c of chosen) await audited(d, 'transactions', { ...c.after, updatedAt: Date.now() });
+    await d.settings.put({ key: REPAIR_KEY, value: rec });
+  });
+  return rec;
+}
+
+export async function lastRepair(d = db): Promise<RepairRecord | undefined> {
+  return (await d.settings.get(REPAIR_KEY))?.value as RepairRecord | undefined;
+}
+
+/** Put every movement of the last repair back exactly as it was. */
+export async function undoRepair(d = db): Promise<number> {
+  const rec = await lastRepair(d);
+  if (!rec) return 0;
+  await d.transaction('rw', d.transactions, d.audit, d.settings, async () => {
+    for (const t of rec.befores) await audited(d, 'transactions', { ...t, updatedAt: Date.now() });
+    await d.settings.delete(REPAIR_KEY);
+  });
+  return rec.befores.length;
+}

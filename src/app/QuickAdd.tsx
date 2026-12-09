@@ -20,6 +20,7 @@ import { restock, stockOf, unitsSold } from '../domain/inventory';
 import { ProductSchema, type Category } from '../domain/schemas';
 import { ensureInvestmentCategory } from './investment';
 import { isCardPaymentCategory } from '../domain/cards';
+import { cardDebtSplit, COLUMN, isPersonDebt, type MoveType } from '../domain/rules';
 
 /** The account that holds money put into stock to resell (an investment): created once. */
 /** The Income category store sales go to: yours if you have one ("Sales", "Ventas"…), else "Store sales" is created once. */
@@ -30,7 +31,7 @@ async function salesCategory(categories: Category[]): Promise<Category> {
   return saveCategory({ id: newId(), name: 'Store sales', group: 'Income', discretionary: false, sortOrder: 99, archived: false, createdAt: now, updatedAt: now } as Category);
 }
 
-export type Kind = 'expense' | 'income' | 'sale' | 'investment' | 'transfer' | 'savings' | 'debt_payment' | 'card_payment' | 'tasa_cero';
+export type Kind = 'expense' | 'income' | 'sale' | 'investment' | 'transfer' | 'savings' | 'debt_payment' | 'card_payment' | 'tasa_cero' | 'person';
 /** Sale of something that isn't in the inventory (a one-off thing you sold). */
 const OTHER = 'other';
 interface Ctx { open: (tx?: Transaction, kind?: Kind, productId?: string) => void }
@@ -81,8 +82,10 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const plc = useMemo(() => places(l), [l]);
   const spending = plc.find((p) => !p.savings && l.account.get(p.key.split('|')[0]!)?.type === 'checking')?.key ?? plc.find((p) => !p.savings)?.key ?? plc[0]?.key ?? '';
 
-  const initKind: Kind = edit?.kind === 'transfer' && edit.tags.includes('card-payment') ? 'card_payment' : edit?.kind === 'income' && (edit.productId || edit.tags.includes('sale')) ? 'sale' : (edit?.kind === 'transfer' || edit?.kind === 'expense') && edit.tags.includes('investment') ? 'investment' : edit && edit.kind !== 'adjustment' ? edit.kind : startKind ?? (startProduct ? 'sale' : 'expense');
+  const initKind: Kind = edit?.kind === 'transfer' && edit.tags.includes('card-payment') ? 'card_payment' : edit?.kind === 'income' && (edit.productId || edit.tags.includes('sale')) ? 'sale' : (edit?.kind === 'transfer' || edit?.kind === 'expense') && edit.tags.includes('investment') ? 'investment' : edit?.kind === 'debt_draw' || (edit?.kind === 'debt_payment' && isPersonDebt(l.debts.find((d) => d.id === edit.debtId))) ? 'person' : edit && edit.kind !== 'adjustment' ? edit.kind : startKind ?? (startProduct ? 'sale' : 'expense');
   const [kind, setKind] = useState<Kind>(initKind);
+  // Her money (anyone you owe personally): she gave you money (you owe more) or you paid her back (you owe less).
+  const [personDir, setPersonDir] = useState<'gave' | 'paid' | ''>(edit?.kind === 'debt_draw' ? 'gave' : initKind === 'person' ? 'paid' : '');
   // A new movement starts with nothing chosen: the kind decides what the rest asks, so the rest waits for it.
   const [kindSet, setKindSet] = useState(!!edit || !!startKind || !!startProduct);
   const pickKind = (v: Kind) => { setKindSet(true); setKind(v); };
@@ -125,7 +128,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const [invQty, setInvQty] = useState(edit?.tags.includes('investment') ? edit.qty ?? 1 : 1);
   const invCats = l.categories.filter((c) => c.group === 'Investment' && !c.archived);
   const [qty, setQty] = useState(edit?.qty ?? 1);
-  const [debtId, setDebtId] = useState(edit?.kind === 'debt_payment' ? edit.debtId : '');
+  const [debtId, setDebtId] = useState(edit?.kind === 'debt_payment' || edit?.kind === 'debt_draw' ? edit.debtId : '');
   const [error, setError] = useState('');
   const [flash, setFlash] = useState(false);
   const [months, setMonths] = useState(6);
@@ -162,10 +165,10 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
 
   const amount = usdMode ? converted : parseAmountInput(amountRaw, 'CRC');
   const wantGroups: Record<Kind, string[]> = {
-    expense: ['Fixed', 'Living', 'Discretionary', 'Debt Service'], tasa_cero: ['Fixed', 'Living', 'Discretionary'], income: ['Income'], sale: [], investment: [], transfer: [], savings: ['Savings'], debt_payment: ['Debt Service'], card_payment: [],
+    expense: ['Fixed', 'Living', 'Discretionary', 'Debt Service'], tasa_cero: ['Fixed', 'Living', 'Discretionary'], income: ['Income'], sale: [], investment: [], transfer: [], savings: ['Savings'], debt_payment: ['Debt Service'], card_payment: [], person: [],
   };
   const cats = l.categories.filter((c) => !c.archived && wantGroups[kind].includes(c.group));
-  const txKind: Transaction['kind'] = kind === 'tasa_cero' ? 'expense' : kind === 'sale' ? 'income' : kind === 'investment' ? 'expense' : kind === 'card_payment' ? 'transfer' : kind;
+  const txKind: Transaction['kind'] = kind === 'person' ? (personDir === 'gave' ? 'debt_draw' : 'debt_payment') : kind === 'tasa_cero' ? 'expense' : kind === 'sale' ? 'income' : kind === 'investment' ? 'expense' : kind === 'card_payment' ? 'transfer' : kind;
   const sold = useMemo(() => unitsSold(l.transactions), [l.transactions]);
   const onHand = (pid: string) => { const p = l.products.find((x) => x.id === pid); return p ? stockOf(p, sold) + (edit?.productId === pid ? edit.qty ?? 1 : 0) : 0; };
   const inStock = l.products.filter((p) => !p.archived && onHand(p.id) > 0).sort((a, b) => a.name.localeCompare(b.name));
@@ -220,7 +223,8 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
 
   // Debt payment: the debt decides the budget line (no second question that could disagree with it),
   // and money already saved for it in its fund is offered as where it comes from.
-  const payDebt = kind === 'debt_payment' ? l.debts.find((d) => d.id === debtId) : undefined;
+  const paying = kind === 'debt_payment' || (kind === 'person' && personDir === 'paid');
+  const payDebt = paying ? l.debts.find((d) => d.id === debtId) : undefined;
   const payDebtCat = payDebt ? (debtCategory(payDebt, l.categories)?.id ?? payDebt.categoryId ?? l.categories.find((c) => c.group === 'Debt Service' && !c.archived && !isCardPaymentCategory(c))?.id ?? '') : '';
   const payFund = payDebt?.fundPotId ? l.pot.get(payDebt.fundPotId) : undefined;
   const payFundBal = payFund ? l.balances.get(payFund.accountId)?.pots.get(payFund.id) ?? 0 : 0;
@@ -275,6 +279,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
     // Every place is picked by you; only the accounts that fit this kind are offered.
     setFrom(''); setTo('');
     setCategoryId('');
+    if (kind !== 'person') setPersonDir('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, direction]);
 
@@ -342,6 +347,9 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
       }
       case 'savings': tx = { ...base, kind, direction, from: f, to: t, amount, categoryId }; break;
       case 'debt_payment': tx = { ...base, kind, from: f, amount, debtId, categoryId: payDebtCat || categoryId, interestPortion: 0 }; break;
+      case 'person': tx = personDir === 'gave'
+        ? { ...base, kind: 'debt_draw', to: f, amount, debtId }
+        : { ...base, kind: 'debt_payment', from: f, amount, debtId, categoryId: payDebtCat || undefined, interestPortion: 0 }; break;
     }
     const parsed = TransactionSchema.safeParse(tx);
     if (!parsed.success) {
@@ -390,15 +398,17 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   }
 
   // What's still unanswered, in the order you'd answer it.
-  const needsCategory = kind !== 'transfer' && kind !== 'expense' && kind !== 'sale' && kind !== 'investment' && kind !== 'debt_payment' && kind !== 'card_payment';
+  const needsCategory = kind !== 'transfer' && kind !== 'expense' && kind !== 'sale' && kind !== 'investment' && kind !== 'debt_payment' && kind !== 'card_payment' && kind !== 'person';
   const missing = [
     !kindSet ? 'kind' : null,
     !date ? 'date' : null,
     !amount ? (usdMode ? 'amount in dollars' : 'amount') : null,
     !description.trim() ? 'description' : null,
-    !from ? (kind === 'income' || kind === 'sale' ? 'where it landed' : kind === 'tasa_cero' ? 'card' : 'where it came from') : null,
+    kind === 'person' && !personDir ? 'what happened' : null,
+    kind === 'person' && !debtId ? 'who' : null,
+    !from ? (kind === 'income' || kind === 'sale' || (kind === 'person' && personDir === 'gave') ? 'where it landed' : kind === 'tasa_cero' ? 'card' : 'where it came from') : null,
     usdMode && !rate ? 'rate' : null,
-    kind !== 'transfer' && kind !== 'sale' && kind !== 'investment' && !categoryId && !(kind === 'expense' && liveItems.length && liveItems.every((i) => i.cat) && amount && itemsTotal >= amount - (splitWith ? share : 0)) && (needsCategory || kind === 'expense') ? 'category' : null,
+    kind !== 'transfer' && kind !== 'sale' && kind !== 'investment' && kind !== 'person' && !categoryId && !(kind === 'expense' && liveItems.length && liveItems.every((i) => i.cat) && amount && itemsTotal >= amount - (splitWith ? share : 0)) && (needsCategory || kind === 'expense') ? 'category' : null,
     kind === 'sale' && !product && !other ? 'product' : null,
     kind === 'debt_payment' && !debtId ? 'debt' : null,
     kind === 'tasa_cero' && l.account.get(from.split('|')[0]!)?.type !== 'credit_card' ? 'card' : null,
@@ -422,10 +432,15 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const groups = [...new Set(cats.map((c) => c.group))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
   const similar = description.trim().length >= 3 ? l.transactions.filter((t) => t.kind === kind && t.description.toLowerCase().includes(description.trim().toLowerCase()) && t.id !== edit?.id) : [];
   const simAvg = similar.length ? Math.round(similar.reduce((s0, t) => s0 + ('amount' in t ? t.amount : 0), 0) / similar.length) : 0;
-  const KINDS: { value: Kind; label: string; tone: 'loss' | 'win' | 'save' | 'accent' | 'amber' }[] = [
-    { value: 'expense', label: 'Expense', tone: 'loss' }, { value: 'income', label: 'Income', tone: 'win' }, { value: 'sale' as Kind, label: 'Sale', tone: 'win' as const }, { value: 'savings', label: 'Savings', tone: 'save' }, { value: 'investment' as Kind, label: 'Investment', tone: 'save' as const },
-    { value: 'transfer', label: 'Transfer', tone: 'accent' }, { value: 'debt_payment', label: 'Debt payment', tone: 'amber' }, { value: 'card_payment' as Kind, label: 'Card payment', tone: 'amber' as const }, { value: 'tasa_cero', label: 'Tasa Cero', tone: 'amber' },
+  type KindOpt = { value: Kind; label: string; tone: 'loss' | 'win' | 'save' | 'accent' | 'amber' };
+  // Grouped by what the money does, so the four groups match the two columns of Activity.
+  const KIND_GROUPS: { label: string; info: string; options: KindOpt[] }[] = [
+    { label: 'Money out · spending', info: 'Counts in your spending (left column of Activity) and against your budget.', options: [{ value: 'expense', label: 'Spent', tone: 'loss' }, { value: 'tasa_cero', label: 'Tasa Cero', tone: 'loss' }] },
+    { label: 'Money in', info: 'Counts as income.', options: [{ value: 'income', label: 'Got paid', tone: 'win' }, { value: 'sale', label: 'Sold something', tone: 'win' }] },
+    { label: 'Paying what I owe', info: 'Lowers a debt. Shown in the right column of Activity: it is not new spending (the purchases already were).', options: [{ value: 'card_payment', label: 'Paid a card', tone: 'amber' }, { value: 'debt_payment', label: 'Paid a loan', tone: 'amber' }, ...(l.debts.some((d) => isPersonDebt(d) && d.status !== 'paid') ? [{ value: 'person' as Kind, label: 'Her money', tone: 'amber' as const }] : [])] },
+    { label: 'My own money', info: 'Moves between your own accounts: never spending or income.', options: [{ value: 'savings', label: 'Saved', tone: 'save' }, { value: 'transfer', label: 'Moved between accounts', tone: 'accent' }, { value: 'investment', label: 'Bought stock', tone: 'save' }] },
   ];
+  const KINDS: KindOpt[] = KIND_GROUPS.flatMap((g) => g.options).concat(kind === 'person' && !KIND_GROUPS[2]!.options.some((o) => o.value === 'person') ? [{ value: 'person', label: 'Her money', tone: 'amber' }] : []);
   const kindLabel = KINDS.find((k) => k.value === kind)!.label;
 
   // Which accounts make sense on each side, per kind. Others are hidden (not disabled), and the label says why.
@@ -435,17 +450,42 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const SPENDING: AT[] = ['checking', 'cash', 'credit_card'];
   const SAVINGS: AT[] = ['savings', 'goal_savings', 'loan_fund', 'association_voluntary', 'association_cesantia', 'investment'];
   const ALL: AT[] = [...SPENDING, ...SAVINGS];
-  const fromTypes: AT[] = kind === 'tasa_cero' ? ['credit_card'] : kind === 'expense' ? SPENDING : kind === 'income' || kind === 'sale' ? ['checking', 'cash', ...SAVINGS] : kind === 'investment' ? ['checking', 'cash', 'credit_card', ...SAVINGS] : kind === 'debt_payment' || kind === 'card_payment' ? ['checking', 'cash', ...SAVINGS]
+  const fromTypes: AT[] = kind === 'tasa_cero' ? ['credit_card'] : kind === 'expense' ? SPENDING : kind === 'income' || kind === 'sale' ? ['checking', 'cash', ...SAVINGS] : kind === 'investment' ? ['checking', 'cash', 'credit_card', ...SAVINGS] : kind === 'debt_payment' || kind === 'card_payment' || kind === 'person' ? ['checking', 'cash', ...SAVINGS]
     : kind === 'savings' ? (direction === 'deposit' ? ['checking', 'cash'] : SAVINGS) : ALL;
   const toTypes: AT[] = kind === 'card_payment' ? ['credit_card'] : kind === 'savings' ? (direction === 'deposit' ? SAVINGS : ['checking', 'cash']) : ALL;
   const hasTo = kind === 'transfer' || kind === 'savings' || kind === 'card_payment';
-  const fromLabel = kind === 'income' || kind === 'sale' ? 'Into' : kind === 'tasa_cero' ? 'Card' : kind === 'savings' && direction === 'withdrawal' ? 'Take from' : 'From';
+  const fromLabel = kind === 'income' || kind === 'sale' || (kind === 'person' && personDir === 'gave') ? 'Into' : kind === 'tasa_cero' ? 'Card' : kind === 'savings' && direction === 'withdrawal' ? 'Take from' : 'From';
   const fromInfo = kind === 'investment' ? 'Where the money came from, usually your savings.' : kind === 'income' || kind === 'sale' ? 'The account the money landed in.' : kind === 'tasa_cero' ? 'The card the purchase was made with.' : 'Where the money came out of. Card purchases: pick the card, so its balance stays right.';
   const fromNote = kind === 'tasa_cero' ? 'only credit cards' : kind === 'expense' ? 'savings accounts: use Savings → Take out' : kind === 'savings' ? (direction === 'deposit' ? 'only everyday accounts' : 'only savings accounts') : undefined;
   const toNote = kind === 'savings' ? (direction === 'deposit' ? 'only savings accounts' : 'only everyday accounts') : undefined;
-  const fromFunds = (kind === 'savings' && direction === 'withdrawal') || kind === 'transfer' || kind === 'debt_payment' || (kind === 'income' && l.pots.some((p) => p.accountId === accOf(from)))
+  const fromFunds = (kind === 'savings' && direction === 'withdrawal') || kind === 'transfer' || kind === 'debt_payment' || kind === 'person' || (kind === 'income' && l.pots.some((p) => p.accountId === accOf(from)))
     ? l.pots.filter((p) => p.accountId === accOf(from) && !p.archived) : [];
   const toFunds = hasTo ? l.pots.filter((p) => p.accountId === accOf(to) && !p.archived) : [];
+
+  // What this will do, by the same rule book Activity and Budget use.
+  const toAcc = l.account.get(accOf(to));
+  const moveType: MoveType | null = !kindSet ? null
+    : kind === 'expense' ? (feeOnCard.current ? 'cost_of_debt' : 'spent')
+    : kind === 'tasa_cero' ? 'spent' : kind === 'income' || kind === 'sale' ? 'income' : kind === 'investment' ? 'stock'
+    : kind === 'savings' ? 'saved' : kind === 'card_payment' ? 'card_payment' : kind === 'person' ? 'person'
+    : kind === 'debt_payment' ? (isPersonDebt(payDebt) ? 'person' : 'loan')
+    : toAcc?.type === 'credit_card' ? 'card_payment' : toAcc?.type === 'receivable' ? 'lent' : crosses ? 'saved' : 'between';
+  const cardSplit = useMemo(() => {
+    if (moveType !== 'card_payment' || !amount || !date || !toAcc || toAcc.type !== 'credit_card') return null;
+    const draft = { id: '__draft', kind: 'transfer', date, currency: 'CRC', from: keySide(from) ?? { accountId: '__x' }, to: { accountId: toAcc.id }, amount, tags: ['card-payment'], description: '', notes: '', dateEstimated: false, createdAt: 0, updatedAt: 0 } as unknown as Transaction;
+    return cardDebtSplit(l.accounts, [...l.transactions.filter((t) => t.id !== edit?.id), draft]).byTx.get('__draft') ?? null;
+  }, [moveType, amount, date, toAcc, from, l.accounts, l.transactions, edit?.id]);
+  const effect = !moveType ? '' : ({
+    living: kind === 'tasa_cero' ? 'Each cuota counts in your spending in the month it is charged.' : 'Counts in your spending (left column of Activity) and against its budget line.',
+    income: 'Counts as income in this month.',
+    moves: moveType === 'card_payment' ? 'Lowers the card. Not spending again: the purchases already counted.'
+      : moveType === 'person' ? (personDir === 'gave' ? 'You owe her more. Not income.' : 'You owe her less. Not spending: shown as debt paid.')
+      : moveType === 'loan' ? 'Lowers the loan. Shown as debt paid, not spending.'
+      : moveType === 'saved' ? (direction === 'withdrawal' ? 'Takes money out of savings. Not income.' : 'Counts as saved, not spending.')
+      : moveType === 'lent' ? 'Adds to what they owe you (Money I lent).'
+      : moveType === 'stock' ? 'Money put into stock to resell: not spending.' : 'Between your own accounts: not counted anywhere.',
+    none: 'A correction: only fixes a balance.',
+  } as const)[COLUMN[moveType]];
 
   const strip = l.accounts.length ? (
     <div className={`qa-strip${!kindSet ? ' qa-locked' : ''}${need(!date)}`}>
@@ -482,7 +522,14 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
         }}>
         {/* Column 1: what and how much */}
         <div className="qa-col">
-          <ChipGroup<Kind> className={`qa-kind${need(false)}${!kindSet ? ' qa-need' : ''}`} label="Kind" required value={kindSet ? kind : null} onChange={(v) => v && pickKind(v)} options={KINDS} info="Card payment: money from your account to a credit card (lowers what you owe). Expense: money spent. Income: money in. Savings: into or out of savings. Transfer: between your own accounts, not counted. Debt payment: lowers a loan." />
+          <div className={`qa-kind qa-kind-groups${!kindSet ? ' qa-need' : ''}`} role="group" aria-label="What kind of movement">
+            {KIND_GROUPS.map((g) => (
+              <ChipGroup<Kind> key={g.label} size="sm" label={g.label} info={g.info} value={kindSet && g.options.some((o) => o.value === kind) ? kind : null} onChange={(v) => v && pickKind(v)} options={g.options} />
+            ))}
+          </div>
+          {kind === 'person' && <ChipGroup<'gave' | 'paid'> label="What happened" required className={need(!personDir).trim()} value={personDir || null} onChange={(v) => v && setPersonDir(v)}
+            info="She gave you money: you owe her more (it is not income). You paid her back: you owe her less (it is not spending)."
+            options={[{ value: 'gave', label: 'She gave me money', tone: 'loss' }, { value: 'paid', label: 'I paid her back', tone: 'win' }]} />}
           {kind === 'savings' && <ChipGroup<'deposit' | 'withdrawal'> label="Direction" compact value={direction} onChange={(v) => v && setDirection(v)} options={[{ value: 'deposit', label: 'Put in', tone: 'win' }, { value: 'withdrawal', label: 'Take out', tone: 'loss' }]} />}
           <div className={`field ${flash && !amount ? 'missing-flash' : ''}${need(!amount)}`}>
             <label htmlFor="qa-amount">{usdMode ? 'Amount in dollars' : 'Amount'} {!amount && <span className="req">required</span>}<InfoTip text="Type the amount. Shortcuts work: 70k is 70,000 and 1.5m is 1,500,000." />
@@ -580,6 +627,11 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
               <span className="small">Money from your account to the card: the card's balance goes <b>down</b>. It shows on your Credit card payment budget line, and isn't added to spending again (the purchases already were).</span>
               <button type="button" className="btn btn-sm btn-ghost" style={{ justifySelf: 'start' }} onClick={asCardFee}>It was a fee or interest the card charged</button>
             </div>
+          ) : kind === 'person' ? (
+            <div className="qa-note group"><span className="label">No category · it's her money</span>
+              <span className="small">{personDir === 'gave' ? <>Money she gave you raises what you owe her. It isn't income, so your income and spending stay true.</> : personDir === 'paid' ? <>Paying her back lowers what you owe her. It isn't spending: it shows in the right column of Activity as debt paid.</> : 'Say what happened first.'}</span>
+              {payDebt && payFund && personDir === 'paid' && <span className="small">Saved for her in <b>{payFund.name}</b>: {formatMoney(payFundBal, 'CRC')}. Paying from there lowers the fund and the debt together.</span>}
+            </div>
           ) : kind === 'debt_payment' ? (
             <div className="qa-note group"><span className="label">Category · from the debt</span>
               <span className="small">{payDebt ? <>Goes on <b>{l.category.get(payDebtCat)?.name ?? 'Debt payments'}</b>, the budget line of {payDebt.creditor}. It lowers what you owe; it isn't new spending.</> : 'Pick which debt you paid (right). Its budget line is used, so the payment and the debt always agree.'}</span>
@@ -643,9 +695,13 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
           {kind === 'debt_payment' && (
             <ChipGroup<string> size="sm" className={need(!debtId).trim()} label="Which debt" required value={debtId || null} onChange={(v) => setDebtId(v ?? '')} flash={flash}
               info="Paying from a fund (e.g. Hers) takes it out of the fund and lowers the debt in one step, counted once."
-              options={l.debts.filter((d) => d.status !== 'paid').map((d) => ({ value: d.id, label: d.creditor }))} hiddenNote={l.debts.some((d) => d.status === 'paid') ? 'paid-off debts are not offered' : undefined} />
+              options={l.debts.filter((d) => d.status !== 'paid' && (!isPersonDebt(d) || d.id === debtId)).map((d) => ({ value: d.id, label: d.creditor }))} hiddenNote="paid-off debts and people (use Her money) are not offered" />
           )}
-          {kind === 'debt_payment' && payFund && payFundBal > 0 && from !== `${payFund.accountId}|${payFund.id}` && (
+          {kind === 'person' && (
+            <ChipGroup<string> size="sm" className={need(!debtId).trim()} label="Who" required value={debtId || null} onChange={(v) => setDebtId(v ?? '')} flash={flash}
+              options={l.debts.filter((d) => isPersonDebt(d) && (d.status !== 'paid' || d.id === debtId)).map((d) => ({ value: d.id, label: d.creditor.split(/\s[-–]\s/)[0]! }))} />
+          )}
+          {paying && payFund && payFundBal > 0 && from !== `${payFund.accountId}|${payFund.id}` && (
             <button type="button" className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={() => setFrom(`${payFund.accountId}|${payFund.id}`)}>Pay from {payFund.name} ({formatMoney(payFundBal, 'CRC')} saved for it)</button>
           )}
           {kind === 'tasa_cero' && (<>
@@ -676,6 +732,9 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
           <div className="qa-summary group fill">
             <span className="label">This movement</span>
             <span className="qa-big money" style={{ color: kind === 'income' || kind === 'sale' ? 'var(--income)' : kind === 'expense' ? 'var(--expense)' : kind === 'savings' ? 'var(--savings)' : kind === 'debt_payment' ? 'var(--debt)' : 'var(--text)' }}>{amount ? formatMoney(amount, 'CRC') : '₡—'}</span>
+            {effect && <span className={`qa-effect col-${COLUMN[moveType!]}`}>{effect}</span>}
+            {cardSplit && (cardSplit.old + cardSplit.preApp > 0 ? <span className="small">Pays <b className="money">{formatMoney(cardSplit.old + cardSplit.preApp, 'CRC')}</b> of old card debt first (past its due date, the 21st){cardSplit.recent ? <>, then <b className="money">{formatMoney(cardSplit.recent, 'CRC')}</b> of last month's purchases</> : null}. Activity shows it apart from your average spending.</span>
+              : <span className="small">All of it pays recent purchases, before they are due. No old debt left on this card.</span>)}
             <span className="small faint">{kindLabel} · {date.split('-').reverse().join('/')} · {plc.find((p) => p.key === from)?.label ?? '—'}{hasTo && to ? ` → ${plc.find((p) => p.key === to)?.label}` : ''}</span>
             {kind === 'expense' && amount && (splitWith && share || liveItems.length) ? (
               <dl className="qa-breakdown small">
@@ -687,7 +746,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
                 {unneededTotal > 0 && <div className="bad"><dt>Didn't need</dt><dd className="money">{formatMoney(unneededTotal, 'CRC')}</dd></div>}
               </dl>
             ) : null}
-            <span className="small faint">{kind === 'investment' ? `Resale investment${invProduct ? ` · ${invQty} × ${l.products.find((p) => p.id === invProduct)?.name ?? ''}` : ''} · not spending` : kind === 'sale' ? (product ? `${qty} × ${product.name}` : other ? 'Not in inventory' : 'No product yet') : (kind === 'debt_payment' ? payDebtCat : categoryId) ? l.category.get(kind === 'debt_payment' && payDebtCat ? payDebtCat : categoryId)?.name : kind === 'transfer' ? 'No category · derived' : 'No category yet'}</span>
+            <span className="small faint">{kind === 'investment' ? `Resale investment${invProduct ? ` · ${invQty} × ${l.products.find((p) => p.id === invProduct)?.name ?? ''}` : ''} · not spending` : kind === 'sale' ? (product ? `${qty} × ${product.name}` : other ? 'Not in inventory' : 'No product yet') : (kind === 'debt_payment' ? payDebtCat : categoryId) ? l.category.get(kind === 'debt_payment' && payDebtCat ? payDebtCat : categoryId)?.name : kind === 'transfer' || kind === 'person' ? 'No category needed' : 'No category yet'}</span>
             {kind === 'sale' && product && amount ? <span className="small">Profit <b className="money" style={{ color: 'var(--income)' }}>{formatMoney(amount - (product.unitCost + product.shipping) * qty, 'CRC')}</b> <span className="derived">· price − cost − shipping</span></span> : null}
             {kind === 'tasa_cero' && amount ? <span className="small">{months} cuotas of <b className="money">{formatMoney(Math.round(amount / months), 'CRC')}</b> <span className="derived">· derived</span>, {firstCharge.split('-').reverse().join('/')} to {(() => { const [y, m, d] = firstCharge.split('-').map(Number) as [number, number, number]; const i = y * 12 + m - 1 + months - 1; return `${String(d).padStart(2, '0')}/${String((i % 12) + 1).padStart(2, '0')}/${Math.floor(i / 12)}`; })()}</span> : null}
           </div>

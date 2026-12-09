@@ -13,7 +13,7 @@ import { formatMoney } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 
 const crc = (n: number) => formatMoney(n, 'CRC', { decimals: 0 });
-const KIND: Record<Transaction['kind'], string> = { income: 'Income', expense: 'Spent', transfer: 'Moved', savings: 'Saved', debt_payment: 'Debt payment', adjustment: 'Adjustment' };
+const KIND: Record<Transaction['kind'], string> = { income: 'Income', expense: 'Spent', transfer: 'Moved', savings: 'Saved', debt_payment: 'Debt payment', debt_draw: 'Money received (owed back)', adjustment: 'Adjustment' };
 
 /** Signed effect on your money: + in, − out, 0 for moves between your own places. */
 function sign(t: Transaction): number {

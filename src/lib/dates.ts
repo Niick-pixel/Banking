@@ -75,3 +75,8 @@ export function cuotaFirstDefault(today: ISODate): ISODate {
 export function addDays(d: ISODate, days: number): ISODate {
   return new Date(Date.parse(`${d}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
+
+/** "2026-11" → "November 2026". */
+export function monthName(mk: string): string {
+  return new Date(`${mk}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+}

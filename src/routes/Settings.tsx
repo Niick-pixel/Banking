@@ -29,6 +29,8 @@ import { startTour } from '../app/Tour';
 import { ChipGroup } from '../design/components/ChipGroup';
 import { readPersisted, writePersisted } from '../app/persist';
 import { RULES } from '../coach/rules';
+import { reportText } from '../app/report';
+import { lastRepair } from '../db/repo';
 import { COACH_DEFAULTS } from '../coach/prefs';
 import type { CoachPrefs, WindfallTarget } from '../coach/types';
 
@@ -605,6 +607,14 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
         </div>
       </Section>
 
+      <Section title="Check and repair my data" sub="Finds movements logged before the new counting rules (like a payment to her saved as spending) and shows each change before anything is saved. A backup is made first and the last repair can be undone.">
+        <RepairLink />
+      </Section>
+
+      <Section title="Report a problem" sub="Copies a short report: app version, record counts, which checks fail and recent errors. It never includes amounts, names, notes or accounts. Paste it in a message and add what happened.">
+        <ReportButton />
+      </Section>
+
       <Section title="Import workbook" sub="Bring in the Excel workbook you used before. It's previewed and checked against its own Tracker first, and every import can be undone.">
         <Link to="/import" className="btn" style={{ justifySelf: 'start' }}>Open import…</Link>
       </Section>
@@ -626,6 +636,41 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
         {dismissedHealth.length > 0 && <button className="btn btn-sm btn-ghost" style={{ justifySelf: 'start' }} onClick={() => void setHealthDismissed([])}>Show the {dismissedHealth.length} dismissed again</button>}
       </Section>
     </>
+  );
+}
+
+function RepairLink() {
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => { void lastRepair().then((r) => setLast(r ? `Last repair: ${r.count} movement(s) on ${new Date(r.at).toLocaleDateString()}` : null)); }, []);
+  return (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Link to="/repair" className="btn btn-primary">Check and repair…</Link>
+      {last && <span className="small muted">{last}</span>}
+    </div>
+  );
+}
+
+function ReportButton() {
+  const l = useLedger();
+  const health = useHealthAll();
+  const [msg, setMsg] = useState('');
+  const copy = async () => {
+    const info = getMirror()?.status.info;
+    const text = reportText({
+      version: APP_VERSION,
+      platform: isTauri() ? 'Windows app' : navigator.userAgent.includes('Mobile') ? 'phone browser' : 'browser',
+      counts: { movements: l?.transactions.length ?? 0, accounts: l?.accounts.length ?? 0, debts: l?.debts.length ?? 0, funds: l?.pots.length ?? 0, rates: l?.rates.length ?? 0 },
+      health,
+      db: info ? { integrity: info.integrity, records: info.records, lastBackup: info.lastBackup } : undefined,
+    });
+    try { await navigator.clipboard.writeText(text); setMsg('Copied. Paste it in a message and add what happened.'); }
+    catch { await saveFile(`northstar-report-${todayISO()}.txt`, text, 'text/plain'); setMsg('Saved as a text file.'); }
+  };
+  return (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <button className="btn" onClick={() => void copy()}>Copy problem report</button>
+      {msg && <span className="small muted" role="status">{msg}</span>}
+    </div>
   );
 }
 

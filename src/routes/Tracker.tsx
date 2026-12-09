@@ -72,7 +72,7 @@ function Overview() {
   const expectedByNow = budget * (day / dim);
   const status = !budget ? 'none' : spent > budget ? 'over' : spent > expectedByNow * 1.1 ? 'ahead' : 'ok';
   const chart = months.map((m) => ({ month: MS[Number(m.slice(5)) - 1], Income: flow(m)?.income ?? 0, Budget: budgetIn(m), Spending: spentIn(m) }));
-  const alerts = useMemo(() => budgetAlerts(computeTracker(Number(cur.slice(0, 4)), l.transactions.filter((t) => t.currency === 'CRC'), l.categories, l.budgets, { accountType: (id) => l.account.get(id)?.type }), today, warnAt), [l, cur, today, warnAt]);
+  const alerts = useMemo(() => budgetAlerts(computeTracker(Number(cur.slice(0, 4)), l.transactions, l.categories, l.budgets, l.flowCtx), today, warnAt), [l, cur, today, warnAt]);
   const budgeted = spendCats.map((c) => ({ c, budget: budgetFor(l.budgets, c.id, cur), spent: flow(cur)?.byCategory.get(c.id) ?? 0 })).filter((b) => b.budget > 0).sort((a, b) => b.spent / b.budget - a.spent / a.budget);
   const pctChange = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : null);
   const sc = pctChange(spent, spentPrev), ic = pctChange(inc, incPrev);
@@ -296,7 +296,7 @@ function YearTable() {
   const today = todayISO();
   const years = useMemo(() => [...new Set([...l.transactions.map((t) => Number(t.date.slice(0, 4))), Number(today.slice(0, 4))])].sort(), [l.transactions, today]);
   const [year, setYear] = useState(Number(today.slice(0, 4)));
-  const t = useMemo(() => computeTracker(year, l.transactions.filter((x) => x.currency === 'CRC'), l.categories, l.budgets, { accountType: (id) => l.account.get(id)?.type }), [year, l]);
+  const t = useMemo(() => computeTracker(year, l.transactions, l.categories, l.budgets, l.flowCtx), [year, l]);
   const curMonth = year === Number(today.slice(0, 4)) ? Number(today.slice(5, 7)) - 1 : -1;
   return (
     <div className="fit">
