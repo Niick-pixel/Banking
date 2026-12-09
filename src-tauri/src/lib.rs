@@ -1,5 +1,9 @@
 //! Northstar Economy desktop shell. The UI is the same React app as the web version; Rust
-//! only provides safe file access to the data folder you chose (e.g. OneDrive\Northstar Economy).
+//! provides safe file access to the data folder you chose (e.g. OneDrive\Northstar Economy) and the
+//! background engine (`engine.rs`): tray icon, start with Windows, close-to-tray and the scheduler.
+
+#[cfg(desktop)]
+mod engine;
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -161,10 +165,18 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             use tauri::Manager;
             if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
                 let _ = w.unminimize();
                 let _ = w.set_focus();
             }
         }));
+        builder = builder
+            .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![engine::BACKGROUND_ARG])))
+            .setup(|app| {
+                engine::setup(app.handle())?;
+                Ok(())
+            })
+            .on_window_event(engine::on_window_event);
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
     builder
@@ -174,7 +186,12 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_http::init())
         // Remembers size, position (and which monitor), and maximized state between launches.
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // Visibility is left out: the engine decides whether to show the window (not when Windows starts it).
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(tauri_plugin_window_state::StateFlags::all() & !tauri_plugin_window_state::StateFlags::VISIBLE)
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             vault_read,
             vault_write_atomic,
@@ -184,7 +201,15 @@ pub fn run() {
             vault_delete,
             ensure_dir,
             suggest_data_dir,
-            device_name
+            device_name,
+            #[cfg(desktop)]
+            engine::engine_status,
+            #[cfg(desktop)]
+            engine::engine_set,
+            #[cfg(desktop)]
+            engine::engine_check_now,
+            #[cfg(desktop)]
+            engine::window_visible
         ])
         .run(tauri::generate_context!())
         .expect("error while running Northstar Economy");
