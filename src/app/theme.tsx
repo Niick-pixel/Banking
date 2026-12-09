@@ -13,7 +13,8 @@ export type LightPalette = ThemeId;
 export type DarkPalette = ThemeId;
 export type Density = 'comfortable' | 'compact';
 export type ContentWidth = 'full' | 'wide' | 'centered';
-export type MotionPref = 'smooth' | 'quick' | 'off';
+/** 'system' follows Windows' Animation effects (prefers-reduced-motion); the others are your choice, whatever Windows says. */
+export type MotionPref = 'smooth' | 'quick' | 'system' | 'off';
 
 export interface Appearance {
   mode: ThemePref;
@@ -97,7 +98,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => { mq.removeEventListener('change', on); window.removeEventListener('resize', onResize); };
   }, []);
   const resolved: 'light' | 'dark' = a.mode === 'auto' ? (sysDark ? 'dark' : 'light') : a.mode;
-  const motion: MotionPref = prefersReduced() ? 'off' : a.motion;
+  // Your choice wins: Windows often has animation effects off by default, which used to make every window pop in instantly.
+  const motion: Exclude<MotionPref, 'system'> = a.motion === 'system' ? (prefersReduced() ? 'off' : 'smooth') : a.motion;
   // Automatic UI size: a touch larger on big monitors (2K/4K), so text isn't tiny full-screen.
   const scale = a.uiScale || (vw >= 3000 ? 1.25 : vw >= 2300 ? 1.12 : vw >= 1900 ? 1.05 : 1);
 

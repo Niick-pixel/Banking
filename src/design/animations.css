@@ -1,0 +1,61 @@
+/*
+ * Animations everywhere (v0.26). Every page, card, window, list and popover moves in instead of popping.
+ * Durations scale with --motion (Settings → Animations: Smooth 1, Quick .55, Off 0), and
+ * [data-motion='off'] turns them all off. `backwards` fill: once an entrance ends the element
+ * keeps its own transforms (hover lifts, drags) untouched.
+ */
+@keyframes ns-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes ns-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ns-slide-down { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes ns-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes ns-toast { from { opacity: 0; transform: translate(-50%, 24px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes ns-row { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes ns-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+:root { --ease-out: cubic-bezier(.16, 1, .3, 1); --ease-pop: cubic-bezier(.34, 1.4, .64, 1); }
+
+/* Cards on every page rise in, one after another. */
+.page-scroll :is(.glass, .panel, .stat-card, .plan-card, .theme-card):not(.toast):not(.bell-panel) {
+  animation: ns-rise calc(.55s * var(--motion, 1)) var(--ease-out) backwards;
+}
+.page-scroll :is(.glass, .panel):nth-child(2) { animation-delay: calc(.04s * var(--motion, 1)); }
+.page-scroll :is(.glass, .panel):nth-child(3) { animation-delay: calc(.08s * var(--motion, 1)); }
+.page-scroll :is(.glass, .panel):nth-child(4) { animation-delay: calc(.12s * var(--motion, 1)); }
+.page-scroll :is(.glass, .panel):nth-child(5) { animation-delay: calc(.16s * var(--motion, 1)); }
+.page-scroll :is(.glass, .panel):nth-child(6) { animation-delay: calc(.20s * var(--motion, 1)); }
+.page-scroll :is(.glass, .panel):nth-child(n+7) { animation-delay: calc(.24s * var(--motion, 1)); }
+
+/* Page titles and the tabs strip. */
+.page-head { animation: ns-slide-down calc(.45s * var(--motion, 1)) var(--ease-out) backwards; }
+.section-tabs { animation: ns-fade calc(.4s * var(--motion, 1)) ease backwards; }
+
+/* Lists: rows slide in (only the first ones wait, so long lists don't crawl). */
+.tx-row, .sum-row, .sum-bar, .lend-row, .person-row, .table tbody tr {
+  animation: ns-row calc(.38s * var(--motion, 1)) var(--ease-out) backwards;
+}
+:is(.tx-list, tbody) > :nth-child(2) { animation-delay: calc(.02s * var(--motion, 1)); }
+:is(.tx-list, tbody) > :nth-child(3) { animation-delay: calc(.04s * var(--motion, 1)); }
+:is(.tx-list, tbody) > :nth-child(4) { animation-delay: calc(.06s * var(--motion, 1)); }
+:is(.tx-list, tbody) > :nth-child(5) { animation-delay: calc(.08s * var(--motion, 1)); }
+:is(.tx-list, tbody) > :nth-child(n+6) { animation-delay: calc(.1s * var(--motion, 1)); }
+
+/* Bars and progress grow from the left. */
+.bar > span, .sum-bar-track > span { transform-origin: left center; animation: ns-grow calc(.7s * var(--motion, 1)) var(--ease-out) backwards; animation-delay: calc(.15s * var(--motion, 1)); }
+
+/* Opening things: month sections, <details>, the Activity columns, repair banners. */
+details[open] > :not(summary) { animation: ns-slide-down calc(.35s * var(--motion, 1)) var(--ease-out) backwards; }
+.act-cols, .act-group { animation: ns-fade calc(.35s * var(--motion, 1)) ease backwards; }
+.repair-banner { animation: ns-slide-down calc(.45s * var(--motion, 1)) var(--ease-out) backwards; }
+
+/* Popovers, tooltips and toasts. */
+.infotip-pop { animation: ns-pop calc(.22s * var(--motion, 1)) var(--ease-pop) backwards; transform-origin: top left; }
+.toast { animation: ns-toast calc(.45s * var(--motion, 1)) var(--ease-pop) backwards; }
+.sheet-body > * { animation: ns-fade calc(.35s * var(--motion, 1)) ease backwards; animation-delay: calc(.06s * var(--motion, 1)); }
+
+/* Buttons and chips answer a press. */
+.chip, .num-link { transition: transform calc(.18s * var(--motion, 1)) var(--ease-pop), background-color calc(.2s * var(--motion, 1)), color calc(.2s * var(--motion, 1)), box-shadow calc(.2s * var(--motion, 1)); }
+.chip:active { transform: scale(.96); }
+.btn-primary:hover:not(:disabled) { box-shadow: 0 2px 4px rgb(var(--accent) / .3), 0 8px 18px -8px rgb(var(--accent) / .6); }
+.num-link:hover { transform: translateY(-1px); }
+
+[data-motion='off'] *, [data-motion='off'] *::before, [data-motion='off'] *::after { animation: none !important; }

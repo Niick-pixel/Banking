@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLedger } from '../app/data';
 import { useQuickAdd } from '../app/QuickAdd';
@@ -35,6 +35,9 @@ export default function Transactions() {
   // From any number in the app: ?col=living|income|moves (a column of the rule book) or ?type=card_payment|person|saved…
   const pCol = params.get('col') ?? '', pType = params.get('type') ?? '', pOld = params.get('old') === '1';
   const [q, setQ] = usePersisted('tx.q', '');
+  // ?q= from Reports (a shop) fills the search box.
+  const pQ = params.get('q');
+  useEffect(() => { if (pQ !== null) setQ(pQ); }, [pQ]); // eslint-disable-line react-hooks/exhaustive-deps
   // Multi-select chip filters (remembered); a ?kind= from a chart click overrides them.
   const [kindsSaved, setKinds] = usePersisted<string[]>('tx.kinds', []);
   const kinds = params.get('kind') ? [params.get('kind')!] : kindsSaved;
@@ -45,7 +48,8 @@ export default function Transactions() {
   const cat = params.get('cat') ?? catSaved;
   const [collapsed, toggleMonth] = usePersistedSet('tx.collapsed');
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [view, setView] = usePersisted<'columns' | 'list'>('tx.view', 'columns');
+  // Two columns always, unless switched to one list in Settings → Appearance.
+  const [view] = usePersisted<'columns' | 'list'>('pref.activityView', 'columns');
   const rctx = useMemo(() => ruleContextOf(l.flowCtx), [l.flowCtx]);
   const toBase = (t: Transaction) => { const a = t.kind === 'adjustment' ? t.signedAmount : t.amount; return l.flowCtx.toBase?.(a, t) ?? a; };
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
@@ -140,9 +144,11 @@ export default function Transactions() {
 
   const placeName = (s: { accountId: string; potId?: string }) => `${l.account.get(s.accountId)?.name ?? '?'}${s.potId ? ` · ${l.pot.get(s.potId)?.name ?? ''}` : ''}`;
 
-  const row = (t: Transaction, old?: number) => {
-                    const c = 'categoryId' in t && t.categoryId ? l.category.get(t.categoryId) : undefined;
-                    const amt = t.kind === 'adjustment' ? t.signedAmount : t.amount;
+  /** `part`: in a category group, a purchase split over several categories shows only this group's part. */
+  const row = (t: Transaction, old?: number, part?: { amount: number; categoryId: string }) => {
+                    const c = part ? l.category.get(part.categoryId) : 'categoryId' in t && t.categoryId ? l.category.get(t.categoryId) : undefined;
+                    const split = t.kind === 'expense' && !!t.splits?.length;
+                    const amt = part ? part.amount : t.kind === 'adjustment' ? t.signedAmount : t.amount;
                     const tone = t.kind === 'income' ? 'income' : t.kind === 'savings' ? 'savings' : t.kind === 'transfer' ? 'neutral' : t.kind === 'debt_payment' ? 'debt' : 'expense';
                     const where = t.kind === 'transfer' || t.kind === 'savings' ? `${placeName(t.from)} → ${placeName(t.to)}`
                       : t.kind === 'income' || t.kind === 'debt_draw' ? placeName(t.to) : t.kind === 'adjustment' ? placeName(t.side) : placeName(t.from);
@@ -153,7 +159,8 @@ export default function Transactions() {
                           <span className="tx-desc">{t.description || c?.name || KIND_LABEL[t.kind]}</span>
                           <span className="tx-meta small muted">
                             {formatDateCR(t.date)}{t.dateEstimated && <span title="No date in the workbook: placed on the last day of the month"> · est.</span>}
-                            {' · '}{c?.name ?? KIND_LABEL[t.kind]}{' · '}{where}
+                            {' · '}{c?.name ?? (split ? 'Split purchase' : KIND_LABEL[t.kind])}{' · '}{where}
+                            {part && t.kind === 'expense' && part.amount !== t.amount && <> · <b>part of {formatMoney(t.amount, t.currency, { decimals: 0 })}</b></>}
                             {t.kind === 'debt_payment' && <> · {l.debts.find((d) => d.id === t.debtId)?.creditor}</>}
                             {t.fx && <> · <span title={`${t.fx.source === 'BCCR' ? 'BCCR' : t.fx.source === 'market' ? 'Market' : 'Your'} rate of ${formatDateCR(t.fx.rateDate)}`}>{formatMoney(t.fx.amount as Minor, 'USD')} @ ₡{(t.fx.rate / 100).toFixed(2)}</span></>}
                           </span>
@@ -170,7 +177,6 @@ export default function Transactions() {
   return (
     <div className="fit">
       <PageHeader title="Transactions" sub={`${filtered.length} of ${l.transactions.length} movements`}>
-        <ChipGroup<'columns' | 'list'> inline compact size="sm" label="View" value={view} onChange={(v) => v && setView(v)} options={[{ value: 'columns', label: 'Two columns' }, { value: 'list', label: 'List' }]} />
         <button className="btn btn-primary" onClick={() => qa.open()}>+ Add <kbd className="small" style={{ opacity: .7 }}>N</kbd></button>
       </PageHeader>
       <BankInbox />
@@ -262,7 +268,7 @@ export default function Transactions() {
                       {am.living.map((g) => (
                         <div key={g.categoryId} className="act-group">
                           <div className="act-group-head"><span>{l.category.get(g.categoryId)?.name ?? 'No category'}</span><span className="small faint">n {g.txs.length}</span><Money amount={g.total} /></div>
-                          <ul className="tx-list">{g.txs.map((t) => row(t))}</ul>
+                          <ul className="tx-list">{g.txs.map((t) => row(t, undefined, g.parts.has(t.id) ? { amount: g.parts.get(t.id)!, categoryId: g.categoryId } : undefined))}</ul>
                         </div>
                       ))}
                     </div>

@@ -48,12 +48,12 @@ const COLS = [
 type ColId = (typeof COLS)[number]['id'];
 const DEFAULT_COLS: ColId[] = ['code', 'name', 'category', 'unitCost', 'shipping', 'totalCost', 'price', 'margin', 'marginPct', 'minPrice', 'maxPrice', 'stock', 'notes'];
 
-export default function Inventory() {
+/** The view comes from the section tabs at the top (Products · Sales report · Investment), like every other page. */
+export default function Inventory({ view = 'products' }: { view?: 'products' | 'report' | 'invest' }) {
   const l = useLedger();
   const qa = useQuickAdd();
   const [margins, setMargins] = usePref('storeMargins');
   const [show, setShow] = usePersisted<Show>('inv.show', 'all');
-  const [view, setView] = usePersisted<'products' | 'report' | 'invest'>('inv.view', 'products');
   const [cols, setCols] = usePersisted<ColId[]>('inv.cols', DEFAULT_COLS);
   const [sort, setSort] = usePersisted<{ by: ColId; desc: boolean }>('inv.sort', { by: 'code', desc: false });
   const [cat, setCat] = useState<string | null>(null);
@@ -139,10 +139,7 @@ export default function Inventory() {
 
   return (
     <div className="fit">
-      <PageHeader title="Inventory" sub={view === 'report' ? 'Sales of your goods: what you sold vs the max suggested price.' : view === 'invest' ? 'Money you put into stock vs what it brought back, per product (SKU).' : 'Click any cell to change it, like in Excel. Costs, margins and price range update by themselves.'}>
-        <div className="segmented" role="group" aria-label="Inventory view">
-          {(['products', 'report', 'invest'] as const).map((v) => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{view === v && <span className="seg-pill" />}{v === 'products' ? 'Products' : v === 'report' ? 'Sales report' : 'Investment'}</button>)}
-        </div>
+      <PageHeader title={view === 'report' ? 'Sales report' : view === 'invest' ? 'Investment' : 'Inventory'} sub={view === 'report' ? 'Sales of your goods: what you sold vs the max suggested price.' : view === 'invest' ? 'Money you put into stock vs what it brought back, per product (SKU).' : 'Click any cell to change it, like in Excel. Costs, margins and price range update by themselves.'}>
         {view === 'products' && <><label className="btn" style={{ cursor: 'pointer' }}><Upload size={15} /> Import Excel
           <input type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
         </label>

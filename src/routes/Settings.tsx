@@ -27,7 +27,7 @@ import { saveCategory } from '../db/repo';
 import { rateForDay } from '../app/fx';
 import { startTour } from '../app/Tour';
 import { ChipGroup } from '../design/components/ChipGroup';
-import { readPersisted, writePersisted } from '../app/persist';
+import { readPersisted, usePersisted, writePersisted } from '../app/persist';
 import { RULES } from '../coach/rules';
 import { reportText } from '../app/report';
 import { lastRepair } from '../db/repo';
@@ -139,6 +139,7 @@ function AppearancePanel() {
         <Row label="Content width" hint="Full uses the whole screen; Centered keeps lines short on very wide monitors.">
           <Segmented<Appearance['width']> label="Content width" value={a.width} onChange={(width) => set({ width })} options={[{ value: 'full', label: 'Full' }, { value: 'wide', label: 'Wide' }, { value: 'centered', label: 'Centered' }]} />
         </Row>
+        <ActivityViewRow />
         <Row label="Density" hint="Compact fits more on screen.">
           <Segmented<Appearance['density']> label="Density" value={a.density} onChange={(density) => set({ density })} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} />
         </Row>
@@ -153,12 +154,22 @@ function AppearancePanel() {
         <Row label="Keyboard hints" hint="Small keycaps next to buttons and chips (N, Enter, 1–9, Ctrl K). The shortcuts work either way.">
           <Segmented<'on' | 'off'> label="Keyboard hints" value={a.keyHints ? 'on' : 'off'} onChange={(v) => set({ keyHints: v === 'on' })} options={[{ value: 'off', label: 'Hide' }, { value: 'on', label: 'Show' }]} />
         </Row>
-        <Row label="Animations" hint="Smooth: slow, soft transitions everywhere. Quick: the same, faster. Off: instant.">
-          <Segmented<Appearance['motion']> label="Animations" value={a.motion} onChange={(motion) => set({ motion })} options={[{ value: 'smooth', label: 'Smooth' }, { value: 'quick', label: 'Quick' }, { value: 'off', label: 'Off' }]} />
+        <Row label="Animations" hint="Smooth: pages, windows and cards glide in everywhere. Quick: the same, faster. Like Windows: follows Windows' 'Animation effects' setting (off there means off here). Off: instant.">
+          <Segmented<Appearance['motion']> label="Animations" value={a.motion} onChange={(motion) => set({ motion })} options={[{ value: 'smooth', label: 'Smooth' }, { value: 'quick', label: 'Quick' }, { value: 'system', label: 'Like Windows' }, { value: 'off', label: 'Off' }]} />
         </Row>
         <p className="small muted" style={{ margin: 0 }}>Appearance is saved on this PC only, so each device can look its best.</p>
       </Section>
     </>
+  );
+}
+
+/** Activity: two columns (spending | money moves) or one plain list. */
+function ActivityViewRow() {
+  const [view, setView] = usePersisted<'columns' | 'list'>('pref.activityView', 'columns');
+  return (
+    <Row label="Activity layout" hint="Two columns: what you spent on the left, income and money moves (debt paid, savings, her money) on the right. One list: every movement by date.">
+      <Segmented<'columns' | 'list'> label="Activity layout" value={view} onChange={setView} options={[{ value: 'columns', label: 'Two columns' }, { value: 'list', label: 'One list' }]} />
+    </Row>
   );
 }
 

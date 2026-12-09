@@ -82,6 +82,22 @@ export async function saveBudget(categoryId: string, month: string, amount: numb
 export async function saveDebt(x: Debt, d = db) {
   return d.transaction('rw', d.debts, d.audit, () => audited(d, 'debts', { ...x, updatedAt: Date.now() }));
 }
+/**
+ * Remove a debt. With `withPayments`, the payments and money received logged against it go too
+ * (their money returns to the accounts it came from); otherwise they stay, unlinked.
+ */
+export async function deleteDebt(id: string, withPayments: boolean, d = db) {
+  return d.transaction('rw', d.debts, d.transactions, d.audit, async () => {
+    const before = await d.debts.get(id);
+    if (!before) return;
+    const linked = (await d.transactions.toArray()).filter((t) => (t.kind === 'debt_payment' || t.kind === 'debt_draw') && t.debtId === id);
+    for (const t of linked) {
+      if (withPayments) { await d.transactions.delete(t.id); await d.audit.add({ at: Date.now(), table: 'transactions', recordId: t.id, action: 'delete', before: t }); }
+    }
+    await d.debts.delete(id);
+    await d.audit.add({ at: Date.now(), table: 'debts', recordId: id, action: 'delete', before });
+  });
+}
 
 /** Create/update a Tasa Cero plan and post any cuotas already due. */
 export async function saveInstallmentPlan(plan: InstallmentPlan, d = db) {

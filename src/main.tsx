@@ -6,6 +6,7 @@ import './app/shell.css';
 import './design/themes.css';
 import '@fontsource-variable/plus-jakarta-sans';
 import './design/studio.css';
+import './design/animations.css';
 import { ThemeProvider } from './app/theme';
 import Shell from './app/Shell';
 import { QuickAddProvider } from './app/QuickAdd';
@@ -54,6 +55,8 @@ const router = createBrowserRouter([
       { path: '/bills', element: <Navigate to="/calendar" replace /> },
       { path: '/calendar', element: lazyEl(<Bills mode="calendar" />) },
       { path: '/inventory', element: page(Inventory) },
+      { path: '/inventory/sales', element: lazyEl(<Inventory view="report" />) },
+      { path: '/inventory/investment', element: lazyEl(<Inventory view="invest" />) },
       { path: '/weak-spots', element: page(WeakSpots) },
       { path: '/reports/card', element: <Navigate to="/reports" replace /> },
       { path: '/reports/history', element: <Navigate to="/reports" replace /> },

@@ -26,7 +26,8 @@ export async function ensureLentAccount(accounts: Account[]): Promise<Account> {
   return saveAccount({ id: newId(), name: LENT_ACCOUNT_NAME, institution: '', type: 'receivable', currency: 'CRC', openingBalance: 0, openingDate: '2000-01-01', isLiquid: false, archived: false, createdAt: now, updatedAt: now });
 }
 
-export function LendingPanel() {
+/** `compact`: a short strip at the bottom of Debts (title and total on one line, loans side by side). */
+export function LendingPanel({ compact }: { compact?: boolean } = {}) {
   const l = useLedger();
   const today = todayISO();
   const [sheet, setSheet] = useState<SheetState>(null);
@@ -40,20 +41,20 @@ export function LendingPanel() {
   const overdue = open.filter((r) => r.overdue);
 
   return (
-    <Glass strong pad={16} className="lend-panel" role="region" aria-label="Money I lent">
+    <Glass strong pad={compact ? 12 : 16} className={`lend-panel${compact ? ' compact' : ''}`} role="region" aria-label="Money I lent">
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <h2 className="card-h" style={{ margin: 0 }}>Money I lent <InfoTip text="Money friends, your girlfriend or family owe you. Lending moves it from your account to 'Money I lent', so it still counts as yours in Wealth and is never spending. When they pay you back, it moves back." /></h2>
         <button className="btn btn-primary btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setSheet({ kind: 'lend' })}><HandCoins size={15} /> Lend money</button>
       </div>
       <div className="lend-total">
         <span className="small muted">Owed to you</span>
-        <b className="money" style={{ fontSize: 26, color: 'var(--income)' }}>{crc(total)}</b>
+        <b className="money" style={{ fontSize: compact ? 18 : 26, color: 'var(--income)' }}>{crc(total)}</b>
         {people.length > 0 && <span className="small muted">by {people.length} {people.length === 1 ? 'person' : 'people'}{overdue.length ? <> · <span style={{ color: 'var(--expense)' }}>{overdue.length} overdue</span></> : ''}</span>}
       </div>
       {people.length > 1 && (
         <div className="lend-people">{people.map((p) => <button key={p.person} type="button" className="lend-chip" onClick={() => setSheet({ kind: 'lend', person: p.person })} title={`Lend ${p.person} more`}><b>{p.person}</b> <span className="money">{crc(p.owed)}</span></button>)}</div>
       )}
-      <div className="scroll-box fill" tabIndex={0} aria-label="Loans" style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
+      <div className={`scroll-box fill${compact ? ' lend-rows-compact' : ''}`} tabIndex={0} aria-label="Loans" style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
         {open.length === 0 && <p className="small muted" style={{ margin: 0 }}>Nobody owes you anything. Use "Lend money" when you lend someone money.</p>}
         {open.map((r) => <LendingRow key={r.lending.id} r={r} onRepay={() => setSheet({ kind: 'repay', s: r })} onEdit={() => setSheet({ kind: 'edit', s: r })} />)}
         {closed.length > 0 && <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }} onClick={() => setShowClosed((x) => !x)}>{showClosed ? 'Hide' : 'Show'} paid back / forgiven ({closed.length})</button>}

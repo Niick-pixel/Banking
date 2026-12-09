@@ -14,7 +14,7 @@ import { debtStatus } from '../domain/ledger';
 import { accelerate, amortize, debtServiceRatio, loanPicture, nextPaymentDate, payoffStrategy, scenarios, selfLoanProgress } from '../domain/debts';
 import { commitmentForMonth } from '../domain/installments';
 import { budgetFor } from '../domain/tracker';
-import { deleteTransaction, newId, saveDebt, saveSelfLoan } from '../db/repo';
+import { deleteDebt, deleteTransaction, newId, saveDebt, saveSelfLoan } from '../db/repo';
 import type { Debt, SelfLoan } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
@@ -31,7 +31,7 @@ export function useAvgIncome() {
   }, [l.flows]);
 }
 
-type SheetState = { kind: 'pay'; debt: Debt } | { kind: 'edit'; debt?: Debt } | { kind: 'confirm'; debt: Debt } | { kind: 'adjust'; debt: Debt; gap: number } | { kind: 'loan'; loan?: SelfLoan } | null;
+type SheetState = { kind: 'pay'; debt: Debt } | { kind: 'edit'; debt?: Debt } | { kind: 'confirm'; debt: Debt } | { kind: 'adjust'; debt: Debt; gap: number } | { kind: 'loan'; loan?: SelfLoan } | { kind: 'delete'; debt: Debt } | null;
 
 export default function Debts() {
   const l = useLedger();
@@ -68,9 +68,8 @@ export default function Debts() {
 
   return (
     <div className="fit">
-      <PageHeader title="Debts" sub="What you owe (loans and cards) on the left, what others owe you on the right.">
+      <PageHeader title="Debts" sub="Credit cards on the left, the money you owe on the right, money you lent at the bottom.">
         <button className="btn" onClick={() => setSheet({ kind: 'loan' })}>+ Self-loan</button>
-        <button className="btn btn-primary" onClick={() => setSheet({ kind: 'edit' })}>+ Debt</button>
       </PageHeader>
 
       <RepairBanner />
@@ -87,18 +86,8 @@ export default function Debts() {
       </div>
 
       <div className="debts-grid fill">
-      <div className="scroll-box debts-left" tabIndex={0} aria-label="What I owe">
+      <div className="scroll-box debts-col" tabIndex={0} aria-label="Credit cards">
         <CardsWidget />
-        {people.map((p) => (
-          <Link key={p.debt.id} to="/people" className="glass person-link" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center', textDecoration: 'none', color: 'inherit' }}>
-            <span style={{ flex: 1 }}><b>{p.name}</b><div className="small muted">You owe {formatMoney(p.owed, 'CRC')}{p.setAside ? ` · ${formatMoney(p.setAside, 'CRC')} set aside` : ''}</div></span>
-            <span style={{ textAlign: 'right' }}><span className="small muted">Still to pay</span><br /><Money amount={p.stillToPay} tone="debt" size={20} weight={750} /></span>
-            <span aria-hidden>›</span>
-          </Link>
-        ))}
-        {active.map((d, i) => isPersonDebt(d) ? null : <DebtCard key={d.id} debt={d} payoff={payoffs[i] ?? null} avgIncome={avgIncome} onSheet={setSheet} />)}
-        {active.length === 0 && <Glass><p className="muted" style={{ margin: 0 }}>No active debts.</p></Glass>}
-
         {strategyDebts.length >= 2 && (
           <Glass strong style={{ display: 'grid', gap: 12 }}>
             <h2 style={{ margin: 0, fontSize: 18 }}>Several debts: which first?</h2>
@@ -112,35 +101,62 @@ export default function Debts() {
             <p className="small muted" style={{ margin: 0 }}>Avalanche always costs the least interest. Snowball clears a debt sooner, which some people find motivating.{cardDebts.length ? ` Credit cards are included with an estimated minimum payment (5% of the balance, at least ₡10,000)${cards.cards.some((c) => c.owed > 0 && c.account.cardAnnualRateBps === undefined) ? '; add each card\'s interest rate (Edit on the card) for a real comparison' : ''}.` : ''}</p>
           </Glass>
         )}
+      </div>
+
+      <div className="scroll-box debts-col" tabIndex={0} aria-label="Money I owe">
+        <div className="debts-col-head">
+          <h2 className="card-h" style={{ margin: 0 }}>Money I owe <InfoTip text="Loans and people you owe. Edit one to change its amount, rate or monthly payment; delete one you added by mistake; mark it paid off when it ends." /></h2>
+          <span className="money" style={{ marginLeft: 'auto', fontWeight: 700, color: 'var(--debt)' }}>{formatMoney(totalOwed, 'CRC')}</span>
+          <button className="btn btn-sm btn-primary" onClick={() => setSheet({ kind: 'edit' })}>+ Debt</button>
+        </div>
+        {people.map((p) => (
+          <Glass key={p.debt.id} pad={16} className="person-link-card">
+            <Link to="/people" className="person-link" style={{ display: 'flex', gap: 12, alignItems: 'center', textDecoration: 'none', color: 'inherit' }}>
+              <span style={{ flex: 1 }}><b>{p.name}</b><div className="small muted">You owe {formatMoney(p.owed, 'CRC')}{p.setAside ? ` · ${formatMoney(p.setAside, 'CRC')} set aside` : ''}</div></span>
+              <span style={{ textAlign: 'right' }}><span className="small muted">Still to pay</span><br /><Money amount={p.stillToPay} tone="debt" size={20} weight={750} /></span>
+              <span aria-hidden>›</span>
+            </Link>
+            <div className="debt-actions">
+              <button className="btn btn-sm btn-ghost" onClick={() => setSheet({ kind: 'edit', debt: p.debt })}>Edit</button>
+              <button className="btn btn-sm btn-ghost" onClick={() => setSheet({ kind: 'delete', debt: p.debt })}>Delete</button>
+            </div>
+          </Glass>
+        ))}
+        {active.map((d, i) => isPersonDebt(d) ? null : <DebtCard key={d.id} debt={d} payoff={payoffs[i] ?? null} avgIncome={avgIncome} onSheet={setSheet} />)}
+        {active.length === 0 && <Glass><p className="muted" style={{ margin: 0 }}>You don't owe anyone. Use "+ Debt" to add a loan.</p></Glass>}
 
         {loans.length > 0 && <Glass strong style={{ display: 'grid', gap: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Self-loans to replenish</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h2 style={{ margin: 0, fontSize: 18 }}>Self-loans to replenish</h2><button className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setSheet({ kind: 'loan' })}>+ Self-loan</button></div>
           <p className="small muted" style={{ margin: 0 }}>Money borrowed from your own savings. Not counted as debt in net worth, because the savings balance already shows it's gone. Deposits in a "Replenish" savings category count toward the oldest open loan first.</p>
-          {loans.length === 0 ? <p className="muted" style={{ margin: 0 }}>None.</p> : (
-            <table className="table"><thead><tr><th>What</th><th className="num">Borrowed</th><th className="num">Put back</th><th className="num">To replenish</th><th>Plan</th><th /></tr></thead>
-              <tbody>{loans.map((p) => (
-                <tr key={p.loan.id}>
-                  <td>{p.loan.description}{p.loan.borrowedOn && <div className="small muted">{formatDateCR(p.loan.borrowedOn)}</div>}</td>
-                  <td className="num">{formatMoney(p.loan.amount, 'CRC')}</td><td className="num">{formatMoney(p.putBack, 'CRC')}</td>
-                  <td className="num">{p.done ? <Pill tone="income">✓ Replenished</Pill> : <b className="money">{formatMoney(p.remaining, 'CRC')}</b>}</td>
-                  <td className="small">{p.loan.plannedSource}{p.loan.plannedDate && ` · ${formatDateCR(p.loan.plannedDate)}`}</td>
-                  <td><button className="btn btn-sm" onClick={() => setSheet({ kind: 'loan', loan: p.loan })}>Edit</button></td>
-                </tr>))}</tbody></table>
-          )}
+          <table className="table"><thead><tr><th>What</th><th className="num">Borrowed</th><th className="num">Put back</th><th className="num">To replenish</th><th>Plan</th><th /></tr></thead>
+            <tbody>{loans.map((p) => (
+              <tr key={p.loan.id}>
+                <td>{p.loan.description}{p.loan.borrowedOn && <div className="small muted">{formatDateCR(p.loan.borrowedOn)}</div>}</td>
+                <td className="num">{formatMoney(p.loan.amount, 'CRC')}</td><td className="num">{formatMoney(p.putBack, 'CRC')}</td>
+                <td className="num">{p.done ? <Pill tone="income">✓ Replenished</Pill> : <b className="money">{formatMoney(p.remaining, 'CRC')}</b>}</td>
+                <td className="small">{p.loan.plannedSource}{p.loan.plannedDate && ` · ${formatDateCR(p.loan.plannedDate)}`}</td>
+                <td><button className="btn btn-sm" onClick={() => setSheet({ kind: 'loan', loan: p.loan })}>Edit</button></td>
+              </tr>))}</tbody></table>
         </Glass>}
 
         {l.debts.some((d) => d.status === 'paid') && (
-          <Glass><b>Paid off</b><ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>{l.debts.filter((d) => d.status === 'paid').map((d) => <li key={d.id}>{d.creditor} · {formatMoney(d.originalAmount, 'CRC')}</li>)}</ul></Glass>
+          <Glass style={{ display: 'grid', gap: 6 }}><b>Paid off</b>
+            {l.debts.filter((d) => d.status === 'paid').map((d) => (
+              <div key={d.id} className="sum-row"><span>{d.creditor}</span><span className="small faint">{formatMoney(d.originalAmount, 'CRC')}</span>
+                <span className="debt-actions"><button className="btn btn-sm btn-ghost" onClick={() => setSheet({ kind: 'edit', debt: d })}>Edit</button><button className="btn btn-sm btn-ghost" onClick={() => setSheet({ kind: 'delete', debt: d })}>Delete</button></span></div>
+            ))}
+          </Glass>
         )}
       </div>
-      <LendingPanel />
       </div>
+      <div className="debts-lent"><LendingPanel compact /></div>
 
-      <Sheet open={!!sheet} onClose={() => setSheet(null)} title={!sheet ? '' : sheet.kind === 'pay' ? `Pay ${sheet.debt.creditor}` : sheet.kind === 'edit' ? (sheet.debt ? 'Edit debt' : 'New debt') : sheet.kind === 'confirm' ? 'Confirm balance' : sheet.kind === 'adjust' ? 'Adjust balance' : sheet.loan ? 'Edit self-loan' : 'New self-loan'}>
+      <Sheet open={!!sheet} onClose={() => setSheet(null)} title={!sheet ? '' : sheet.kind === 'pay' ? `Pay ${sheet.debt.creditor}` : sheet.kind === 'edit' ? (sheet.debt ? 'Edit debt' : 'New debt') : sheet.kind === 'confirm' ? 'Confirm balance' : sheet.kind === 'adjust' ? 'Adjust balance' : sheet.kind === 'delete' ? `Delete ${sheet.debt.creditor}?` : sheet.loan ? 'Edit self-loan' : 'New self-loan'}>
         {sheet?.kind === 'pay' && <PayDebtForm debt={sheet.debt} onDone={() => setSheet(null)} />}
         {sheet?.kind === 'edit' && <DebtForm debt={sheet.debt} onDone={() => setSheet(null)} />}
         {sheet?.kind === 'confirm' && <ConfirmForm debt={sheet.debt} onDone={() => setSheet(null)} />}
         {sheet?.kind === 'adjust' && <AdjustForm debt={sheet.debt} gap={sheet.gap} onDone={() => setSheet(null)} />}
+        {sheet?.kind === 'delete' && <DeleteDebt debt={sheet.debt} onDone={() => setSheet(null)} />}
         {sheet?.kind === 'loan' && <SelfLoanForm loan={sheet.loan} onDone={() => setSheet(null)} />}
       </Sheet>
     </div>
@@ -206,6 +222,7 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
           <button className="btn btn-primary btn-sm" title="Log money you actually sent. It lowers what you owe and takes the money out of your account or fund." onClick={() => onSheet({ kind: 'pay', debt })}>I paid…</button>
           <button className="btn btn-sm" onClick={() => onSheet({ kind: 'confirm', debt })}>Confirm balance</button>
           <button className="btn btn-sm btn-ghost" onClick={() => onSheet({ kind: 'edit', debt })}>Edit</button>
+          <button className="btn btn-sm btn-ghost" onClick={() => onSheet({ kind: 'delete', debt })}>Delete</button>
         </div>
       </div>
 
@@ -272,6 +289,24 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
         </div>
       )}
     </Glass>
+  );
+}
+
+/** Delete a debt, or (kinder to your history) mark it paid off. */
+function DeleteDebt({ debt, onDone }: { debt: Debt; onDone: () => void }) {
+  const l = useLedger();
+  const linked = l.transactions.filter((t) => (t.kind === 'debt_payment' || t.kind === 'debt_draw') && t.debtId === debt.id);
+  const sum = linked.reduce((s0, t) => s0 + (t.kind === 'debt_payment' || t.kind === 'debt_draw' ? t.amount : 0), 0);
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      {linked.length === 0
+        ? <p style={{ margin: 0 }}>Nothing is logged against <b>{debt.creditor}</b>, so deleting it changes no balance.</p>
+        : <p style={{ margin: 0 }}><b>{debt.creditor}</b> has {linked.length} movement(s) logged against it ({formatMoney(sum, 'CRC')}). If the debt really existed and just ended, <b>mark it paid off</b>: it leaves your active debts and its history stays. Delete only a debt added by mistake: its movements go too, and their money returns to the accounts they came from.</p>}
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+        {debt.status !== 'paid' && <button className="btn" onClick={() => void saveDebt({ ...debt, status: 'paid' }).then(onDone)}>Mark paid off</button>}
+        <button className="btn" style={{ color: 'var(--expense)' }} onClick={() => void deleteDebt(debt.id, true).then(onDone)}>{linked.length ? `Delete it and its ${linked.length} movement(s)` : 'Delete'}</button>
+      </div>
+    </div>
   );
 }
 
