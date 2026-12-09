@@ -34,7 +34,8 @@ async function salesCategory(categories: Category[]): Promise<Category> {
 export type Kind = 'expense' | 'income' | 'sale' | 'investment' | 'transfer' | 'savings' | 'debt_payment' | 'card_payment' | 'tasa_cero' | 'person';
 /** Sale of something that isn't in the inventory (a one-off thing you sold). */
 const OTHER = 'other';
-interface Ctx { open: (tx?: Transaction, kind?: Kind, productId?: string) => void }
+export interface Preset { personDir?: 'gave' | 'paid'; debtId?: string }
+interface Ctx { open: (tx?: Transaction, kind?: Kind, productId?: string, preset?: Preset) => void }
 const QuickAddCtx = createContext<Ctx>({ open: () => {} });
 export const useQuickAdd = () => useContext(QuickAddCtx);
 
@@ -58,8 +59,8 @@ export function places(l: Ledger) {
 }
 
 export function QuickAddProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ open: boolean; edit?: Transaction; kind?: Kind; productId?: string; n: number }>({ open: false, n: 0 });
-  const open = useCallback((tx?: Transaction, kind?: Kind, productId?: string) => setState((x) => ({ open: true, edit: tx, kind, productId, n: x.n + 1 })), []);
+  const [state, setState] = useState<{ open: boolean; edit?: Transaction; kind?: Kind; productId?: string; preset?: Preset; n: number }>({ open: false, n: 0 });
+  const open = useCallback((tx?: Transaction, kind?: Kind, productId?: string, preset?: Preset) => setState((x) => ({ open: true, edit: tx, kind, productId, preset, n: x.n + 1 })), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -72,12 +73,12 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
   return (
     <QuickAddCtx.Provider value={{ open }}>
       {children}
-      <QuickAddForm key={state.n} open={state.open} edit={state.edit} startKind={state.kind} startProduct={state.productId} onDone={() => setState((x) => ({ ...x, open: false }))} />
+      <QuickAddForm key={state.n} open={state.open} edit={state.edit} startKind={state.kind} startProduct={state.productId} preset={state.preset} onDone={() => setState((x) => ({ ...x, open: false }))} />
     </QuickAddCtx.Provider>
   );
 }
 
-function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: boolean; edit?: Transaction; startKind?: Kind; startProduct?: string; onDone: () => void }) {
+function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: { open: boolean; edit?: Transaction; startKind?: Kind; startProduct?: string; preset?: Preset; onDone: () => void }) {
   const l = useLedger();
   const plc = useMemo(() => places(l), [l]);
   const spending = plc.find((p) => !p.savings && l.account.get(p.key.split('|')[0]!)?.type === 'checking')?.key ?? plc.find((p) => !p.savings)?.key ?? plc[0]?.key ?? '';
@@ -85,7 +86,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const initKind: Kind = edit?.kind === 'transfer' && edit.tags.includes('card-payment') ? 'card_payment' : edit?.kind === 'income' && (edit.productId || edit.tags.includes('sale')) ? 'sale' : (edit?.kind === 'transfer' || edit?.kind === 'expense') && edit.tags.includes('investment') ? 'investment' : edit?.kind === 'debt_draw' || (edit?.kind === 'debt_payment' && isPersonDebt(l.debts.find((d) => d.id === edit.debtId))) ? 'person' : edit && edit.kind !== 'adjustment' ? edit.kind : startKind ?? (startProduct ? 'sale' : 'expense');
   const [kind, setKind] = useState<Kind>(initKind);
   // Her money (anyone you owe personally): she gave you money (you owe more) or you paid her back (you owe less).
-  const [personDir, setPersonDir] = useState<'gave' | 'paid' | ''>(edit?.kind === 'debt_draw' ? 'gave' : initKind === 'person' ? 'paid' : '');
+  const [personDir, setPersonDir] = useState<'gave' | 'paid' | ''>(edit?.kind === 'debt_draw' ? 'gave' : edit && initKind === 'person' ? 'paid' : preset?.personDir ?? '');
   // A new movement starts with nothing chosen: the kind decides what the rest asks, so the rest waits for it.
   const [kindSet, setKindSet] = useState(!!edit || !!startKind || !!startProduct);
   const pickKind = (v: Kind) => { setKindSet(true); setKind(v); };
@@ -128,7 +129,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, onDone }: { open: b
   const [invQty, setInvQty] = useState(edit?.tags.includes('investment') ? edit.qty ?? 1 : 1);
   const invCats = l.categories.filter((c) => c.group === 'Investment' && !c.archived);
   const [qty, setQty] = useState(edit?.qty ?? 1);
-  const [debtId, setDebtId] = useState(edit?.kind === 'debt_payment' || edit?.kind === 'debt_draw' ? edit.debtId : '');
+  const [debtId, setDebtId] = useState(edit?.kind === 'debt_payment' || edit?.kind === 'debt_draw' ? edit.debtId : preset?.debtId ?? '');
   const [error, setError] = useState('');
   const [flash, setFlash] = useState(false);
   const [months, setMonths] = useState(6);

@@ -49,7 +49,7 @@ export function cardsSummary(accounts: Account[], balances: Map<string, AccountB
 // ── Card payments logged as spending ───────────────────────────────────────
 
 /** A category meant for paying a card ("Credit card payment", "Pago de tarjeta"). */
-export const isCardPaymentCategory = (c?: CatT) => !!c && /(credit\s*)?card\s*payment|pago.*tarjeta|tarjeta.*pago/i.test(c.name);
+export const isCardPaymentCategory = (c?: Pick<CatT, 'name'>) => !!c && /(credit\s*)?card\s*payment|pago.*tarjeta|tarjeta.*pago/i.test(c.name);
 /** Words people use for a card payment in the description. */
 const PAY_WORDS = /(card|tarjeta).*(payment|pago)|(min(imum|\.)?|late|full|total)\s*payment|pago\s*(m[ií]nimo|de contado|total|tarjeta)|abono/i;
 

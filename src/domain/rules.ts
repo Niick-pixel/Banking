@@ -18,7 +18,8 @@
  *   stock          bought stock to resell                           → Money moves: resale investment
  *   correction     a balance fix                                    → nothing
  */
-import type { Account, Debt, ExchangeRate, Transaction } from './schemas';
+import type { Account, Category, Debt, ExchangeRate, Transaction } from './schemas';
+import { isCardPaymentCategory } from './cards';
 import { legs, type FlowContext } from './ledger';
 import { monthKey, type MonthKey } from '../lib/dates';
 
@@ -39,6 +40,7 @@ export const TYPE_LABEL: Record<MoveType, string> = {
 export interface RuleContext {
   account: (id: string) => Pick<Account, 'type'> | undefined;
   debt: (id: string) => Pick<Debt, 'kind'> | undefined;
+  category?: (id: string) => { name: string } | undefined;
 }
 
 /** Someone you owe personally (family, your girlfriend): their money is "person", never a bank loan. */
@@ -53,6 +55,8 @@ export function classify(tx: Transaction, ctx: RuleContext): MoveType {
     case 'expense':
       if (tx.tags.includes('investment')) return 'stock';
       if (tx.tags.includes('card-charge')) return 'cost_of_debt';
+      // "Credit card payment" paid from your own account (not charged on a card): paying a card, not spending.
+      if (tx.categoryId && !tx.splits?.length && type(tx.from.accountId) !== 'credit_card' && isCardPaymentCategory(ctx.category?.(tx.categoryId))) return 'card_payment';
       return 'spent';
     case 'transfer': {
       if (tx.tags.includes('investment')) return 'stock';
@@ -102,9 +106,10 @@ export function makeToCRC(rates: Pick<ExchangeRate, 'date' | 'sell'>[]) {
  * The context every total is computed with: account types, debt kinds, dollar conversion and the accounts
  * (for the card rule). Build it once from the data; every screen and export uses the same one.
  */
-export function flowContextFor(data: { accounts: Account[]; debts?: Pick<Debt, 'id' | 'kind'>[]; rates?: Pick<ExchangeRate, 'date' | 'sell'>[]; transactions: Transaction[] }): FlowContext {
+export function flowContextFor(data: { accounts: Account[]; categories?: Pick<Category, 'id' | 'name'>[]; debts?: Pick<Debt, 'id' | 'kind'>[]; rates?: Pick<ExchangeRate, 'date' | 'sell'>[]; transactions: Transaction[] }): FlowContext {
   const acc = new Map(data.accounts.map((a) => [a.id, a]));
   const debt = new Map((data.debts ?? []).map((d) => [d.id, d.kind]));
+  const catName = new Map((data.categories ?? []).map((c) => [c.id, c.name]));
   const { toCRC } = makeToCRC(data.rates ?? []);
   return {
     accountType: (id) => acc.get(id)?.type,
@@ -112,6 +117,7 @@ export function flowContextFor(data: { accounts: Account[]; debts?: Pick<Debt, '
     toBase: (amount, tx, currency) => toCRC(amount, tx, currency),
     accounts: data.accounts,
     allTransactions: data.transactions,
+    categoryName: (id) => catName.get(id),
   };
 }
 
@@ -120,6 +126,7 @@ export function ruleContextOf(ctx: FlowContext): RuleContext {
   return {
     account: (id) => { const type = ctx.accountType(id); return type ? { type } : undefined; },
     debt: (id) => { const kind = ctx.debtKind?.(id); return kind ? { kind } : undefined; },
+    category: (id) => { const name = ctx.categoryName?.(id); return name ? { name } : undefined; },
   };
 }
 
@@ -149,6 +156,18 @@ export interface CardMonth {
   owedEnd: number;
 }
 
+/** A card today: what's owed, how much of it is old debt (past due, charging interest), and what's due next. */
+export interface CardNow {
+  cardId: string;
+  owed: number;
+  /** Past its due date today (includes what you owed before tracking the card). */
+  old: number;
+  /** Recent purchases not yet due. */
+  recent: number;
+  /** The next due date with something owed on it, and how much falls due then (old debt is due already). */
+  nextDue?: { date: string; amount: number };
+}
+
 /** When a month's purchases are due: the card's due day (default the 21st) of the next month. */
 export function dueDateOf(month: MonthKey, dueDay = 21): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
@@ -166,11 +185,12 @@ export function dueDateOf(month: MonthKey, dueDay = 21): string {
  * So each payment splits into the part that paid old debt and the part that paid recent purchases.
  * Amounts are in the card's own currency.
  */
-export function cardDebtSplit(accounts: Pick<Account, 'id' | 'type' | 'openingBalance' | 'openingDate' | 'cardDueDay'>[], txs: Transaction[]): { byTx: Map<string, CardPaymentSplit>; months: CardMonth[] } {
+export function cardDebtSplit(accounts: Pick<Account, 'id' | 'type' | 'openingBalance' | 'openingDate' | 'cardDueDay'>[], txs: Transaction[], today?: string): { byTx: Map<string, CardPaymentSplit>; months: CardMonth[]; now: Map<string, CardNow> } {
   const byTx = new Map<string, CardPaymentSplit>();
   const months: CardMonth[] = [];
+  const now = new Map<string, CardNow>();
   const cards = accounts.filter((a) => a.type === 'credit_card');
-  if (!cards.length) return { byTx, months };
+  if (!cards.length) return { byTx, months, now };
   const sorted = [...txs].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
   for (const card of cards) {
     const dueDay = card.cardDueDay ?? 21;
@@ -231,6 +251,12 @@ export function cardDebtSplit(accounts: Pick<Account, 'id' | 'type' | 'openingBa
       }
     }
     close();
+    if (today) {
+      const o = Math.max(0, owed());
+      const old = Math.min(o, oldOn(today));
+      const next = buckets.find((b) => !isOld(b, today) && b.amount > 0);
+      now.set(card.id, { cardId: card.id, owed: o, old, recent: Math.max(0, o - old), nextDue: next ? { date: next.due, amount: next.amount } : undefined });
+    }
   }
-  return { byTx, months };
+  return { byTx, months, now };
 }

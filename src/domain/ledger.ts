@@ -108,6 +108,8 @@ export interface MonthFlow {
   loanDrawn: number;
   /** OLD DEBT PAID: card old debt + bank-loan principal (people not included; they're `peoplePaid`). */
   oldDebtPaid: number;
+  /** Card payments logged as expenses to a card the app doesn't follow (part of cardPaidPreApp). */
+  cardPaidUntracked: number;
   /** Lent out (+) and paid back to you (−), net. */
   lentNet: number;
   /** Everything paid on loans (principal + interest). */
@@ -141,6 +143,8 @@ export interface FlowContext {
   accounts?: Pick<Account, 'id' | 'type' | 'currency' | 'openingBalance' | 'openingDate' | 'cardDueDay'>[];
   /** The movements the card rule sees (all of them); defaults to the ones being summed. */
   allTransactions?: Transaction[];
+  /** Category names: an expense under "Credit card payment" paid from your account is a card payment. */
+  categoryName?: (categoryId: string) => string | undefined;
 }
 
 export function isSavingsPlace(side: Side, ctx: FlowContext): boolean {
@@ -152,7 +156,7 @@ export function isSavingsPlace(side: Side, ctx: FlowContext): boolean {
 export function emptyFlow(month: MonthKey): MonthFlow {
   return {
     month, income: 0, expenses: 0, costOfDebt: 0, interestPaid: 0, cardPaid: 0, cardPaidOld: 0, cardPaidPreApp: 0,
-    loanPaid: 0, peoplePaid: 0, peopleReceived: 0, loanDrawn: 0, oldDebtPaid: 0, lentNet: 0, debtService: 0,
+    loanPaid: 0, peoplePaid: 0, peopleReceived: 0, loanDrawn: 0, oldDebtPaid: 0, cardPaidUntracked: 0, lentNet: 0, debtService: 0,
     saved: 0, paidFromSavings: 0, invested: 0, byCategory: new Map(), unconverted: 0, net: 0, freeCash: 0,
   };
 }
@@ -179,7 +183,11 @@ export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey
       const a = base(p.amount);
       const cat = p.key.startsWith('cat:') && p.key !== 'cat:uncategorized' ? p.key.slice(4) : undefined;
       if (p.book === 'income') { f.income -= a; addCat(f, cat, -a); }
-      else if (p.book === 'expense') {
+      else if (p.book === 'expense' && type === 'card_payment') {
+        // Logged as an expense from your account to a card the app doesn't follow (old workbook rows):
+        // paying card debt, never living costs. Its purchases were never logged, so it is all old debt.
+        f.cardPaid += a; f.cardPaidOld += a; f.cardPaidPreApp += a; f.cardPaidUntracked += a; addCat(f, cat, a);
+      } else if (p.book === 'expense') {
         f.expenses += a; addCat(f, cat, a);
         if (tx.kind === 'debt_payment') { f.interestPaid += a; f.debtService += a; f.costOfDebt += a; }
         else if (type === 'cost_of_debt') f.costOfDebt += a;

@@ -20,6 +20,7 @@ const dueText = (c: CardStatus) => (c.daysToDue === undefined ? 'no due day set'
 
 export function CardsWidget({ compact }: { compact?: boolean }) {
   const s = useCards();
+  const l = useLedger();
   const [pay, setPay] = useState<CardStatus | null>(null);
   const [edit, setEdit] = useState<Account | null>(null);
   if (!s.cards.length) {
@@ -50,6 +51,12 @@ export function CardsWidget({ compact }: { compact?: boolean }) {
               <b className="money">{formatMoney(c.owed, c.account.currency)}</b>
             </div>
             <div className="bar" aria-hidden><span style={{ width: `${(c.limit ? Math.min(1, c.utilization!) : c.owed / max) * 100}%`, background: c.utilization !== undefined && c.utilization > 0.7 ? 'var(--expense)' : 'var(--debt)' }} /></div>
+            {(() => { const n = l.cards.now.get(c.account.id); return n && n.owed > 0 ? (
+              <div className="card-split small" aria-label="What you owe, split">
+                <span title="Past its due date: this is what charges interest. Payments pay it first."><i className="dot old" />Old debt <b className="money">{formatMoney(n.old, c.account.currency)}</b></span>
+                <span><i className="dot new" />Recent purchases <b className="money">{formatMoney(n.recent, c.account.currency)}</b>{n.nextDue ? <span className="faint"> · due {formatDateCR(n.nextDue.date).slice(0, 5)}</span> : null}</span>
+              </div>
+            ) : null; })()}
             <div className="card-row-sub small">
               <span className="muted">{dueText(c)}{c.limit ? ` · ${Math.round(c.utilization! * 100)}% of ${formatMoney(c.limit, c.account.currency, { decimals: 0 })}` : ''}{c.lastCheckIn ? ` · checked ${formatDateCR(c.lastCheckIn).slice(0, 5)}` : ''}</span>
               {!compact && <span style={{ display: 'flex', gap: 6 }}>

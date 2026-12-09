@@ -13,6 +13,11 @@ import { formatMoney, type Minor } from '../lib/money';
 import { StartFresh } from './Accounts';
 import { usePersisted, usePersistedSet } from '../app/persist';
 import { ChipGroup } from '../design/components/ChipGroup';
+import { averageLiving } from '../domain/ledger';
+import { ruleContextOf, TYPE_LABEL, type MoveType } from '../domain/rules';
+import { activityMonth, MOVE_ORDER } from '../domain/views';
+
+const MOVE_TITLE: Record<MoveType, string> = { ...TYPE_LABEL, card_payment: 'Card payments', loan: 'Loans', person: 'Her money', lent: 'Money I lent', saved: 'Savings', between: 'Between my accounts', stock: 'Stock to resell' };
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthLabel = (mk: string) => `${MONTH_NAMES[Number(mk.slice(5)) - 1]} ${mk.slice(0, 4)}`;
@@ -38,6 +43,9 @@ export default function Transactions() {
   const cat = params.get('cat') ?? catSaved;
   const [collapsed, toggleMonth] = usePersistedSet('tx.collapsed');
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [view, setView] = usePersisted<'columns' | 'list'>('tx.view', 'columns');
+  const rctx = useMemo(() => ruleContextOf(l.flowCtx), [l.flowCtx]);
+  const toBase = (t: Transaction) => { const a = t.kind === 'adjustment' ? t.signedAmount : t.amount; return l.flowCtx.toBase?.(a, t) ?? a; };
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
 
   const filtered = useMemo(() => l.transactions.filter((t) => {
@@ -127,9 +135,37 @@ export default function Transactions() {
 
   const placeName = (s: { accountId: string; potId?: string }) => `${l.account.get(s.accountId)?.name ?? '?'}${s.potId ? ` · ${l.pot.get(s.potId)?.name ?? ''}` : ''}`;
 
+  const row = (t: Transaction, old?: number) => {
+                    const c = 'categoryId' in t && t.categoryId ? l.category.get(t.categoryId) : undefined;
+                    const amt = t.kind === 'adjustment' ? t.signedAmount : t.amount;
+                    const tone = t.kind === 'income' ? 'income' : t.kind === 'savings' ? 'savings' : t.kind === 'transfer' ? 'neutral' : t.kind === 'debt_payment' ? 'debt' : 'expense';
+                    const where = t.kind === 'transfer' || t.kind === 'savings' ? `${placeName(t.from)} → ${placeName(t.to)}`
+                      : t.kind === 'income' || t.kind === 'debt_draw' ? placeName(t.to) : t.kind === 'adjustment' ? placeName(t.side) : placeName(t.from);
+                    return (
+                      <li key={t.id} className="tx-row">
+                        <input type="checkbox" aria-label={`Select ${t.description || c?.name}`} checked={selected.has(t.id)} onChange={() => toggleSel(t.id)} />
+                        <button className="tx-main" onClick={() => qa.open(t)}>
+                          <span className="tx-desc">{t.description || c?.name || KIND_LABEL[t.kind]}</span>
+                          <span className="tx-meta small muted">
+                            {formatDateCR(t.date)}{t.dateEstimated && <span title="No date in the workbook: placed on the last day of the month"> · est.</span>}
+                            {' · '}{c?.name ?? KIND_LABEL[t.kind]}{' · '}{where}
+                            {t.kind === 'debt_payment' && <> · {l.debts.find((d) => d.id === t.debtId)?.creditor}</>}
+                            {t.fx && <> · <span title={`${t.fx.source === 'BCCR' ? 'BCCR' : t.fx.source === 'market' ? 'Market' : 'Your'} rate of ${formatDateCR(t.fx.rateDate)}`}>{formatMoney(t.fx.amount as Minor, 'USD')} @ ₡{(t.fx.rate / 100).toFixed(2)}</span></>}
+                          </span>
+                        </button>
+                        {t.tags.includes('tasa-cero') && <Pill tone="debt">Tasa 0</Pill>}
+                        {old ? <Pill tone="debt" >old debt {formatMoney(old, 'CRC', { decimals: 0 })}</Pill> : null}
+                        {t.tags.includes('migrated-summary') && <Pill>summary</Pill>}
+                        <span className="tx-amt"><Money amount={amt} tone={tone} signed={t.kind === 'income'} /></span>
+                        <button className="btn btn-ghost btn-sm" aria-label="Delete" onClick={() => void del(t)}>✕</button>
+                      </li>
+                    );
+  };
+
   return (
     <div className="fit">
       <PageHeader title="Transactions" sub={`${filtered.length} of ${l.transactions.length} movements`}>
+        <ChipGroup<'columns' | 'list'> inline compact size="sm" label="View" value={view} onChange={(v) => v && setView(v)} options={[{ value: 'columns', label: 'Two columns' }, { value: 'list', label: 'List' }]} />
         <button className="btn btn-primary" onClick={() => qa.open()}>+ Add <kbd className="small" style={{ opacity: .7 }}>N</kbd></button>
       </PageHeader>
       <BankInbox />
@@ -188,45 +224,67 @@ export default function Transactions() {
                 <span className="chev" aria-hidden>{open ? '▾' : '▸'}</span>
                 <span style={{ fontWeight: 700, fontSize: 17 }}>{monthLabel(mk)}</span>
                 <span className="n">n {txs.length}</span>
-                {f && (
-                  <span className="month-totals">
-                    <span>In <Money amount={f.income} tone="income" /></span>
-                    <span>Out <Money amount={f.expenses} tone="expense" /></span>
-                    <span>Saved <Money amount={f.saved} tone="savings" /></span>
-                    <span>Free <Money amount={f.freeCash} tone="auto" /></span>
-                  </span>
-                )}
+                {f && (() => {
+                  const avg = averageLiving(l.flows, mk);
+                  const herChange = f.peopleReceived - f.peoplePaid;
+                  return (
+                    <span className="month-totals">
+                      <span>Income <Money amount={f.income} tone="income" /></span>
+                      <span title={avg ? `Your average of the 3 months before: ${formatMoney(avg, 'CRC')}` : undefined}>Living costs <Money amount={f.expenses} tone="expense" />{avg > 0 && <span className={`vs ${f.expenses > avg ? 'up' : 'down'}`}> {f.expenses > avg ? '▲' : '▼'}{Math.abs(Math.round(((f.expenses - avg) / avg) * 100))}% vs avg</span>}</span>
+                      {f.oldDebtPaid > 0 && <span>Old debt paid <Money amount={f.oldDebtPaid} tone="debt" /></span>}
+                      {f.saved !== 0 && <span>Saved <Money amount={f.saved} tone="savings" /></span>}
+                      {herChange !== 0 && <span>Owed to her {herChange > 0 ? '+' : '−'}<Money amount={Math.abs(herChange)} tone="debt" /></span>}
+                      <span>Free <Money amount={f.freeCash} tone="auto" /></span>
+                    </span>
+                  );
+                })()}
               </button>
               </div>
-              {open && (
-                <ul className="tx-list">
-                  {txs.map((t) => {
-                    const c = 'categoryId' in t && t.categoryId ? l.category.get(t.categoryId) : undefined;
-                    const amt = t.kind === 'adjustment' ? t.signedAmount : t.amount;
-                    const tone = t.kind === 'income' ? 'income' : t.kind === 'savings' ? 'savings' : t.kind === 'transfer' ? 'neutral' : t.kind === 'debt_payment' ? 'debt' : 'expense';
-                    const where = t.kind === 'transfer' || t.kind === 'savings' ? `${placeName(t.from)} → ${placeName(t.to)}`
-                      : t.kind === 'income' || t.kind === 'debt_draw' ? placeName(t.to) : t.kind === 'adjustment' ? placeName(t.side) : placeName(t.from);
-                    return (
-                      <li key={t.id} className="tx-row">
-                        <input type="checkbox" aria-label={`Select ${t.description || c?.name}`} checked={selected.has(t.id)} onChange={() => toggleSel(t.id)} />
-                        <button className="tx-main" onClick={() => qa.open(t)}>
-                          <span className="tx-desc">{t.description || c?.name || KIND_LABEL[t.kind]}</span>
-                          <span className="tx-meta small muted">
-                            {formatDateCR(t.date)}{t.dateEstimated && <span title="No date in the workbook: placed on the last day of the month"> · est.</span>}
-                            {' · '}{c?.name ?? KIND_LABEL[t.kind]}{' · '}{where}
-                            {t.kind === 'debt_payment' && <> · {l.debts.find((d) => d.id === t.debtId)?.creditor}</>}
-                            {t.fx && <> · <span title={`${t.fx.source === 'BCCR' ? 'BCCR' : t.fx.source === 'market' ? 'Market' : 'Your'} rate of ${formatDateCR(t.fx.rateDate)}`}>{formatMoney(t.fx.amount as Minor, 'USD')} @ ₡{(t.fx.rate / 100).toFixed(2)}</span></>}
-                          </span>
-                        </button>
-                        {t.tags.includes('tasa-cero') && <Pill tone="debt">Tasa 0</Pill>}
-                        {t.tags.includes('migrated-summary') && <Pill>summary</Pill>}
-                        <span className="tx-amt"><Money amount={amt} tone={tone} signed={t.kind === 'income'} /></span>
-                        <button className="btn btn-ghost btn-sm" aria-label="Delete" onClick={() => void del(t)}>✕</button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              {open && (view === 'list' ? (
+                <ul className="tx-list">{txs.map((t) => row(t))}</ul>
+              ) : (() => {
+                const am = activityMonth(txs, rctx, l.cards.byTx, toBase);
+                const moveGroups = MOVE_ORDER.map((type) => ({ type, rows: am.moves.filter((m) => m.type === type) })).filter((g) => g.rows.length);
+                return (
+                  <div className="act-cols">
+                    <div className="act-col" aria-label="Living costs">
+                      <div className="act-col-head"><b>Living costs</b><span className="small faint">what you spent: purchases, bills, card interest</span><Money amount={am.livingTotal} tone="expense" /></div>
+                      {am.living.length === 0 && <p className="small muted act-empty">No spending.</p>}
+                      {am.living.map((g) => (
+                        <div key={g.categoryId} className="act-group">
+                          <div className="act-group-head"><span>{l.category.get(g.categoryId)?.name ?? 'No category'}</span><span className="small faint">n {g.txs.length}</span><Money amount={g.total} /></div>
+                          <ul className="tx-list">{g.txs.map((t) => row(t))}</ul>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="act-col" aria-label="Income and money moves">
+                      {am.income.length > 0 && (
+                        <div className="act-group">
+                          <div className="act-col-head"><b>Money in</b><Money amount={am.income.reduce((x, m) => x + m.amount, 0)} tone="income" /></div>
+                          <ul className="tx-list">{am.income.map((m) => row(m.tx))}</ul>
+                        </div>
+                      )}
+                      <div className="act-col-head"><b>Money moves</b><span className="small faint">not spending: debt paid, her money, savings, transfers</span></div>
+                      {moveGroups.length === 0 && <p className="small muted act-empty">No money moves.</p>}
+                      {moveGroups.map((g) => {
+                        const old = g.rows.reduce((x, m) => x + (m.old ?? 0), 0);
+                        return (
+                          <div key={g.type} className="act-group">
+                            <div className="act-group-head"><span>{MOVE_TITLE[g.type]}</span>{g.type === 'card_payment' && old > 0 && <span className="small" style={{ color: 'var(--debt)' }}>{formatMoney(old, 'CRC')} paid old debt</span>}<Money amount={g.rows.reduce((x, m) => x + m.amount, 0)} /></div>
+                            <ul className="tx-list">{g.rows.map((m) => row(m.tx, m.old))}</ul>
+                          </div>
+                        );
+                      })}
+                      {am.corrections.length > 0 && (
+                        <div className="act-group">
+                          <div className="act-group-head"><span>Corrections</span><span className="small faint">balance fixes, not counted</span></div>
+                          <ul className="tx-list">{am.corrections.map((t) => row(t))}</ul>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })())}
             </section>
           );
         })}

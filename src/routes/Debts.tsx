@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom';
+import { peopleSummary } from '../domain/people';
+import { isPersonDebt } from '../domain/rules';
 import { useMemo, useState } from 'react';
 import { DebtHistory, DebtStrayFix, LoanPictureCard } from './DebtMoney';
 import { useLedger } from '../app/data';
@@ -37,6 +40,7 @@ export default function Debts() {
   const [budgetRaw, setBudgetRaw] = useState('');
 
   const cards = useCards();
+  const people = peopleSummary(l.debts, l.transactions, l.pots, l.balances);
   const active = l.debts.filter((d) => d.status !== 'paid');
   const status = new Map(l.debts.map((d) => [d.id, debtStatus(d, l.transactions)]));
   const totalOwed = active.reduce((s, d) => s + Math.max(0, status.get(d.id)!.balance), 0);
@@ -83,7 +87,14 @@ export default function Debts() {
       <div className="debts-grid fill">
       <div className="scroll-box debts-left" tabIndex={0} aria-label="What I owe">
         <CardsWidget />
-        {active.map((d, i) => <DebtCard key={d.id} debt={d} payoff={payoffs[i] ?? null} avgIncome={avgIncome} onSheet={setSheet} />)}
+        {people.map((p) => (
+          <Link key={p.debt.id} to="/people" className="glass person-link" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center', textDecoration: 'none', color: 'inherit' }}>
+            <span style={{ flex: 1 }}><b>{p.name}</b><div className="small muted">You owe {formatMoney(p.owed, 'CRC')}{p.setAside ? ` · ${formatMoney(p.setAside, 'CRC')} set aside` : ''}</div></span>
+            <span style={{ textAlign: 'right' }}><span className="small muted">Still to pay</span><br /><Money amount={p.stillToPay} tone="debt" size={20} weight={750} /></span>
+            <span aria-hidden>›</span>
+          </Link>
+        ))}
+        {active.map((d, i) => isPersonDebt(d) ? null : <DebtCard key={d.id} debt={d} payoff={payoffs[i] ?? null} avgIncome={avgIncome} onSheet={setSheet} />)}
         {active.length === 0 && <Glass><p className="muted" style={{ margin: 0 }}>No active debts.</p></Glass>}
 
         {strategyDebts.length >= 2 && (

@@ -5,6 +5,7 @@
  *   3. Upcoming bills (14 days) + spending by category against budget
  */
 import { useMemo, useState } from 'react';
+import { useWhereMoney } from './WhereMoney';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CreditCard, FileText, Landmark, Lightbulb, PiggyBank, Repeat, ShoppingBag, Trophy, Wallet, Flame, Info, ListChecks } from 'lucide-react';
@@ -38,6 +39,7 @@ const crc = (v: number) => formatMoney(v, 'CRC', { decimals: 0 });
 
 export default function Dashboard() {
   const l = useLedger();
+  const where = useWhereMoney();
   const coach = useCoach();
   const nav = useNavigate();
   const today = todayISO();
@@ -173,7 +175,7 @@ export default function Dashboard() {
           <Link to="/net-worth" className="h-tile t1">
             <span className="t-top">Available now<span className="t-ico"><Wallet size={15} aria-hidden /></span></span>
             <span className="t-val">{crc(liquid)}</span>
-            <span className="t-foot">{run ? <><span className="chip-w">{shortMoney(run.safe.value)}</span> safe to spend until {dm(run.safe.until)}</> : 'in liquid accounts'}</span>
+            <span className="t-foot">{run ? <><span className="chip-w">{shortMoney(run.safe.value)}</span> safe to spend until {dm(run.safe.until)}</> : 'in liquid accounts'}{where.total.hers > 0 && <> · {shortMoney(where.total.hers)} is hers</>}</span>
           </Link>
           <Link to="/reports" className="h-tile t2">
             <span className="t-top">Spent in {MN[month - 1]}<span className="t-ico"><Flame size={15} aria-hidden /></span></span>
