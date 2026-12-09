@@ -8,7 +8,8 @@ import type { Account, Pot, Transaction } from './schemas';
 import type { AccountBalance } from './ledger';
 import { classify, COLUMN, type CardPaymentSplit, type MoveType, type RuleContext } from './rules';
 
-export interface LivingGroup { categoryId: string; total: number; txs: Transaction[] }
+/** `parts`: for a purchase split over several categories, the part that belongs to this group (by tx id). */
+export interface LivingGroup { categoryId: string; total: number; txs: Transaction[]; parts: Map<string, number> }
 export interface MoveRow { tx: Transaction; type: MoveType; amount: number; /** For card payments: the part that paid old debt. */ old?: number }
 export interface ActivityMonth {
   income: MoveRow[];
@@ -26,9 +27,10 @@ export interface ActivityMonth {
 export function activityMonth(txs: Transaction[], ctx: RuleContext, split: Map<string, CardPaymentSplit>, toBase: (t: Transaction) => number): ActivityMonth {
   const income: MoveRow[] = [], moves: MoveRow[] = [], corrections: Transaction[] = [];
   const groups = new Map<string, LivingGroup>();
-  const add = (cat: string, t: Transaction, amt: number) => {
-    const g = groups.get(cat) ?? { categoryId: cat, total: 0, txs: [] };
+  const add = (cat: string, t: Transaction, amt: number, part = false) => {
+    const g = groups.get(cat) ?? { categoryId: cat, total: 0, txs: [], parts: new Map<string, number>() };
     g.total += amt; if (!g.txs.includes(t)) g.txs.push(t);
+    if (part) g.parts.set(t.id, (g.parts.get(t.id) ?? 0) + amt);
     groups.set(cat, g);
   };
   for (const t of txs) {
@@ -40,9 +42,9 @@ export function activityMonth(txs: Transaction[], ctx: RuleContext, split: Map<s
     if (col === 'living') {
       if (t.kind === 'expense' && t.splits?.length) {
         const whole = t.amount || 1;
-        for (const s of t.splits) add(s.categoryId, t, Math.round((amt * s.amount) / whole));
+        for (const s of t.splits) add(s.categoryId, t, Math.round((amt * s.amount) / whole), true);
         const rest = t.amount - t.splits.reduce((a, s) => a + s.amount, 0);
-        if (rest > 0) add(t.categoryId ?? '', t, Math.round((amt * rest) / whole));
+        if (rest > 0) add(t.categoryId ?? '', t, Math.round((amt * rest) / whole), true);
       } else add(('categoryId' in t && t.categoryId) || '', t, amt);
       continue;
     }

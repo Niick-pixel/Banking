@@ -16,6 +16,20 @@ const pots: Pot[] = [
   { id: 'trip', accountId: 'savings', name: 'Trip', owner: 'mine', purpose: '', archived: false, createdAt: 0, updatedAt: 0 },
 ];
 
+describe('Activity: a purchase split over categories', () => {
+  it('each category group carries only its part, and the parts add up to the purchase', () => {
+    const t = tx({ id: 'ps', kind: 'expense', date: '2026-12-06', from: V, amount: crc(88_373), categoryId: 'groc',
+      splits: [{ categoryId: 'subs', amount: crc(20_035) }, { categoryId: 'junk', amount: crc(8_695) }] });
+    const ctx = flowContextFor({ accounts, debts: [], transactions: [t] });
+    const a = activityMonth([t], ruleContextOf(ctx), new Map(), (x) => (x.kind === 'adjustment' ? x.signedAmount : x.amount));
+    const part = (c: string) => a.living.find((g) => g.categoryId === c)!.parts.get('ps');
+    expect(part('groc')).toBe(crc(59_643));
+    expect(part('subs')).toBe(crc(20_035));
+    expect(part('junk')).toBe(crc(8_695));
+    expect(a.livingTotal).toBe(crc(88_373));
+  });
+});
+
 describe('Activity: two columns', () => {
   const txs = [
     tx({ id: 'food', kind: 'expense', date: '2026-11-03', from: V, amount: crc(20_000), categoryId: 'food' }),

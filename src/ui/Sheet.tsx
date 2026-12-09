@@ -42,9 +42,9 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
           <motion.div
             ref={ref} role="dialog" aria-modal="true" aria-label={title}
             className={`panel sheet ${wide || xl ? 'sheet-wide' : ''} ${xl ? 'sheet-xl' : ''}`}
-            initial={rm ? { opacity: 0 } : { y: 10, opacity: 0 }}
-            animate={{ y: 0, opacity: 1, transition: rm ? { duration: 0.1 } : SPRING.soft }}
-            exit={rm ? { opacity: 0 } : { y: -6, opacity: 0, transition: { duration: 0.14 } }}
+            initial={rm ? { opacity: 0 } : { y: 28, scale: 0.96, opacity: 0 }}
+            animate={{ y: 0, scale: 1, opacity: 1, transition: rm ? { duration: 0.1 } : SPRING.soft }}
+            exit={rm ? { opacity: 0 } : { y: 16, scale: 0.97, opacity: 0, transition: { duration: 0.18 } }}
           >
             <div className="sheet-head">
               <h2>{title}</h2>

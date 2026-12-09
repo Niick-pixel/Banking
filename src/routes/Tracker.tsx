@@ -396,7 +396,7 @@ function Plans() {
     { key: 'old', title: 'Old card debt', done: f?.cardPaidOld ?? 0, target: (f?.cardPaidOld ?? 0) + oldLeft, to2: `/transactions?month=${cur}&old=1`, note: oldLeft ? `${formatMoney(oldLeft, 'CRC')} still past due on your cards: it charges interest, pay it first.` : cardsNow.length ? 'No old debt on your cards. 🎉' : (f?.cardPaidOld ?? 0) > 0 ? 'Paid this month to cards the app doesn’t follow yet. Add your cards (Debts & cards → Balance check-in) to see what’s left.' : 'No cards tracked yet: add them in Debts & cards → Balance check-in.', to: '/debts', tone: 'var(--expense)' },
     ...people.map((p) => ({ key: p.debt.id, title: `Paying ${p.name} back`, done: p.paid, target: p.paid + p.owed, note: `${formatMoney(f?.peoplePaid ?? 0, 'CRC')} this month · still to pay ${formatMoney(p.stillToPay, 'CRC')} after the ${formatMoney(p.setAside, 'CRC')} set aside`, to: '/people', tone: 'var(--debt)' })),
     { key: 'loans', title: 'Loan payments', done: loanPaid, target: debtTarget, note: debtTarget ? `planned ${formatMoney(debtTarget, 'CRC')} this month (Debt payments budgets)` : 'No loan payment planned this month.', to: `/transactions?month=${cur}&type=loan`, tone: 'var(--debt)' },
-    ...(stockTarget || f?.invested ? [{ key: 'stock', title: 'Stock to resell', done: f?.invested ?? 0, target: stockTarget, note: 'Money put into stock comes back when you sell it.', to: '/inventory', tone: 'var(--accent)' }] : []),
+    ...(stockTarget || f?.invested ? [{ key: 'stock', title: 'Stock to resell', done: f?.invested ?? 0, target: stockTarget, note: 'Money put into stock comes back when you sell it.', to: '/inventory/investment', tone: 'var(--accent)' }] : []),
   ];
   return (
     <div className="scroll-box fill plans-grid" tabIndex={0}>

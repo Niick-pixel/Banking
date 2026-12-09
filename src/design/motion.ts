@@ -5,7 +5,7 @@
  *  bouncy 420/22.5 checks and badges
  *  soft   240/21.5 panels and dialogs
  *  size   260/30.5 (ζ≈0.95, no overshoot) anything that changes height or width
- * With reduced motion (system setting or Settings → Animations → Off) only opacity changes.
+ * With Settings → Animations → Off (or 'Like Windows' with Windows animations off) only opacity changes.
  */
 import type { Transition } from 'motion/react';
 
@@ -18,7 +18,7 @@ export const SPRING = {
 } as const satisfies Record<string, Transition>;
 
 export const reducedMotion = () =>
-  typeof document !== 'undefined' && (document.documentElement.getAttribute('data-motion') === 'off' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  typeof document !== 'undefined' && document.documentElement.getAttribute('data-motion') === 'off';
 
 /** Enter at opacity 0 / y+6, spring in; exit at opacity 0 / y−6 quickly. */
 export function enterExit(kind: keyof typeof SPRING = 'base') {
