@@ -342,7 +342,7 @@ function YearRow({ r, income, curMonth }: { r: TrackerRow; income: boolean; curM
   const vsBad = income ? r.vsBudget > 0 : r.category.group === 'Savings' ? r.vsBudget > 0 : r.vsBudget < 0;
   return (
     <tr>
-      <th className="sticky" scope="row">{r.category.name}</th>
+      <th className="sticky" scope="row">{r.category.name}{r.memo && <span className="row-memo" title="What you paid to your cards. The purchases were already counted when you made them, so it's not added to spending again.">paid to cards · not in total</span>}</th>
       <td className="num">
         {editing ? (
           <input className="input" style={{ height: 30, width: 110, fontSize: 13 }} autoFocus aria-label={`Budget for ${r.category.name}`} value={raw}

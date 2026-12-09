@@ -347,3 +347,7 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .h-funds { align-content: start; }
 .acc-name { grid-template-columns: minmax(0, 1fr); }
 .acc-name b::first-letter { text-transform: uppercase; }
+.input.input-inline { display: inline-block; width: auto; height: 28px; padding: 0 8px; font-size: 12.5px; margin: 0 4px; border-radius: 8px; }
+.row-memo { display: block; font-size: 10.5px; font-weight: 500; color: var(--ink-3, var(--muted)); letter-spacing: .01em; }
+.checkin-moves { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: color-mix(in oklab, var(--income) 8%, transparent); border: 1px solid color-mix(in oklab, var(--income) 30%, transparent); }
+.checkin-move { display: flex; gap: 10px; align-items: center; }

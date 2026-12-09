@@ -5,7 +5,7 @@ import { useLedger } from '../app/data';
 import { Glass, Pill } from '../design/components';
 import { InfoTip } from '../design/components/InfoTip';
 import { Sheet } from '../ui/Sheet';
-import { cardsSummary, type CardStatus } from '../domain/cards';
+import { asCardPayment, isCardPaymentCategory, cardsSummary, misloggedCardPayments, type CardStatus } from '../domain/cards';
 import type { Account } from '../domain/schemas';
 import { newId, saveAccount, saveTransaction } from '../db/repo';
 import { formatMoney, parseAmountInput } from '../lib/money';
@@ -41,6 +41,7 @@ export function CardsWidget({ compact }: { compact?: boolean }) {
         </div>
         {s.nextDue && <Pill tone={s.nextDue.daysToDue! <= 3 ? 'expense' : 'debt'}>Next: {s.nextDue.account.name} {dueText(s.nextDue)}</Pill>}
       </div>
+      {!compact && <CardPaymentFix />}
       <ul className="card-list">
         {s.cards.map((c) => (
           <li key={c.account.id}>
@@ -78,7 +79,7 @@ function PayCardForm({ card, onDone }: { card: CardStatus; onDone: () => void })
     if (!amount) return setErr('Enter an amount');
     if (!from) return setErr('Pick where the money comes from');
     const now = Date.now();
-    await saveTransaction({ id: newId(), kind: 'transfer', date, dateEstimated: false, currency: card.account.currency, from: { accountId: from }, to: { accountId: card.account.id }, amount, description: `Payment to ${card.account.name}`, tags: ['card-payment'], notes: '', createdAt: now, updatedAt: now });
+    await saveTransaction({ id: newId(), kind: 'transfer', date, dateEstimated: false, currency: card.account.currency, from: { accountId: from }, to: { accountId: card.account.id }, amount, categoryId: l.categories.find((c) => !c.archived && isCardPaymentCategory(c))?.id, description: `Payment to ${card.account.name}`, tags: ['card-payment'], notes: '', createdAt: now, updatedAt: now });
     onDone();
   }
   return (
@@ -125,5 +126,59 @@ function EditCardForm({ card, onDone }: { card: Account; onDone: () => void }) {
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save</button></div>
     </form>
+  );
+}
+
+/**
+ * Card payments that were logged as an Expense. On the card itself that charges it again (the debt goes up);
+ * from checking, the money leaves but the card never goes down. One tap turns each into a real payment.
+ */
+export function CardPaymentFix() {
+  const l = useLedger();
+  const items = useMemo(() => misloggedCardPayments(l.transactions, l.accounts, l.categories), [l.transactions, l.accounts, l.categories]);
+  const order = ['checking', 'savings', 'cash'];
+  const sources = l.accounts.filter((a) => !a.archived && order.includes(a.type)).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  const cards = l.accounts.filter((a) => !a.archived && a.type === 'credit_card');
+  const [picked, setPayFrom] = useState('');
+  const payFrom = picked || sources[0]?.id || '';
+  const [cardFor, setCardFor] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  if (!items.length || !cards.length) return null;
+  const onCard = items.filter((i) => i.onCard);
+  const added = onCard.reduce((s, i) => s + i.tx.amount, 0);
+  const target = (i: (typeof items)[number]) => ({ from: i.onCard ? payFrom : i.fromId!, card: i.cardId ?? cardFor[i.tx.id] ?? (cards.length === 1 ? cards[0]!.id : '') });
+  const fix = async (list: typeof items) => {
+    setBusy(true);
+    try {
+      for (const i of list) { const t = target(i); if (t.from && t.card) await saveTransaction(asCardPayment(i.tx, t.from, t.card)); }
+    } finally { setBusy(false); }
+    window.dispatchEvent(new CustomEvent('northstar:toast', { detail: `${list.length === 1 ? 'Payment' : `${list.length} payments`} fixed: the card${list.length === 1 ? '' : 's'} now go${list.length === 1 ? 'es' : ''} down instead of up.` }));
+  };
+  const keep = async (i: (typeof items)[number]) => { await saveTransaction({ ...i.tx, tags: [...i.tx.tags, 'card-charge'], updatedAt: Date.now() }); };
+  const ready = items.filter((i) => { const t = target(i); return t.from && t.card; });
+  return (
+    <div className="stray" role="region" aria-label="Card payments logged as spending">
+      <div className="stray-head">
+        <b>{items.length} card payment{items.length > 1 ? 's' : ''} logged as spending{added ? <>: {formatMoney(added, 'CRC')} was <u>added</u> to your cards instead of paid off</> : null}</b>
+        {ready.length > 1 && <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void fix(ready)}>Fix all {ready.length}</button>}
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>An expense <b>on a card</b> is a new charge, so it raises what you owe. A payment is money going <b>from your account to the card</b>: the card goes down. It stays on your <b>Credit card payment</b> budget line, it just isn't added to total spending a second time (the purchases were counted when you made them).
+        {onCard.length > 0 && <> Paid from <select className="input input-inline" aria-label="Paid from" value={payFrom} onChange={(e) => setPayFrom(e.target.value)}>{sources.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>.</>}
+      </p>
+      <ul>
+        {items.map((i) => (
+          <li key={i.tx.id}>
+            <span className="small faint">{formatDateCR(i.tx.date).slice(0, 5)}</span>
+            <span className="stray-what"><span>{i.tx.description || 'Card payment'}</span><span className="small faint"> · {i.onCard ? `charged to ${l.account.get(i.cardId!)?.name}` : `from ${l.account.get(i.fromId!)?.name}, card not lowered`}</span></span>
+            <b className="money">{formatMoney(i.tx.amount, 'CRC')}</b>
+            <span className="stray-acts">
+              {!i.onCard && cards.length > 1 && <select className="input input-inline" aria-label="Which card" value={cardFor[i.tx.id] ?? ''} onChange={(e) => setCardFor({ ...cardFor, [i.tx.id]: e.target.value })}><option value="">Which card?</option>{cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+              <button className="btn btn-sm btn-primary" disabled={busy || !target(i).card || !target(i).from} onClick={() => void fix([i])}>It was a payment</button>
+              <button className="btn btn-sm btn-ghost" disabled={busy} title="A fee, interest or a purchase: keep it as a charge on the card" onClick={() => void keep(i)}>It was a fee</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

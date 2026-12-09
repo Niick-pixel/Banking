@@ -3,7 +3,7 @@
  * owe money; here it's turned around into "owed", with due dates, how much of the
  * limit is used, and a payoff estimate at its interest rate.
  */
-import type { Account, BalanceSnapshot } from './schemas';
+import type { Account, BalanceSnapshot, Category as CatT, Transaction as TxT } from './schemas';
 import type { AccountBalance } from './ledger';
 import { daysInMonth, type ISODate } from '../lib/dates';
 
@@ -44,4 +44,54 @@ export function cardsSummary(accounts: Account[], balances: Map<string, AccountB
   const totalLimit = cards.reduce((s, c) => s + (c.account.currency === 'CRC' ? c.limit ?? 0 : 0), 0);
   const nextDue = cards.filter((c) => c.nextDue && c.owed > 0).sort((a, b) => a.nextDue!.localeCompare(b.nextDue!))[0];
   return { cards, totalOwed, totalLimit, utilization: totalLimit ? totalOwed / totalLimit : undefined, nextDue };
+}
+
+// ── Card payments logged as spending ───────────────────────────────────────
+
+/** A category meant for paying a card ("Credit card payment", "Pago de tarjeta"). */
+export const isCardPaymentCategory = (c?: CatT) => !!c && /(credit\s*)?card\s*payment|pago.*tarjeta|tarjeta.*pago/i.test(c.name);
+/** Words people use for a card payment in the description. */
+const PAY_WORDS = /(card|tarjeta).*(payment|pago)|(min(imum|\.)?|late|full|total)\s*payment|pago\s*(m[ií]nimo|de contado|total|tarjeta)|abono/i;
+
+export interface MisloggedCardPayment {
+  tx: Extract<TxT, { kind: 'expense' }>;
+  /** The card that was paid, when we know it (the expense was put on the card itself). */
+  cardId?: string;
+  /** Where the money really came from, when we know it (the expense came out of checking). */
+  fromId?: string;
+  /** Logged on the card: it ADDED to the debt instead of lowering it. */
+  onCard: boolean;
+}
+
+/**
+ * Card payments logged as an Expense. On the card itself this charges the card (the debt goes UP);
+ * from checking, the money leaves but the card never goes down. A payment is a transfer checking → card.
+ * Expenses you confirmed as real charges (fees, interest) carry the tag 'card-charge' and are left alone.
+ */
+export function misloggedCardPayments(txs: TxT[], accounts: Account[], categories: CatT[]): MisloggedCardPayment[] {
+  const acc = new Map(accounts.map((a) => [a.id, a]));
+  const cat = new Map(categories.map((c) => [c.id, c]));
+  const out: MisloggedCardPayment[] = [];
+  const firstCard = accounts.filter((a) => a.type === 'credit_card' && !a.archived).map((a) => a.openingDate).sort()[0];
+  for (const t of txs) {
+    if (t.kind !== 'expense' || t.tags.includes('card-charge')) continue;
+    const c = t.categoryId ? cat.get(t.categoryId) : undefined;
+    if (!isCardPaymentCategory(c) && !(c?.group === 'Debt Service' && PAY_WORDS.test(t.description))) continue;
+    const from = acc.get(t.from.accountId);
+    // Only movements a card's balance can see: older ones (e.g. imported from a workbook before the card
+    // was added) never touched it, and on a cash budget they were rightly counted as expenses.
+    if (from?.type === 'credit_card') { if (t.date >= from.openingDate) out.push({ tx: t, cardId: from.id, onCard: true }); }
+    else if (firstCard && t.date >= firstCard) out.push({ tx: t, fromId: t.from.accountId, onCard: false });
+  }
+  return out.sort((a, b) => b.tx.date.localeCompare(a.tx.date));
+}
+
+/** The same money as a real payment: a transfer from `fromId` to the card. Same id, so it replaces the expense. */
+export function asCardPayment(t: Extract<TxT, { kind: 'expense' }>, fromId: string, cardId: string): TxT {
+  return {
+    id: t.id, kind: 'transfer', date: t.date, dateEstimated: t.dateEstimated, currency: t.currency, fx: t.fx,
+    description: t.description || 'Card payment', tags: [...new Set([...t.tags, 'card-payment'])], notes: t.notes,
+    from: { accountId: fromId }, to: { accountId: cardId }, amount: t.amount, categoryId: t.categoryId, importBatchId: t.importBatchId,
+    createdAt: t.createdAt, updatedAt: Date.now(),
+  };
 }

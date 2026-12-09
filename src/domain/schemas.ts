@@ -149,6 +149,8 @@ export const ExpenseTx = z.object({
 /** Between two of MY accounts/pots. Never income, never expense. */
 export const TransferTx = z.object({
   ...TxBase, kind: z.literal('transfer'), from: Side, to: Side, amount: PositiveMinor,
+  /** Card payments only: the budget line it shows under ("Credit card payment"). Never added to spending totals. */
+  categoryId: Id.optional(),
   /** Only when the two accounts are in different currencies: amount landing in `to`. */
   toAmount: PositiveMinor.optional(),
   rateId: Id.optional(),
