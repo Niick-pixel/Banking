@@ -111,9 +111,9 @@ export function PersonCard({ p, rows, qa, fundName }: { p: PersonSummary; rows: 
 }
 
 /**
- * Her money inside Debts & cards: the number, how far along you are, the last movements and the
- * actions, filling the "Money I owe" column. "Full history" (or a click on the card) opens the
- * whole story in a window.
+ * Her money inside Debts & cards, built like a card row next to it: name and amount, a bar,
+ * a coloured split, a line of facts with the buttons, then the latest movements.
+ * The name (or "Full history") opens the whole story in a window.
  */
 export function PersonInline({ p, onEdit, onDelete }: { p: PersonSummary; onEdit: () => void; onDelete: () => void }) {
   const l = useLedger();
@@ -126,38 +126,36 @@ export function PersonInline({ p, onEdit, onDelete }: { p: PersonSummary; onEdit
   const asideShare = total ? Math.min(1 - paidShare, p.setAside / total) : 0;
   const lastPaid = rows.find((r) => r.tx.kind === 'debt_payment');
   return (
-    <Glass strong pad={18} className="person-inline">
-      <button type="button" className="person-inline-head" onClick={() => setOpen(true)} aria-label={`Open everything about ${p.name}`}>
-        <span>
-          <span className="small muted">Still to pay {p.name}</span>
-          <Money amount={p.stillToPay} size={30} weight={780} tone="debt" />
-          <span className="small muted">You owe {formatMoney(p.owed, 'CRC')}{p.setAside > 0 && <> · {formatMoney(p.setAside, 'CRC')} set aside{fund ? ` in ${fund.name}` : ''}</>}</span>
-        </span>
-        <span className="small faint">Open ›</span>
-      </button>
+    <li className="person-li">
+      <div className="card-row-top">
+        <button type="button" className="person-name" onClick={() => setOpen(true)} aria-label={`Open everything about ${p.name}`}><b>{p.name}</b> <span className="small faint">›</span></button>
+        <b className="money">{formatMoney(p.stillToPay, 'CRC')}</b>
+      </div>
       <div className="person-progress" role="img" aria-label={`${Math.round(paidShare * 100)}% paid back, ${Math.round(asideShare * 100)}% set aside`}>
         <span className="paid" style={{ width: `${paidShare * 100}%` }} />
         <span className="aside" style={{ width: `${asideShare * 100}%` }} />
       </div>
-      <div className="person-legend small"><span><i className="paid" />Paid back {formatMoney(p.paid, 'CRC')}</span>{p.setAside > 0 && <span><i className="aside" />Set aside {formatMoney(p.setAside, 'CRC')}</span>}<span><i />Left {formatMoney(p.stillToPay, 'CRC')}</span></div>
-      <dl className="person-stats">
-        <div><dt>Started at</dt><dd className="money">{formatMoney(p.debt.originalAmount, 'CRC')}</dd></div>
-        <div><dt>She gave me since</dt><dd className="money">+{formatMoney(p.received, 'CRC')}</dd></div>
-        <div><dt>Interest</dt><dd>{p.debt.annualRateBps ? `${(p.debt.annualRateBps / 100).toFixed(1)}% a year` : 'none'}</dd></div>
-        <div><dt>Last payment</dt><dd>{lastPaid ? formatDateCR(lastPaid.tx.date) : '—'}</dd></div>
-      </dl>
-      <div className="person-actions">
-        <button className="btn btn-primary btn-sm" onClick={() => qa.open(undefined, 'person', undefined, { personDir: 'paid', debtId: p.debt.id })}>I paid her back</button>
-        <button className="btn btn-sm" onClick={() => qa.open(undefined, 'person', undefined, { personDir: 'gave', debtId: p.debt.id })}>She gave me money</button>
-        {fund && <button className="btn btn-sm" onClick={() => qa.open(undefined, 'savings')}>Set aside for her</button>}
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
+      <div className="card-split small">
+        <span><i className="dot paid" />Paid back <b className="money">{formatMoney(p.paid, 'CRC')}</b></span>
+        {p.setAside > 0 && <span><i className="dot aside" />Set aside <b className="money">{formatMoney(p.setAside, 'CRC')}</b></span>}
+        <span><i className="dot left" />Still to pay <b className="money">{formatMoney(p.stillToPay, 'CRC')}</b></span>
+      </div>
+      <div className="card-row-sub small">
+        <span className="muted">owe {formatMoney(p.owed, 'CRC')} · started at {formatMoney(p.debt.originalAmount, 'CRC')}{p.received ? ` · she gave +${formatMoney(p.received, 'CRC')}` : ''} · {p.debt.annualRateBps ? `${(p.debt.annualRateBps / 100).toFixed(1)}% a year` : 'no interest'}{lastPaid ? ` · paid ${formatDateCR(lastPaid.tx.date).slice(0, 5)}` : ''}</span>
+        <span style={{ display: 'flex', gap: 6 }}>
           <button className="btn btn-sm btn-ghost" onClick={onEdit}>Edit</button>
           <button className="btn btn-sm btn-ghost" onClick={onDelete}>Delete</button>
+          <button className="btn btn-sm" onClick={() => qa.open(undefined, 'person', undefined, { personDir: 'paid', debtId: p.debt.id })}>Pay</button>
         </span>
       </div>
       <div className="person-recent">
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><b>Latest</b><span className="small faint">tap one to edit it</span>
-          {rows.length > 5 && <button className="btn btn-sm btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setOpen(true)}>Full history ({rows.length})</button>}</div>
+        <div className="card-row-top small"><span className="muted">Latest · tap one to edit it</span>
+          <span style={{ display: 'flex', gap: 6 }}>
+            <button className="btn btn-sm btn-ghost" onClick={() => qa.open(undefined, 'person', undefined, { personDir: 'gave', debtId: p.debt.id })}>She gave me money</button>
+            {fund && <button className="btn btn-sm btn-ghost" onClick={() => qa.open(undefined, 'savings')}>Set aside</button>}
+            <button className="btn btn-sm btn-ghost" onClick={() => setOpen(true)}>Full history ({rows.length})</button>
+          </span>
+        </div>
         {rows.length === 0 ? <p className="small muted" style={{ margin: 0 }}>Nothing logged yet.</p> : rows.slice(0, 5).map((r) => (
           <button key={r.tx.id} type="button" className="person-row" onClick={() => qa.open(r.tx)}>
             <span className="small faint">{formatDateCR(r.tx.date).slice(0, 5)}</span>
@@ -170,6 +168,6 @@ export function PersonInline({ p, onEdit, onDelete }: { p: PersonSummary; onEdit
       <Sheet open={open} onClose={() => setOpen(false)} wide title={`Money I owe ${p.name}`} caption="never spending, never income">
         <PersonCard p={p} rows={rows} qa={qa} fundName={fund?.name} />
       </Sheet>
-    </Glass>
+    </li>
   );
 }

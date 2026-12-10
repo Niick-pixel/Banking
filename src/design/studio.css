@@ -550,3 +550,20 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .lend-panel.compact { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); }
 .person-inline .person-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1400px) { .person-inline .person-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ── Debts & cards (v0.28): both columns built the same way ─────────────────
+ * One panel per column, same header (title, big total, a line under it, button top right),
+ * same rows (name + amount, bar, coloured split, facts + buttons), same height down to Money I lent. */
+.debts-col { display: flex; flex-direction: column; gap: 12px; }
+.debts-col > .glass:first-child { flex: 1 0 auto; display: grid; gap: 12px; align-content: start; }
+.debts-grid .card-list li + li { border-top: 1px solid var(--glass-hairline, var(--glass-stroke)); padding-top: 12px; }
+.debts-panel .glass { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; animation: none; }
+.person-li { display: grid; gap: 5px; }
+.person-name { display: inline-flex; gap: 6px; align-items: baseline; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.person-name:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.person-li .person-progress { height: 8px; border-radius: 999px; }
+.card-split .dot.paid { background: var(--income); }
+.card-split .dot.aside { background: var(--savings); }
+.card-split .dot.left { background: color-mix(in oklab, var(--debt) 45%, transparent); }
+.person-li .person-recent { margin-top: 6px; }
+.person-li .person-recent .card-row-top { padding: 0 8px; }
