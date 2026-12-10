@@ -84,14 +84,25 @@ export default function Debts() {
       </div>
 
       <div className="scroll-box debts-col" tabIndex={0} aria-label="Money I owe">
-        <div className="debts-col-head">
-          <h2 className="card-h" style={{ margin: 0 }}>Money I owe <InfoTip text="Loans and people you owe. Edit one to change its amount, rate or monthly payment; delete one you added by mistake; mark it paid off when it ends." /></h2>
-          <span className="money" style={{ marginLeft: 'auto', fontWeight: 700, color: 'var(--debt)' }}>{formatMoney(totalOwed, 'CRC')}</span>
-          <button className="btn btn-sm btn-primary" onClick={() => setSheet({ kind: 'edit' })}>+ Debt</button>
-        </div>
-        {people.map((p) => <PersonInline key={p.debt.id} p={p} onEdit={() => setSheet({ kind: 'edit', debt: p.debt })} onDelete={() => setSheet({ kind: 'delete', debt: p.debt })} />)}
-        {active.map((d, i) => isPersonDebt(d) ? null : <DebtCard key={d.id} debt={d} payoff={payoffs[i] ?? null} avgIncome={avgIncome} onSheet={setSheet} />)}
-        {active.length === 0 && <Glass><p className="muted" style={{ margin: 0 }}>You don't owe anyone. Use "+ Debt" to add a loan.</p></Glass>}
+        <Glass strong pad={20} className="debts-panel">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <h2 className="card-h" style={{ margin: 0 }}>Money I owe <InfoTip text="Loans and people you owe. Edit one to change its amount, rate or monthly payment; delete one you added by mistake; mark it paid off when it ends." /></h2>
+              <div className="money" style={{ fontSize: 30, fontWeight: 780, color: 'var(--debt)' }}>{formatMoney(totalOwed, 'CRC')}</div>
+              <div className="small muted">owed on {active.length} debt{active.length === 1 ? '' : 's'}{people.some((p) => p.setAside > 0) ? ` · ${formatMoney(people.reduce((s0, p) => s0 + p.setAside, 0), 'CRC')} already set aside` : ''}</div>
+            </div>
+            <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              {planned > 0 && <Pill tone="debt">Plan: {formatMoney(planned, 'CRC')} a month{debtFreeBy ? ` · done ${formatDateCR(debtFreeBy).slice(3)}` : ''}</Pill>}
+              <button className="btn btn-sm btn-primary" onClick={() => setSheet({ kind: 'edit' })}>+ Debt</button>
+            </span>
+          </div>
+          <ul className="card-list">
+            {people.map((p) => <PersonInline key={p.debt.id} p={p} onEdit={() => setSheet({ kind: 'edit', debt: p.debt })} onDelete={() => setSheet({ kind: 'delete', debt: p.debt })} />)}
+            {active.map((d, i) => isPersonDebt(d) ? null : <li key={d.id}><DebtCard debt={d} payoff={payoffs[i] ?? null} avgIncome={avgIncome} onSheet={setSheet} /></li>)}
+          </ul>
+          {active.length === 0 && <p className="muted" style={{ margin: 0 }}>You don't owe anyone. Use "+ Debt" to add a loan.</p>}
+          <p className="small muted" style={{ margin: 0 }}>Open a person for every movement behind the number. When a debt ends, mark it paid off (Delete → Mark paid off) so its history stays.</p>
+        </Glass>
 
         {loans.length > 0 && <Glass strong style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h2 style={{ margin: 0, fontSize: 18 }}>Self-loans to replenish</h2><button className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setSheet({ kind: 'loan' })}>+ Self-loan</button></div>
