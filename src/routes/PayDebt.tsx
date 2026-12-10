@@ -8,6 +8,7 @@ import { monthlyInterest } from '../domain/debts';
 import type { Debt } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 /**
  * One action: paying a debt from a pot (e.g. her loan fund) takes the money out of
@@ -69,7 +70,7 @@ export function PayDebtForm({ debt, defaultAmount, onDone }: { debt: Debt; defau
         <select id="pd-cat" className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}><option value="">Choose…</option>{debtCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
       {fromPot && <p className="small muted" style={{ margin: 0 }}>Paying from a fund: the money leaves the fund and the debt drops in one step. It shows as debt service once, and your free cash isn't hit again (it was counted when you set it aside).</p>}
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Record payment</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Record payment</GlassBtn></div>
     </form>
   );
 }

@@ -17,6 +17,7 @@ import { TransactionSchema, type Account } from '../domain/schemas';
 import { newId, saveAccount, saveSnapshot, saveTransaction } from '../db/repo';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 type Fix = 'spend' | 'adjust' | 'leave';
 interface Result { account: Account; statement: number; ledger: number; diff: number; fix: Fix; categoryId: string; done?: boolean }
@@ -111,7 +112,7 @@ export default function CheckIn() {
       {!rows.some((r) => r.account.type === 'credit_card') && (
         <Glass pad={18} style={{ marginBottom: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 260 }}><b>No credit cards yet.</b> <span className="muted">Add each card (AMEX, Visa, Mastercard…) with what you owe today; from then on you just update it here every quincena.</span></span>
-          <button className="btn btn-primary" onClick={() => setAddCard(true)}>+ Add a card</button>
+          <GlassBtn className="btn btn-primary" onClick={() => setAddCard(true)}>+ Add a card</GlassBtn>
         </Glass>
       )}
       <Sheet open={addCard} onClose={() => setAddCard(false)} title="Add a credit card">
@@ -162,7 +163,7 @@ export default function CheckIn() {
           ))}
           {(results.some((r) => !r.done && r.diff !== 0) || moves.some((m) => !m.done)) && <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
             <button className="btn" onClick={() => setResults(null)}>Done</button>
-            <button className="btn btn-primary" onClick={() => void apply()}>Apply</button></div>}
+            <GlassBtn className="btn btn-primary" onClick={() => void apply()}>Apply</GlassBtn></div>}
           {results.every((r) => r.done || r.diff === 0) && moves.every((m) => m.done) && <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn" onClick={() => setResults(null)}>Close</button></div>}
         </Glass>
       )}
@@ -203,7 +204,7 @@ export default function CheckIn() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, alignItems: 'center' }}>
             <span className="small faint" style={{ marginRight: 'auto' }}>{rows.filter((r) => preview(r.account) !== null).length} of {rows.length} filled · empty rows are skipped</span>
             <button type="button" className="btn" title="Fill every empty row with the app's balance: for accounts you checked and that haven't changed" onClick={() => setMain(Object.fromEntries(rows.map((r) => [r.account.id, main[r.account.id] || String(Math.abs(ledgerNow.get(r.account.id)?.total ?? 0) / 100)])))}>Rest match the app</button>
-            <button className="btn btn-primary" type="submit">Save check-in</button>
+            <GlassBtn className="btn btn-primary" type="submit">Save check-in</GlassBtn>
           </div>
         </form>
       </Glass>
@@ -262,7 +263,7 @@ function AddCardForm({ rate: pageRate, onDone }: { rate: number | null; onDone: 
       </div>
       <p className="small muted" style={{ margin: 0 }}>The card starts today with this balance. Expenses you log on it from now on raise it; payments lower it. The due day puts it on your calendar and in the bell a week ahead.</p>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Add card</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Add card</GlassBtn></div>
     </form>
   );
 }

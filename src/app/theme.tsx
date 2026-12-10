@@ -4,6 +4,7 @@
  * Everything is applied as attributes/variables on <html> so CSS does the work.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { setAppMotion, windowsReducedMotion } from '../design/liquid';
 
 export type ThemePref = 'auto' | 'light' | 'dark';
 export type TransparencyPref = 'auto' | 'frosted' | 'reduced';
@@ -82,7 +83,7 @@ async function logicalWidth(): Promise<number> {
 }
 
 const prefersDark = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-const prefersReduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const prefersReduced = () => typeof window !== 'undefined' && windowsReducedMotion();
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [a, setA] = useState<Appearance>(load);
@@ -99,6 +100,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
   const resolved: 'light' | 'dark' = a.mode === 'auto' ? (sysDark ? 'dark' : 'light') : a.mode;
   // Your choice wins: Windows often has animation effects off by default, which used to make every window pop in instantly.
+  setAppMotion(a.motion); // the liquid glass follows the same setting (idempotent)
   const motion: Exclude<MotionPref, 'system'> = a.motion === 'system' ? (prefersReduced() ? 'off' : 'smooth') : a.motion;
   // Automatic UI size: a touch larger on big monitors (2K/4K), so text isn't tiny full-screen.
   const scale = a.uiScale || (vw >= 3000 ? 1.25 : vw >= 2300 ? 1.12 : vw >= 1900 ? 1.05 : 1);

@@ -22,6 +22,7 @@ import { ProductSchema, TransactionSchema, type Product } from '../domain/schema
 import { gridFromXlsx } from '../import/grid';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const crc = (n: number) => formatMoney(n, 'CRC');
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -143,7 +144,7 @@ export default function Inventory({ view = 'products' }: { view?: 'products' | '
         {view === 'products' && <><label className="btn" style={{ cursor: 'pointer' }}><Upload size={15} /> Import Excel
           <input type="file" accept=".xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
         </label>
-        <button className="btn btn-primary" onClick={() => void addRow()}><Plus size={15} /> Product</button></>}
+        <GlassBtn className="btn btn-primary" onClick={() => void addRow()}><Plus size={15} /> Product</GlassBtn></>}
       </PageHeader>
       {view === 'report' ? <div className="page-scroll-inner"><SalesReport /></div> : view === 'invest' ? <div className="page-scroll-inner"><InvestmentReport /></div> : <>
       {err && <Glass strong pad={12} role="alert" style={{ color: 'var(--expense)', flex: 'none' }}>{err}</Glass>}
@@ -212,7 +213,7 @@ export default function Inventory({ view = 'products' }: { view?: 'products' | '
                       {r.p.archived ? (
                         <button type="button" className="btn btn-sm" onClick={() => void archive([r.p], false)}><ArchiveRestore size={14} /> Restore</button>
                       ) : (<>
-                        <button type="button" className="btn btn-sm btn-primary" disabled={r.stock <= 0} onClick={() => qa.open(undefined, 'sale', r.p.id)}>Sell</button>
+                        <GlassBtn type="button" className="btn btn-sm btn-primary" disabled={r.stock <= 0} onClick={() => qa.open(undefined, 'sale', r.p.id)}>Sell</GlassBtn>
                         <button type="button" className="btn btn-sm" title="A new shipment: units and what they cost" onClick={() => setRestockOf(r.p)}><PackagePlus size={14} /> Restock</button>
                         <button type="button" className="btn btn-sm btn-ghost" aria-label={`Archive ${r.p.name}`} title="Archive: hide it without deleting (sales and stock history stay)" onClick={() => void archive([r.p], true)}><Archive size={14} /> Archive</button>
                       </>)}
@@ -314,7 +315,7 @@ function RestockForm({ product, onHand, onDone }: { product: Product; onHand: nu
         options={[{ value: 'none', label: 'No' }, ...payFrom.map((a) => ({ value: a.id, label: `From ${a.name.replace(/\s*\((checking|savings)\)$/i, '')}` }))]} />
       {log !== 'none' && invCats.length > 1 && <ChipGroup<string> size="sm" label="Budget line" value={catId || null} onChange={(v) => setCatId(v ?? '')} options={invCats.map((c) => ({ value: c.id, label: c.name }))} />}
       {err && <p className="small" role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Add to stock</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Add to stock</GlassBtn></div>
     </form>
   );
 }

@@ -20,6 +20,7 @@ import { commitmentForMonth } from '../domain/installments';
 import { AREAS, NATURE_LABEL } from '../domain/spendAreas';
 import { formatMoney } from '../lib/money';
 import { todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const crc = (n: number) => formatMoney(Math.round(n), 'CRC', { decimals: 0 });
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -122,7 +123,7 @@ function AreaCard({ a, onCap, onSee, canCap }: { a: AreaResult; onCap: () => voi
           {a.excess > 0 && <span className="small"><b>Fix:</b> {a.target < 100_000 ? 'cutting it out' : `keeping it at ${crc(a.target)}/month`} frees <b className="money" style={{ color: 'var(--income)' }}>{crc(a.excess)}/month</b> ({crc(a.saveYear)} a year).</span>}
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
             <button className="btn btn-sm" onClick={onSee}>See the buys</button>
-            {canCap && a.excess > 0 && <button className="btn btn-sm btn-primary" onClick={onCap}>Set {crc(a.target > 0 ? a.target : a.recent * 0.8)} as budget</button>}
+            {canCap && a.excess > 0 && <GlassBtn className="btn btn-sm btn-primary" onClick={onCap}>Set {crc(a.target > 0 ? a.target : a.recent * 0.8)} as budget</GlassBtn>}
           </span>
         </div>
       )}
@@ -233,7 +234,7 @@ function KeywordPanel({ keywords, onChange, unclassified, customAreas, onNewArea
       <form className="ws-kw-add" onSubmit={(e) => { e.preventDefault(); add(kw, area); setKw(''); }}>
         <input className="input" aria-label="Word or shop name" placeholder="Word or shop, e.g. Lulu" value={kw} onChange={(e) => setKw(e.target.value)} />
         <AreaSelect label="Send to" value={area} onChange={setArea} customAreas={customAreas} onNewArea={onNewArea} />
-        <button className="btn btn-primary btn-sm" disabled={!kw.trim()}><Plus size={14} /> Add</button>
+        <GlassBtn className="btn btn-primary btn-sm" disabled={!kw.trim()}><Plus size={14} /> Add</GlassBtn>
       </form>
       <div className="scroll-box fill" tabIndex={0} aria-label="Keyword lists" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
         {unclassified.length > 0 && (

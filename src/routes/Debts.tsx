@@ -19,6 +19,7 @@ import type { Debt, SelfLoan } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { PayDebtForm } from './PayDebt';
+import { GlassBtn, SlideToConfirm } from '../design/liquid';
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const dateOrDash = (d?: string) => (d ? formatDateCR(d) : '—');
@@ -93,7 +94,7 @@ export default function Debts() {
             </div>
             <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               {planned > 0 && <Pill tone="debt">Plan: {formatMoney(planned, 'CRC')} a month{debtFreeBy ? ` · done ${formatDateCR(debtFreeBy).slice(3)}` : ''}</Pill>}
-              <button className="btn btn-sm btn-primary" onClick={() => setSheet({ kind: 'edit' })}>+ Debt</button>
+              <GlassBtn className="btn btn-sm btn-primary" onClick={() => setSheet({ kind: 'edit' })}>+ Debt</GlassBtn>
             </span>
           </div>
           <ul className="card-list">
@@ -198,7 +199,7 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
           <div className="small muted">{{ family: 'Family', bank: 'Bank', credit_card: 'Credit card', financing: 'Financing' }[debt.kind]} · {(debt.annualRateBps / 100).toFixed(2)}% a year{debt.annualRateBps === 0 && ' (no interest)'} · original {formatMoney(debt.originalAmount, 'CRC')}</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-primary btn-sm" title="Log money you actually sent. It lowers what you owe and takes the money out of your account or fund." onClick={() => onSheet({ kind: 'pay', debt })}>I paid…</button>
+          <GlassBtn className="btn btn-primary btn-sm" title="Log money you actually sent. It lowers what you owe and takes the money out of your account or fund." onClick={() => onSheet({ kind: 'pay', debt })}>I paid…</GlassBtn>
           <button className="btn btn-sm" onClick={() => onSheet({ kind: 'confirm', debt })}>Confirm balance</button>
           <button className="btn btn-sm btn-ghost" onClick={() => onSheet({ kind: 'edit', debt })}>Edit</button>
           <button className="btn btn-sm btn-ghost" onClick={() => onSheet({ kind: 'delete', debt })}>Delete</button>
@@ -215,7 +216,7 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
         <div className="glass" style={{ padding: 14, borderColor: 'var(--debt)', display: 'grid', gap: 8 }}>
           <span>You confirmed <b>{formatMoney(debt.confirmedBalance!.amount, 'CRC')}</b>, which is what's left <b>after</b> the {formatMoney(-st.gapVsConfirmed, 'CRC')} saved in {fund!.name}. Saved isn't paid yet: did you already give that money to {debt.creditor.split(/\s[-–]\s/)[0]}?</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn btn-sm btn-primary" onClick={() => onSheet({ kind: 'pay', debt })}>Yes, I gave it: pay from {fund!.name}</button>
+            <GlassBtn className="btn btn-sm btn-primary" onClick={() => onSheet({ kind: 'pay', debt })}>Yes, I gave it: pay from {fund!.name}</GlassBtn>
             <button className="btn btn-sm" onClick={() => void saveDebt({ ...debt, confirmedBalance: { date: today, amount: st.balance } })}>No, it's still saved: I owe {formatMoney(st.balance, 'CRC')}</button>
           </div>
         </div>
@@ -283,8 +284,9 @@ function DeleteDebt({ debt, onDone }: { debt: Debt; onDone: () => void }) {
         : <p style={{ margin: 0 }}><b>{debt.creditor}</b> has {linked.length} movement(s) logged against it ({formatMoney(sum, 'CRC')}). If the debt really existed and just ended, <b>mark it paid off</b>: it leaves your active debts and its history stays. Delete only a debt added by mistake: its movements go too, and their money returns to the accounts they came from.</p>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         {debt.status !== 'paid' && <button className="btn" onClick={() => void saveDebt({ ...debt, status: 'paid' }).then(onDone)}>Mark paid off</button>}
-        <button className="btn" style={{ color: 'var(--expense)' }} onClick={() => void deleteDebt(debt.id, true).then(onDone)}>{linked.length ? `Delete it and its ${linked.length} movement(s)` : 'Delete'}</button>
       </div>
+      {/* Deleting cannot be undone, so it takes a deliberate slide, never a stray click. */}
+      <SlideToConfirm successLabel="Deleted" onConfirm={() => deleteDebt(debt.id, true).then(() => setTimeout(onDone, 600))}>{linked.length ? `Slide to delete it and ${linked.length} movement(s)` : 'Slide to delete'}</SlideToConfirm>
     </div>
   );
 }
@@ -327,7 +329,7 @@ function DebtForm({ debt, onDone }: { debt?: Debt; onDone: () => void }) {
         <select id="df-cat" className="input" value={d.categoryId ?? ''} onChange={(e) => setD({ ...d, categoryId: e.target.value || undefined })}><option value="">Default</option>{l.categories.filter((c) => c.group === 'Debt Service').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={d.status === 'paid'} onChange={(e) => setD({ ...d, status: e.target.checked ? 'paid' : 'active' })} /> Paid off (hide from active debts)</label>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Save</GlassBtn></div>
     </form>
   );
 }
@@ -342,7 +344,7 @@ function ConfirmForm({ debt, onDone }: { debt: Debt; onDone: () => void }) {
         <div className="field"><label htmlFor="cf-a">Balance owed</label><input id="cf-a" data-autofocus className="input" inputMode="decimal" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
         <div className="field"><label htmlFor="cf-d">As of</label><input id="cf-d" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Confirm</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Confirm</GlassBtn></div>
     </form>
   );
 }
@@ -354,7 +356,7 @@ function AdjustForm({ debt, gap, onDone }: { debt: Debt; gap: number; onDone: ()
     <form onSubmit={(e) => { e.preventDefault(); void saveDebt({ ...debt, adjustments: [...(debt.adjustments ?? []), { id: newId(), date: debt.confirmedBalance?.date ?? todayISO(), amount, note }] }).then(onDone); }} style={{ display: 'grid', gap: 12 }}>
       <p style={{ margin: 0 }}>This {amount > 0 ? 'lowers' : 'raises'} the debt by <b>{formatMoney(Math.abs(amount), 'CRC')}</b> without touching any account, income or expenses. Use it only for payments made before you started tracking, or for amounts that were forgiven or added.</p>
       <div className="field"><label htmlFor="ad-n">Reason</label><input id="ad-n" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Adjust</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Adjust</GlassBtn></div>
     </form>
   );
 }
@@ -384,7 +386,7 @@ function SelfLoanForm({ loan, onDone }: { loan?: SelfLoan; onDone: () => void })
       </div>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={s.status === 'replenished'} onChange={(e) => setS({ ...s, status: e.target.checked ? 'replenished' : 'open' })} /> Already put back in full</label>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Save</GlassBtn></div>
     </form>
   );
 }

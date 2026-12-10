@@ -84,7 +84,7 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .page-head h1 { font-size: 24px; font-weight: 750; letter-spacing: -0.035em; }
 .card-h { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
 .segmented { background: rgb(var(--shadow-rgb) / .04); }
-:root[data-palette="studio"] .segmented button[aria-pressed="true"] { color: var(--on-ink); }
+:root[data-palette="studio"] .segmented button[aria-checked="true"] { color: var(--on-ink); }
 :root[data-palette="studio"] .seg-pill { background: var(--ink); box-shadow: none; }
 
 @media (max-width: 760px) {
@@ -567,3 +567,38 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .card-split .dot.left { background: color-mix(in oklab, var(--debt) 45%, transparent); }
 .person-li .person-recent { margin-top: 6px; }
 .person-li .person-recent .card-row-top { padding: 0 8px; }
+
+/* ── v0.29 Liquid glass (src/design/liquid.tsx) + top-bar menu ─────────────────────────── */
+/* Lens rows: tabs and segmented controls whose selection travels as a glass lens. */
+.lens-row { position: relative; isolation: isolate; }
+.lens-row .section-tab-pill, .lens-row .seg-pill { position: absolute; inset: 0; border-radius: 999px; z-index: 0; }
+.lens-row .lens-label { position: relative; z-index: 20; }
+.lens-row[data-glass-moving] .section-tab-pill, .lens-row[data-glass-moving] .seg-pill { opacity: 0; }
+.lens-row[data-glass-traveling] .active, .lens-row[data-glass-traveling] [aria-checked="true"] { color: var(--text-dim); }
+.lens-row .section-tab, .lens-row .top-section, .lens-row button { transition: none; }
+.segmented.lens-row .seg-pill { border-radius: calc(var(--r-group) - 3px); }
+
+/* Glass buttons keep their own size; the kit only replaces the fill once the glass draws. */
+[data-glass-host].btn { overflow: visible; }
+
+/* Slide to confirm (deleting a debt): full width, the loss colour as the fill. */
+.slide-confirm { width: 100%; }
+.slide-fill { background: rgb(var(--loss)); color: #fff; }
+
+/* Top-bar layout: brand · sections · tools in one row, the page gets the whole width. */
+.shell[data-layout="top"] { grid-template-columns: minmax(0, 1fr); }
+.shell[data-layout="top"] .content { padding-top: 10px; }
+.topnav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 2px 0 12px; margin-bottom: 12px; border-bottom: 1px solid var(--glass-stroke); flex: none; }
+.topnav .brand { justify-self: start; font-size: 16px; gap: 8px; padding: 2px 4px; }
+.topnav .topbar-tools { justify-self: end; margin-left: 0; grid-column: 3; grid-row: 1; padding-right: 46px; }
+.topnav .topnav-settings { grid-column: 3; grid-row: 1; justify-self: end; position: relative; width: 36px; height: 36px; padding: 0; display: inline-grid; place-items: center; border-radius: 999px; }
+.topnav .topnav-settings.active { background: var(--ink); color: var(--on-ink); }
+.topnav .topnav-settings .sync-dot { position: absolute; top: 6px; right: 6px; }
+.top-sections { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgb(var(--shadow-rgb) / .05); }
+.top-section { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px; color: var(--text-dim); font-size: 13px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.top-section:hover { color: var(--text); }
+.top-section.active { color: var(--on-ink); }
+.top-section .section-tab-pill { background: var(--ink); }
+.top-section .nav-badge { z-index: 20; margin-left: 2px; }
+.top-section.active .nav-badge { background: rgb(255 255 255 / .2); color: var(--on-ink); }
+@media (max-width: 1100px) { .topnav { grid-template-columns: auto 1fr; } .topnav .top-sections { justify-self: center; } .topnav .topbar-tools .ask-coach { display: none; } }

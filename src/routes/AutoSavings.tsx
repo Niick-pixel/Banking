@@ -15,6 +15,7 @@ import type { RecurringRule } from '../domain/schemas';
 import { formatMoney, parseAmountInput, type Minor } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { DaysPicker } from './Bills';
+import { GlassBtn } from '../design/liquid';
 
 const crc = (n: number) => formatMoney(n as Minor, 'CRC', { decimals: 0 });
 const isAutoSaving = (r: RecurringRule) => (r.template as { kind?: string }).kind === 'savings' || ((r.template as { kind?: string }).kind === 'transfer' && /ahorro|saving/i.test(r.name));
@@ -34,7 +35,7 @@ export function AutoSavings() {
       </div>
       <p className="small muted" style={{ margin: 0 }}>Money your bank moves to savings by itself on fixed days, like BAC Ahorro Objetivo. Northstar Economy posts each one on its day, so your balances, forecast and safe-to-spend already count it.</p>
       {rules.length === 0 ? (
-        <button className="btn btn-primary" style={{ justifySelf: 'start' }} onClick={() => setEdit('new')}>Set up Ahorro Objetivo (1st & 16th)</button>
+        <GlassBtn className="btn btn-primary" style={{ justifySelf: 'start' }} onClick={() => setEdit('new')}>Set up Ahorro Objetivo (1st & 16th)</GlassBtn>
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
           {rules.map((r) => {
@@ -126,7 +127,7 @@ function AutoSavingForm({ rule, onDone }: { rule?: RecurringRule; onDone: () => 
       {todayIsDay && <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={includeToday} onChange={(e) => setIncludeToday(e.target.checked)} /> Today's deduction already happened and isn't logged yet: add it too</label>}
       <p className="small muted" style={{ margin: 0 }}>{rule ? 'Changes apply from the next deduction.' : 'Starts with the next deduction day, so nothing you already logged is counted twice.'}</p>
       {err && <p role="alert" style={{ margin: 0, color: 'var(--expense)', fontWeight: 600 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">{rule ? 'Save' : 'Start automatic savings'}</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">{rule ? 'Save' : 'Start automatic savings'}</GlassBtn></div>
     </form>
   );
 }

@@ -17,6 +17,7 @@ import { DebtHistory, LoanPictureCard } from './DebtMoney';
 import { asSavings, crossesSavings } from '../domain/fundmoves';
 import type { FlowContext } from '../domain/ledger';
 import { usePersisted } from '../app/persist';
+import { GlassBtn } from '../design/liquid';
 
 const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const OWNER_LABEL = { hers: 'Her money', mine: 'My money', shared: 'Shared' } as const;
@@ -69,7 +70,7 @@ export default function Pots() {
           <Glass key={d.id} strong pad={14} className="fund-debt">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
               <h2 className="card-h" style={{ margin: 0 }}>Paying back: {d.creditor}</h2>
-              <button className="btn btn-primary btn-sm" disabled={setAside <= 0} onClick={() => setPay(d)}>Pay from {pot.name}</button>
+              <GlassBtn className="btn btn-primary btn-sm" disabled={setAside <= 0} onClick={() => setPay(d)}>Pay from {pot.name}</GlassBtn>
             </div>
             <LoanPictureCard debt={d} />
             <DebtHistory debt={d} limit={5} />
@@ -169,7 +170,7 @@ function MoveForm({ onDone }: { onDone: () => void }) {
         : crosses === 'withdrawal' ? 'This takes money out of a fund back into spending money, so it counts as a savings withdrawal in your budget.'
         : 'Use this to assign the unassigned part of an account to a fund, e.g. money that was already in savings before you started tracking.'}</p>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Move</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Move</GlassBtn></div>
       <Pill tone="neutral">{crosses ? 'Counts as saving, not spending' : 'Not income or spending'}</Pill>
     </form>
   );

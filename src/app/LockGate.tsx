@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { checkPin, clearFails, failState, getLockConfig, lockEnabled, recordFail, verifyPlatformAuth } from './lock';
 import { Aurora } from '../design/components';
 import { db } from '../db/db';
+import { GlassBtn } from '../design/liquid';
 
 const Ctx = createContext<{ lockNow: () => void }>({ lockNow: () => {} });
 export const useLock = () => useContext(Ctx);
@@ -70,7 +71,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
             <label htmlFor="lock-pin" className="small muted">PIN</label>
             <input id="lock-pin" ref={input} className="input input-amount" style={{ textAlign: 'center', letterSpacing: '0.3em' }} type="password" inputMode="numeric" autoComplete="current-password" maxLength={12} value={pin} disabled={!!wait} onChange={(e) => { setPin(e.target.value.replace(/\D/g, '')); setErr(''); }} aria-invalid={!!err} aria-describedby="lock-err" />
             <span id="lock-err" role="alert" className="small" style={{ color: 'var(--expense)', minHeight: 18 }}>{wait ? `Too many tries. Wait ${Math.ceil(wait / 1000)} s.` : err}</span>
-            <button className="btn btn-primary" disabled={pin.length < 4 || !!wait}>Unlock</button>
+            <GlassBtn className="btn btn-primary" disabled={pin.length < 4 || !!wait}>Unlock</GlassBtn>
           </form>
           {cfg?.webauthn && <button className="btn" onClick={() => void bio()}>Use Windows Hello / Face ID</button>}
           {!forgot ? <button className="btn btn-ghost btn-sm" onClick={() => setForgot(true)}>Forgot PIN?</button> : (

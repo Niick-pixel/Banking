@@ -12,6 +12,7 @@ import { deleteTransaction, lastAuditId, undoAudit } from '../db/repo';
 import type { Transaction } from '../domain/schemas';
 import { formatMoney } from '../lib/money';
 import { formatDateCR } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const KIND: Record<Transaction['kind'], string> = { income: 'Income', expense: 'Expense', transfer: 'Transfer', savings: 'Savings', debt_payment: 'Debt payment', debt_draw: 'Money received (owed back)', adjustment: 'Adjustment' };
 const amountOf = (t: Transaction) => (t.kind === 'adjustment' ? t.signedAmount : t.amount);
@@ -75,7 +76,7 @@ export function DuplicateReview({ ids, open, onClose }: { ids: string[]; open: b
       footer={<>
         <span className="small muted" role="status" style={{ marginRight: 'auto' }}>{undo ? <>{undo.label}. <button className="btn btn-ghost btn-sm" onClick={() => void undoAudit(undo.id).then(() => setUndo(null))}>Undo</button></> : 'Delete the extra one, or keep them all if they are all real.'}</span>
         <button className="btn" onClick={() => void keepAll()}>{items.length > 2 ? 'Keep all' : 'Keep both'}</button>
-        <button className="btn btn-primary" onClick={onClose}>Done</button>
+        <GlassBtn className="btn btn-primary" onClick={onClose}>Done</GlassBtn>
       </>}>
       {items.length < 2 ? (
         <p className="muted">{items.length ? 'Only one entry is left, so there is nothing to merge.' : 'These entries no longer exist.'}</p>

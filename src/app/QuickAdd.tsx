@@ -21,6 +21,7 @@ import { ProductSchema, type Category } from '../domain/schemas';
 import { ensureInvestmentCategory } from './investment';
 import { isCardPaymentCategory } from '../domain/cards';
 import { cardDebtSplit, COLUMN, isPersonDebt, type MoveType } from '../domain/rules';
+import { GlassBtn } from '../design/liquid';
 
 /** The account that holds money put into stock to resell (an investment): created once. */
 /** The Income category store sales go to: yours if you have one ("Sales", "Ventas"…), else "Store sales" is created once. */
@@ -505,7 +506,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
           : <>Ready: {kindLabel.toLowerCase()} of {formatMoney(amount!, 'CRC')}{categoryId ? ` · ${l.category.get(categoryId)?.name}` : ''}.</>}
       </span>
       {!edit && <button type="button" className="btn" onClick={() => tryCommit(true)}>Save & add another <kbd>⇧↵</kbd></button>}
-      <button type="button" className="btn btn-primary" aria-disabled={missing.length > 0} onClick={() => tryCommit(false)}>{edit ? 'Save changes' : 'Save'} <kbd style={{ color: 'inherit', borderColor: 'currentColor', background: 'transparent', opacity: .8 }}>↵</kbd></button>
+      <GlassBtn type="button" className="btn btn-primary" aria-disabled={missing.length > 0} onClick={() => tryCommit(false)}>{edit ? 'Save changes' : 'Save'} <kbd style={{ color: 'inherit', borderColor: 'currentColor', background: 'transparent', opacity: .8 }}>↵</kbd></GlassBtn>
     </>
   );
 
@@ -650,7 +651,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
                   <span className="label">This is for {who}</span>
                   <span className="small">As an expense it would only look like spending: it won't lower what you owe {who}{debtFund ? <> and won't go into {debtFund.name}</> : null}. What is it?</span>
                   <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {debtFund && <button type="button" className="btn btn-sm btn-primary" onClick={debtAsSaving}>I saved it for {who} ({debtFund.name})</button>}
+                    {debtFund && <GlassBtn type="button" className="btn btn-sm btn-primary" onClick={debtAsSaving}>I saved it for {who} ({debtFund.name})</GlassBtn>}
                     <button type="button" className="btn btn-sm" onClick={debtAsPayment}>I paid {who}</button>
                   </span>
                 </div>

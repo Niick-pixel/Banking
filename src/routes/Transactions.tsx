@@ -16,6 +16,7 @@ import { ChipGroup } from '../design/components/ChipGroup';
 import { averageLiving } from '../domain/ledger';
 import { classify, COLUMN, ruleContextOf, TYPE_LABEL, type MoveType } from '../domain/rules';
 import { activityMonth, MOVE_ORDER } from '../domain/views';
+import { GlassBtn } from '../design/liquid';
 
 const MOVE_TITLE: Record<MoveType, string> = { ...TYPE_LABEL, card_payment: 'Card payments', loan: 'Loans', person: 'Her money', lent: 'Money I lent', saved: 'Savings', between: 'Between my accounts', stock: 'Stock to resell' };
 
@@ -177,7 +178,7 @@ export default function Transactions() {
   return (
     <div className="fit">
       <PageHeader title="Transactions" sub={`${filtered.length} of ${l.transactions.length} movements`}>
-        <button className="btn btn-primary" onClick={() => qa.open()}>+ Add <kbd className="small" style={{ opacity: .7 }}>N</kbd></button>
+        <GlassBtn className="btn btn-primary" onClick={() => qa.open()}>+ Add <kbd className="small" style={{ opacity: .7 }}>N</kbd></GlassBtn>
       </PageHeader>
       <BankInbox />
       <TasaCeroStrip />

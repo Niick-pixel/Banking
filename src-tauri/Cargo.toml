@@ -1,6 +1,6 @@
 [package]
 name = "aufwind"
-version = "0.28.0"
+version = "0.29.0"
 description = "Northstar Economy — personal finance tracker"
 edition = "2021"
 rust-version = "1.77"

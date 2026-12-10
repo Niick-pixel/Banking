@@ -9,6 +9,7 @@ import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, parseISO, todayISO, cuotaFirstDefault } from '../lib/dates';
 import type { InstallmentPlan } from '../domain/schemas';
 import { usePersisted } from '../app/persist';
+import { GlassBtn } from '../design/liquid';
 
 const TERMS = [3, 6, 10, 12, 18, 24, 36];
 
@@ -37,7 +38,7 @@ export default function TasaCero() {
     <div className="fit">
       <PageHeader title="Tasa Cero" sub="Each purchase split into 0% cuotas. Every cuota appears in Transactions as a card expense on the day it's charged.">
         <button className="btn" onClick={() => setSim(true)}>Simulate a purchase</button>
-        <button className="btn btn-primary" onClick={() => qa.open(undefined, 'tasa_cero')}>+ Tasa Cero purchase</button>
+        <GlassBtn className="btn btn-primary" onClick={() => qa.open(undefined, 'tasa_cero')}>+ Tasa Cero purchase</GlassBtn>
       </PageHeader>
 
       <div className="tc-kpis">
@@ -175,7 +176,7 @@ function Simulator({ avgIncome, plans, onAdd }: { avgIncome: number; plans: Inst
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className="btn" onClick={() => setShowSchedule((s) => !s)} aria-expanded={showSchedule}>{showSchedule ? 'Hide' : 'Show'} schedule</button>
-          <button className="btn btn-primary" onClick={startAdd}>Add this purchase…</button>
+          <GlassBtn className="btn btn-primary" onClick={startAdd}>Add this purchase…</GlassBtn>
         </div>
         {showSchedule && (
           <table className="table"><thead><tr><th>#</th><th>Charged</th><th className="num">Cuota</th><th className="num">Still owed</th></tr></thead>
@@ -226,7 +227,7 @@ function PlanForm({ initial, onDone }: { initial: InstallmentPlan; onDone: () =>
       </div>
       <p className="small muted" style={{ margin: 0 }}>Each cuota is recorded as an expense on the card in the month it's billed. Paying the card from checking is a transfer, so the purchase is never counted twice.</p>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save purchase</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Save purchase</GlassBtn></div>
     </form>
   );
 }

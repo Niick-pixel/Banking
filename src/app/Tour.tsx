@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { localKV } from '../sync/engine';
 import { useTheme } from './theme';
+import { GlassBtn } from '../design/liquid';
 
 interface Step { route?: string; target?: string; title: string; body: string }
 
@@ -104,7 +105,7 @@ export function GuidedTour() {
             <button className="btn btn-ghost btn-sm" onClick={finish}>{last ? 'Close' : 'Skip tour'}</button>
             <span style={{ display: 'flex', gap: 8 }}>
               {i > 0 && <button className="btn btn-sm" onClick={() => go(-1)}>Back</button>}
-              <button className="btn btn-primary btn-sm" autoFocus onClick={() => (last ? finish() : go(1))}>{last ? 'Start using Northstar Economy' : 'Next'}</button>
+              <GlassBtn className="btn btn-primary btn-sm" autoFocus onClick={() => (last ? finish() : go(1))}>{last ? 'Start using Northstar Economy' : 'Next'}</GlassBtn>
             </span>
           </div>
         </motion.div>
