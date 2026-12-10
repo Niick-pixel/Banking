@@ -71,9 +71,9 @@ export default function Goals() {
       </div>
 
       <h2 style={{ fontSize: 15, color: 'var(--text-2)', textTransform: 'uppercase', letterSpacing: '.06em' }}>Goals</h2>
-      {l.goals.filter((g) => !g.archived).length === 0 ? <Glass><p className="muted" style={{ margin: 0 }}>No goals yet. Link a goal to a fund (e.g. Marchamo, Emergency fund) and its progress updates by itself.</p></Glass> : (
+      {l.goals.filter((g) => !g.archived && !g.bigBuy).length === 0 ? <Glass><p className="muted" style={{ margin: 0 }}>No goals yet. Link a goal to a fund (e.g. Marchamo, Emergency fund) and its progress updates by itself.</p></Glass> : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 14 }}>
-          {l.goals.filter((g) => !g.archived).map((g) => {
+          {l.goals.filter((g) => !g.archived && !g.bigBuy).map((g) => {
             const p = goalProgress(g, current(g), today);
             const where = g.potId ? `${l.account.get(l.pot.get(g.potId)?.accountId ?? '')?.name} · ${l.pot.get(g.potId)?.name}` : g.accountId ? l.account.get(g.accountId)?.name : 'Not linked';
             return (

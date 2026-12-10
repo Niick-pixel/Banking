@@ -26,3 +26,16 @@ export function enterExit(kind: keyof typeof SPRING = 'base') {
   return { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0, transition: SPRING[kind] }, exit: { opacity: 0, y: -6, transition: { duration: 0.13 } } };
 }
 export const spring = (kind: keyof typeof SPRING = 'base'): Transition => (reducedMotion() ? { duration: 0 } : SPRING[kind]);
+
+/**
+ * Crossfades the whole screen from how it looks now to how it looks after `update` (the View
+ * Transitions API: the browser keeps a picture of the old screen and fades it away over the new,
+ * live one). Used for page and tab changes with Liquid glass: the glass is drawn once for the new
+ * page instead of being re-blurred on every frame of a fade.
+ */
+export function viewTransition(update: () => void | Promise<unknown>) {
+  const root = document.documentElement;
+  const doc = document as Document & { startViewTransition?: (cb: () => void | Promise<unknown>) => unknown };
+  if (!doc.startViewTransition || root.getAttribute('data-backdrop') !== 'glass' || reducedMotion()) { void update(); return; }
+  doc.startViewTransition(update);
+}

@@ -307,7 +307,12 @@ export type Budget = z.infer<typeof BudgetSchema>;
 export const GoalSchema = z.object({
   id: Id, name: z.string().min(1), currency: CurrencySchema, target: PositiveMinor,
   targetDate: ISODateSchema.optional(), potId: Id.optional(), accountId: Id.optional(),
-  plannedMonthly: PositiveMinor.optional(), archived: z.boolean().default(false), ...Timestamps,
+  plannedMonthly: PositiveMinor.optional(), archived: z.boolean().default(false),
+  /** A big buy: something expensive you save for apart, in its own fund, until you buy it. */
+  bigBuy: z.boolean().optional(), note: z.string().optional(),
+  /** Set when you bought it: the day and the expense that paid for it. */
+  boughtAt: ISODateSchema.optional(), boughtTxId: Id.optional(),
+  ...Timestamps,
 });
 export type Goal = z.infer<typeof GoalSchema>;
 

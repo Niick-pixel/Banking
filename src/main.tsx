@@ -9,6 +9,7 @@ import './design/studio.css';
 import './design/animations.css';
 import './design/glass.css';
 import { ThemeProvider } from './app/theme';
+import { viewTransition } from './design/motion';
 import Shell from './app/Shell';
 import { QuickAddProvider } from './app/QuickAdd';
 import Dashboard from './routes/Dashboard';
@@ -38,6 +39,7 @@ const Coach = lazy(() => import('./routes/Coach'));
 const Review = lazy(() => import('./routes/Review'));
 const Inventory = lazy(() => import('./routes/Inventory'));
 const WeakSpots = lazy(() => import('./routes/WeakSpots'));
+const BigBuys = lazy(() => import('./routes/BigBuys'));
 const WealthHub = lazy(() => import('./routes/WealthHub'));
 const Repair = lazy(() => import('./routes/Repair'));
 const People = lazy(() => import('./routes/People'));
@@ -59,6 +61,7 @@ const router = createBrowserRouter([
       { path: '/inventory/sales', element: lazyEl(<Inventory view="report" />) },
       { path: '/inventory/investment', element: lazyEl(<Inventory view="invest" />) },
       { path: '/weak-spots', element: page(WeakSpots) },
+      { path: '/big-buys', element: page(BigBuys) },
       { path: '/reports/card', element: <Navigate to="/reports" replace /> },
       { path: '/reports/history', element: <Navigate to="/reports" replace /> },
       { path: '/coach', element: page(Coach) },
@@ -84,6 +87,21 @@ const router = createBrowserRouter([
     ],
   },
 ], { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });
+
+// Page and tab changes crossfade (View Transitions) with Liquid glass: every in-app link click is
+// routed through one transition. Links still run their own onClick; only the navigation moves here.
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (!('startViewTransition' in document) || document.documentElement.getAttribute('data-backdrop') !== 'glass') return;
+  const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+  if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
+  const path = a.pathname.startsWith(BASE) ? a.pathname.slice(BASE.length) || '/' : a.pathname;
+  const to = path + a.search + a.hash;
+  if (a.pathname + a.search + a.hash === location.pathname + location.search + location.hash) return;
+  e.preventDefault();
+  viewTransition(() => router.navigate(to, { flushSync: true }));
+}, true);
 
 // Desktop: the app's own database (SQLite, in the Rust engine) is brought in line first.
 const ready = bootNative(db).catch(() => {});
