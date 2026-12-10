@@ -602,11 +602,59 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 
 /* ── v0.30 ── */
 /* Content width (Settings → Layout): Studio's full-bleed shell ignored it; width the content instead. */
-:root[data-width="wide"] .content > :is(.topnav, .topbar, .page-frame) { width: 100%; max-width: 1720px; margin-inline: auto; }
-:root[data-width="centered"] .content > :is(.topnav, .topbar, .page-frame) { width: 100%; max-width: 1240px; margin-inline: auto; }
-:root[data-width="centered"] .shell[data-layout="top"] .content > :is(.topnav, .topbar, .page-frame) { max-width: 1320px; }
+:root[data-width="wide"] .content > :is(.topbar, .page-frame) { width: 100%; max-width: 1720px; margin-inline: auto; }
+:root[data-width="centered"] .content > :is(.topbar, .page-frame) { width: 100%; max-width: 1240px; margin-inline: auto; }
+:root[data-width="centered"] .shell[data-layout="top"] .content > :is(.topbar, .page-frame) { max-width: 1480px; }
+/* Like a desktop app: the brand sits at the window's left edge and the tools at its right edge,
+   whatever the content width; only the pages are centered. */
+.shell[data-layout="top"] .topnav { width: 100%; max-width: none; }
 
 /* A switch whose row already says what it is: the label stays for screen readers only. */
 .lg-switch-bare label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lens-row .chipopt-label, .lens-row .chip-key { position: relative; z-index: 20; }
 .lens-row .chipopt .seg-pill { border-radius: inherit; }
+
+/* ── Home fits the window (v0.34): no scrolling on a desktop window, like a cockpit. The three lower
+   rows share the height that is left; lists inside cards fade out at the bottom instead of scrolling.
+   Small or short windows keep the stacked, scrolling layout. ── */
+@media (min-width: 1000px) and (min-height: 720px) {
+  .page-scroll > .home { height: 100%; min-height: 0; grid-template-rows: auto auto minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .78fr); padding-bottom: 0; }
+  .home > .home-row { min-height: 0; }
+  .home > .home-row > .home-card, .home > .home-row > :is(section, div) { min-height: 0; overflow: hidden; }
+  .home .flow-chart { flex: 1 1 0; height: auto; min-height: 110px; }
+  .home .home-card :is(ul, ol, table, .scroll-box) { min-height: 0; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
+  .home .home-card { overflow: hidden; }
+}
+
+/* v0.34 — Reports: the trend card grows so both columns end on one line (no empty corner). */
+@media (min-width: 1001px) {
+  .rep-col:first-child > .rep-card:first-child { flex: 1 0 auto; grid-template-rows: auto minmax(230px, 1fr) auto; }
+  .rep-col:first-child > .rep-card:first-child .rep-trend { height: auto; }
+  .rep-col:last-child > .rep-card:last-child { flex: 1 0 auto; align-content: start; }
+}
+
+/* v0.34 — Big buys */
+.bb-page { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; padding-bottom: 4px; }
+.bb-summary { display: flex; gap: 40px; flex-wrap: wrap; padding: 4px 2px; align-items: end; }
+.bb-summary > span { display: grid; gap: 2px; }
+.bb-summary b { font-size: 22px; font-weight: 800; }
+.bb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.bb-card { display: flex; flex-direction: column; gap: 10px; }
+.bb-card > .bb-actions { margin-top: auto; }
+.bb-top { display: flex; align-items: center; gap: 10px; }
+.bb-top h3 { margin: 0; font-size: 18px; font-weight: 750; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-note { margin: -4px 0 0; }
+.bb-amounts { display: flex; align-items: baseline; gap: 8px; }
+.bb-pct { margin-left: auto; font-weight: 750; color: var(--savings); font-variant-numeric: tabular-nums; }
+.bb-bar { position: relative; display: block; height: 10px; border-radius: 99px; background: rgb(var(--shadow-rgb) / .08); overflow: hidden; }
+.bb-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--savings) 70%, white), var(--savings));
+  transform-origin: left; animation: ns-grow calc(.8s * var(--motion, 1)) var(--ease-out, ease) backwards; transition: width calc(.5s * var(--motion, 1)) var(--ease-out, ease); }
+.bb-bar-sm { height: 5px; width: 100%; }
+.bb-plan { margin: 0 0 4px; color: var(--text-2); }
+.bb-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.bb-where { margin-left: auto; }
+.bb-bought-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; align-items: center; padding: 6px 4px; }
+.bb-empty { max-width: 640px; }
+.bb-how ol { margin: 8px 0 0; padding-left: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 28px; color: var(--text-2); }
+.bb-how li { padding-left: 4px; line-height: 1.45; }
+.bb-how li::marker { color: var(--savings); font-weight: 800; }

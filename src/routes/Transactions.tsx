@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLedger } from '../app/data';
 import { useQuickAdd } from '../app/QuickAdd';
-import { Money, Pill } from '../design/components';
+import { Collapse, Money, Pill } from '../design/components';
 import { Empty, PageHeader, Sheet, Toast } from '../ui/Sheet';
 import { TasaCeroStrip } from './TasaCeroStrip';
+import { BigBuysStrip } from './BigBuys';
 import { BankInbox } from '../app/bankalerts';
 import { formatDateCR, monthKey } from '../lib/dates';
 import { deleteTransaction, lastAuditId, saveTransaction, undoAudit } from '../db/repo';
@@ -182,6 +183,7 @@ export default function Transactions() {
       </PageHeader>
       <BankInbox />
       <TasaCeroStrip />
+      <BigBuysStrip />
 
       {(pDate || pMonth || pGroup || pUncat || pCol || pType || pOld) && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
@@ -236,7 +238,7 @@ export default function Transactions() {
               <input type="checkbox" className="month-check" aria-label={`Select all of ${monthLabel(mk)}`} checked={txs.length > 0 && txs.every((t) => selected.has(t.id))}
                 onChange={(e) => setSelected((s0) => { const n = new Set(s0); for (const t of txs) { if (e.target.checked) n.add(t.id); else n.delete(t.id); } return n; })} />
               <button className="month-head" aria-expanded={open} onClick={() => toggleMonth(mk)}>
-                <span className="chev" aria-hidden>{open ? '▾' : '▸'}</span>
+                <span className="chev" aria-hidden style={{ display: 'inline-block', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform calc(.3s * var(--motion, 1)) cubic-bezier(.2,.8,.2,1)' }}>▸</span>
                 <span style={{ fontWeight: 700, fontSize: 17 }}>{monthLabel(mk)}</span>
                 <span className="n">n {txs.length}</span>
 
@@ -256,7 +258,7 @@ export default function Transactions() {
                   );
                 })()}
               </div>
-              {open && (view === 'list' ? (
+              <Collapse open={open}>{view === 'list' ? (
                 <ul className="tx-list">{txs.map((t) => row(t))}</ul>
               ) : (() => {
                 const am = activityMonth(txs, rctx, l.cards.byTx, toBase);
@@ -300,7 +302,7 @@ export default function Transactions() {
                     </div>
                   </div>
                 );
-              })())}
+              })()}</Collapse>
             </section>
           );
         })}

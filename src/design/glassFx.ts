@@ -14,9 +14,10 @@ const KINDS: [string, number][] = [
   ['.top-sections', 4],
   ['.h-tile', 14],
   ['.glass, .home-card', 16],
+  ['.sheet', 26],
 ];
 const SURF = KINDS.map(([q]) => q).join(', ');
-const SKIP = '.sidebar, .tabbar, .sheet, .toast, .btn-ghost, .section-tab.active';
+const SKIP = '.sidebar, .tabbar, .sheet-body, .toast, .btn-ghost, .section-tab.active';
 const NS = 'http://www.w3.org/2000/svg';
 const Q = 0.25; // the map is baked at a quarter of the size; the filter stretches it smoothly
 type Kind = 'rim' | 'lens';
@@ -120,6 +121,13 @@ function release(key: string | undefined) {
 }
 
 const kindOf = new WeakMap<HTMLElement, { kind: Kind; blur: number }>();
+const settle = new WeakMap<HTMLElement, number>();
+/** After a resize the old key is marked stale (~) so apply() rebuilds even at the same size. */
+function applyAfterResize(el: HTMLElement) {
+  const k = tracked.get(el);
+  if (k?.startsWith('~')) { release(k.slice(1)); tracked.set(el, ''); }
+  apply(el);
+}
 
 function apply(el: HTMLElement) {
   const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
@@ -168,7 +176,15 @@ function start() {
   svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
   svg.style.position = 'absolute';
   document.body.append(svg);
-  ro = new ResizeObserver((es) => es.forEach((e) => apply(e.target as HTMLElement)));
+  // A pane that is growing or shrinking (a month opening) keeps plain blur until it settles, then
+  // gets its refraction for the new size: no new map on every frame.
+  ro = new ResizeObserver((es) => es.forEach((e) => {
+    const el = e.target as HTMLElement;
+    if (!tracked.get(el)) { apply(el); return; }
+    el.style.removeProperty('--lg-refract');
+    clearTimeout(settle.get(el));
+    settle.set(el, window.setTimeout(() => { tracked.set(el, tracked.get(el) ? `~${tracked.get(el)}` : ''); applyAfterResize(el); }, 160));
+  }));
   mo = new MutationObserver(soon);
   mo.observe(document.body, { childList: true, subtree: true });
   scan();

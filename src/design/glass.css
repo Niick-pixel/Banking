@@ -119,6 +119,14 @@
 :root[data-wall="blocks"] .glass-backdrop, .wall-prev[data-w="blocks"] { background: radial-gradient(circle at 70% 38%, #c8efdf 0 14vmax, transparent calc(14vmax + 1px)), linear-gradient(90deg, #ffd0e2 0 34%, #fde3b8 34% 67%, #cfe0ff 67%) top / 100% 46% no-repeat, linear-gradient(90deg, #dfd2ff 0 52%, #fde3b8 52% 78%, #ffd0e2 78%) bottom / 100% 54% no-repeat, #f6f3f8; }
 :root[data-theme="dark"][data-wall="blocks"] .glass-backdrop, :root[data-theme="dark"] .wall-prev[data-w="blocks"] { background: radial-gradient(circle at 70% 38%, #164338 0 14vmax, transparent calc(14vmax + 1px)), linear-gradient(90deg, #4a2238 0 34%, #4a3a1a 34% 67%, #1c3560 67%) top / 100% 46% no-repeat, linear-gradient(90deg, #33275e 0 52%, #4a3a1a 52% 78%, #4a2238 78%) bottom / 100% 54% no-repeat, #0e0f14; }
 
+/* ── Light grey wallpapers (v0.34): calmer, still with shapes for the rims to bend. ── */
+:root[data-wall="fog"] .glass-backdrop, .wall-prev[data-w="fog"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='none'%3E%3Crect width='1600' height='1000' fill='%23d8dadf'/%3E%3Cpath d='M0 140 C 260 80, 520 200, 800 140 S 1340 80, 1600 140 V 1000 H 0 Z' fill='%23c9ccd3'/%3E%3Cpath d='M0 330 C 260 262, 520 398, 800 330 S 1340 262, 1600 330 V 1000 H 0 Z' fill='%23bfc3cb'/%3E%3Cpath d='M0 520 C 260 444, 520 596, 800 520 S 1340 444, 1600 520 V 1000 H 0 Z' fill='%23d2d4d9'/%3E%3Cpath d='M0 710 C 260 626, 520 794, 800 710 S 1340 626, 1600 710 V 1000 H 0 Z' fill='%23b5bac3'/%3E%3Cpath d='M0 880 C 260 788, 520 972, 800 880 S 1340 788, 1600 880 V 1000 H 0 Z' fill='%23c6c9cf'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+:root[data-theme="dark"][data-wall="fog"] .glass-backdrop, :root[data-theme="dark"] .wall-prev[data-w="fog"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='none'%3E%3Crect width='1600' height='1000' fill='%2322242a'/%3E%3Cpath d='M0 140 C 260 80, 520 200, 800 140 S 1340 80, 1600 140 V 1000 H 0 Z' fill='%232e3138'/%3E%3Cpath d='M0 330 C 260 262, 520 398, 800 330 S 1340 262, 1600 330 V 1000 H 0 Z' fill='%23363a42'/%3E%3Cpath d='M0 520 C 260 444, 520 596, 800 520 S 1340 444, 1600 520 V 1000 H 0 Z' fill='%23282b31'/%3E%3Cpath d='M0 710 C 260 626, 520 794, 800 710 S 1340 626, 1600 710 V 1000 H 0 Z' fill='%233c4048'/%3E%3Cpath d='M0 880 C 260 788, 520 972, 800 880 S 1340 788, 1600 880 V 1000 H 0 Z' fill='%2331343b'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+:root[data-wall="slate"] .glass-backdrop, .wall-prev[data-w="slate"] { background: radial-gradient(circle at 12% 20%, #c9ccd3 0 13vmax, transparent calc(13vmax + 1px)), radial-gradient(circle at 38% 70%, #bfc3cb 0 9vmax, transparent calc(9vmax + 1px)), radial-gradient(circle at 62% 18%, #d2d4d9 0 11vmax, transparent calc(11vmax + 1px)), radial-gradient(circle at 86% 60%, #b5bac3 0 15vmax, transparent calc(15vmax + 1px)), radial-gradient(circle at 24% 94%, #c6c9cf 0 10vmax, transparent calc(10vmax + 1px)), radial-gradient(circle at 55% 48%, #c9ccd3 0 6vmax, transparent calc(6vmax + 1px)), radial-gradient(circle at 92% 8%, #c6c9cf 0 8vmax, transparent calc(8vmax + 1px)), radial-gradient(circle at 4% 62%, #d2d4d9 0 7vmax, transparent calc(7vmax + 1px)), radial-gradient(circle at 72% 92%, #bfc3cb 0 9vmax, transparent calc(9vmax + 1px)), #d8dadf; }
+:root[data-theme="dark"][data-wall="slate"] .glass-backdrop, :root[data-theme="dark"] .wall-prev[data-w="slate"] { background: radial-gradient(circle at 12% 20%, #2e3138 0 13vmax, transparent calc(13vmax + 1px)), radial-gradient(circle at 38% 70%, #363a42 0 9vmax, transparent calc(9vmax + 1px)), radial-gradient(circle at 62% 18%, #282b31 0 11vmax, transparent calc(11vmax + 1px)), radial-gradient(circle at 86% 60%, #3c4048 0 15vmax, transparent calc(15vmax + 1px)), radial-gradient(circle at 24% 94%, #31343b 0 10vmax, transparent calc(10vmax + 1px)), radial-gradient(circle at 55% 48%, #2e3138 0 6vmax, transparent calc(6vmax + 1px)), radial-gradient(circle at 92% 8%, #31343b 0 8vmax, transparent calc(8vmax + 1px)), radial-gradient(circle at 4% 62%, #282b31 0 7vmax, transparent calc(7vmax + 1px)), radial-gradient(circle at 72% 92%, #363a42 0 9vmax, transparent calc(9vmax + 1px)), #22242a; }
+:root[data-wall="stone"] .glass-backdrop, .wall-prev[data-w="stone"] { background: repeating-linear-gradient(115deg, #c9ccd3 0 110px, #bfc3cb 110px 220px, #d2d4d9 220px 330px, #b5bac3 330px 440px, #c6c9cf 440px 550px); }
+:root[data-theme="dark"][data-wall="stone"] .glass-backdrop, :root[data-theme="dark"] .wall-prev[data-w="stone"] { background: repeating-linear-gradient(115deg, #2e3138 0 110px, #363a42 110px 220px, #282b31 220px 330px, #3c4048 330px 440px, #31343b 440px 550px); }
+
 :root[data-backdrop="glass"] body { background: var(--bg); }
 .shell { position: relative; z-index: 1; }
 
@@ -188,11 +196,10 @@
   pointer-events: none;
   background: var(--lg-bubble) !important; box-shadow: var(--lg-bubble-shadow) !important;
 }
-/* Travelling: a clear lens above the labels that magnifies and bends them as it passes. */
+/* Travelling: the bubble turns to clear glass and lifts (a deeper shadow) as it glides and stretches
+   between options. It stays behind the labels, so the text never bends or doubles. */
 :root[data-backdrop="glass"] :is(.section-tab-pill, .seg-pill, .nav-pill)[data-moving] {
-  z-index: 25 !important;
-  background: var(--lg-lens) !important; box-shadow: var(--lg-lens-shadow) !important;
-  -webkit-backdrop-filter: var(--lg-refract,) saturate(1.5) brightness(1.04); backdrop-filter: var(--lg-refract,) saturate(1.5) brightness(1.04);
+  background: var(--lg-lens) !important; box-shadow: var(--lg-lens-shadow), 0 14px 28px -12px rgb(var(--shadow-rgb) / .35) !important;
 }
 :root[data-backdrop="glass"] :is(.top-section.active, .section-tab.active, .segmented button[aria-checked="true"], .chipopt.on, .chipopt.on .chipopt-label) { color: var(--text); }
 :root[data-backdrop="glass"] .chipopt.on .chip-key { color: var(--text-dim); border-color: var(--lg-line); }
@@ -228,3 +235,38 @@
 :root[data-backdrop="glass"] .page-head { animation: lg-in calc(.42s * var(--motion, 1)) var(--ease-out) backwards; }
 /* Hover lifts move a blurred pane too: tiles brighten instead. */
 :root[data-backdrop="glass"] .h-tile:hover { transform: none; filter: brightness(1.06); }
+
+/* ── Add-a-movement window (v0.34): a pane of liquid glass you can see the page through. ── */
+:root[data-backdrop="glass"] .sheet-scrim { background: rgb(var(--shadow-rgb) / .08); }
+:root[data-backdrop="glass"] .sheet.panel {
+  background: linear-gradient(160deg, rgb(255 255 255 / .5), rgb(255 255 255 / .34));
+  border: 1px solid var(--lg-rim-soft);
+  box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-rim-soft), 0 40px 90px -30px rgb(var(--shadow-rgb) / .45);
+  -webkit-backdrop-filter: var(--lg-refract, blur(26px)) saturate(1.8); backdrop-filter: var(--lg-refract, blur(26px)) saturate(1.8);
+}
+:root[data-backdrop="glass"][data-theme="dark"] .sheet.panel { background: linear-gradient(160deg, rgb(40 42 52 / .55), rgb(24 26 32 / .4)); }
+:root[data-backdrop="glass"] .sheet :is(.sheet-strip, .sheet-foot) { background: transparent; border-color: var(--lg-line); }
+:root[data-backdrop="glass"] .sheet :is(.glass, .group, .qa-col > .glass) { background: rgb(255 255 255 / .22); border-color: var(--lg-rim-soft); }
+:root[data-backdrop="glass"][data-theme="dark"] .sheet :is(.glass, .group) { background: rgb(255 255 255 / .04); }
+/* Chips inside it are small glass drops. */
+:root[data-backdrop="glass"] .sheet .chipgroup-tray { background: rgb(255 255 255 / .18); border-color: var(--lg-rim-soft); }
+:root[data-backdrop="glass"] .sheet :is(.input, input, textarea, select) { background: rgb(255 255 255 / .55); border-color: var(--lg-rim-soft); box-shadow: inset 0 1px 2px rgb(var(--shadow-rgb) / .06); }
+:root[data-backdrop="glass"][data-theme="dark"] .sheet :is(.input, input, textarea, select) { background: rgb(255 255 255 / .06); }
+
+/* ── What still needs an answer glows: on the pills and fields themselves, never a box around the group. ── */
+.qa-need { box-shadow: none !important; background-color: transparent !important; }
+@keyframes need-glow {
+  0%, 100% { box-shadow: 0 0 0 1px rgb(var(--need) / .55), 0 0 10px 1px rgb(var(--need) / .32), inset 0 1px 0 rgb(255 255 255 / .6); }
+  50% { box-shadow: 0 0 0 1px rgb(var(--need) / .75), 0 0 18px 3px rgb(var(--need) / .45), inset 0 1px 0 rgb(255 255 255 / .6); }
+}
+.qa-need :is(.chipopt:not(.on), .segmented > button:not([aria-checked="true"]), input, .input) {
+  animation: need-glow calc(2.4s * var(--motion, 1)) ease-in-out infinite;
+  border-color: rgb(var(--need) / .6);
+}
+.qa-need .chipgroup-tray, .qa-need.segmented { overflow: visible; }
+[data-motion="off"] .qa-need :is(.chipopt, .segmented > button, input, .input) { animation: none; box-shadow: 0 0 0 1px rgb(var(--need) / .7), 0 0 12px 2px rgb(var(--need) / .38); }
+
+/* ── Page and tab changes (View Transitions): the old screen fades away over the new, live one. ── */
+@keyframes vt-out { to { opacity: 0; } }
+::view-transition-old(root) { animation: vt-out calc(.24s * var(--motion, 1)) cubic-bezier(.4, 0, .2, 1) both; }
+::view-transition-new(root) { animation: none; }

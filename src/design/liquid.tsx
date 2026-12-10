@@ -1,11 +1,10 @@
 // Northstar's bridge to Liquid Glass UI (src/components/liquid-glass, MIT, copied verbatim).
 // The kit draws the switches and the slide that confirms a deletion. Panels, bars, buttons and the
 // travelling selection pills are CSS glass (glass.css + glassFx.ts): cheap, and drawn by the GPU.
-import { forwardRef, useLayoutEffect, useRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { motion, type Transition } from 'motion/react';
 import { GlassSlideToConfirm, setGlassTempo } from '@/components/liquid-glass';
 import { SPRINGS } from '@/components/liquid-glass/engine';
-import { refractNow } from './glassFx';
 import { Switch as KitSwitch } from '@/components/liquid-glass/controls/Switch';
 import type { MotionPref } from '@/app/theme';
 
@@ -56,16 +55,13 @@ export const GlassBtn = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLB
 
 /** The selected option's highlight. All pills of one row share a `group`, so when the selection
  *  changes the pill glides (and stretches) from the old option to the new one instead of jumping.
- *  With Liquid glass it is a clear lens over the label: it magnifies and bends what it passes. */
+ *  With Liquid glass it is a glass bubble that clears and lifts while it travels. */
 export function GlassPill({ group, className, radius = 999 }: { group: string; className: string; radius?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const glass = useBackdrop();
-  useLayoutEffect(() => { if (glass) refractNow(ref.current, 'lens'); }, [glass]);
   const t: Transition = document.documentElement.getAttribute('data-motion') === 'off' ? { duration: 0 }
     : appMotion === 'quick' ? { type: 'spring', stiffness: 520, damping: 34 }
     : { type: 'spring', stiffness: 260, damping: 30, mass: 0.9 };
-  // While it travels it rises above the labels and magnifies them (the lens); at rest it sits
-  // behind the label, so the text stays sharp.
+  // While it travels it turns to clear, lifted glass (data-moving, glass.css).
   const moving = (on: boolean) => { if (ref.current) { if (on) ref.current.dataset.moving = ''; else delete ref.current.dataset.moving; } };
   return <motion.span ref={ref} layoutId={`pill-${group}`} className={className} style={{ borderRadius: radius }} transition={t} aria-hidden
     onLayoutAnimationStart={() => moving(true)} onLayoutAnimationComplete={() => moving(false)} />;
@@ -98,6 +94,9 @@ export const WALLPAPERS = [
   { id: 'ribbons', label: 'Ribbons' },
   { id: 'bubbles', label: 'Bubbles' },
   { id: 'blocks', label: 'Blocks' },
+  { id: 'fog', label: 'Fog' },
+  { id: 'slate', label: 'Slate' },
+  { id: 'stone', label: 'Stone' },
   { id: 'aurora', label: 'Aurora' },
   { id: 'peach', label: 'Peach' },
   { id: 'lagoon', label: 'Lagoon' },

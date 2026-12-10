@@ -1,6 +1,7 @@
 import { GlassPill } from '../liquid';
-import { animate, useMotionValue, useReducedMotion, motion } from 'motion/react';
-import { SPRING } from '../motion';
+import { animate, AnimatePresence, useMotionValue, useReducedMotion, motion } from 'motion/react';
+import { SPRING, viewTransition } from '../motion';
+import { flushSync } from 'react-dom';
 import { useEffect, useId, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { formatMoney, type Currency, type FormatOptions, type Minor } from '../../lib/money';
 
@@ -71,7 +72,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   return (
     <div className="segmented lens-row" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => o.value !== value && viewTransition(() => flushSync(() => onChange(o.value)))}>
           {value === o.value && <GlassPill group={gid} className="seg-pill" radius={11} />}
           <span className="lens-label">{o.label}</span>
         </button>
@@ -110,4 +111,21 @@ export function shortMoney(minor: number, currency: Currency = 'CRC'): string {
   const sym = currency === 'USD' ? '$' : '₡';
   const body = v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e5 ? 0 : 1)}k` : v.toFixed(0);
   return `${minor < 0 ? '−' : ''}${sym}${body}`;
+}
+
+/** Opens and closes its children with a height spring (months in Activity, details rows). */
+export function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
+  const reduce = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div key="c" style={{ overflow: 'hidden' }}
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1, transition: reduce ? { duration: 0 } : { height: SPRING.size, opacity: { duration: 0.25, delay: 0.05 } } }}
+          exit={{ height: 0, opacity: 0, transition: reduce ? { duration: 0 } : { height: { ...SPRING.size, stiffness: 340 }, opacity: { duration: 0.12 } } }}>
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 }
