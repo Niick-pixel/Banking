@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Tailwind dark: follows the app theme (data-theme), not Windows: the liquid glass kit uses dark: classes. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /* ═════════════════════════════ Northstar Economy design system ═════════════════════════════
    Calm, dense, Apple-like: warm translucent glass on a paper-coloured ground.
@@ -149,7 +151,7 @@ textarea.input { height: auto; padding: 8px 11px; resize: none; }
 .segmented { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: var(--r-group); background: var(--glass-fill); border: 1px solid var(--glass-stroke); max-width: 100%; }
 .segmented button { position: relative; flex: 1 0 auto; height: 26px; padding: 0 11px; border: 0; border-radius: calc(var(--r-group) - 3px); background: transparent; color: var(--text-dim); font: 600 12px var(--font-sans); cursor: pointer; z-index: 0; }
 .segmented button:hover { color: var(--text); }
-.segmented button[aria-pressed="true"] { color: rgb(var(--tone, var(--accent))); }
+.segmented button[aria-checked="true"] { color: rgb(var(--tone, var(--accent))); }
 .seg-pill { position: absolute; inset: 0; border-radius: inherit; background: rgb(var(--tone, var(--accent)) / .14); box-shadow: inset 0 0 0 1px rgb(var(--tone, var(--accent)) / .38); z-index: -1; }
 
 /* ───────────────────────── Print (Reports → PDF) ───────────────────────── */

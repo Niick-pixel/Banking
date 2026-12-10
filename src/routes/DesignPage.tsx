@@ -4,6 +4,7 @@ import { GroupDonut, IncomeExpenseChart } from '../design/components/charts';
 import { useTheme, type ThemePref } from '../app/theme';
 import { fromMajor, parseAmountInput, formatMoney, type Minor } from '../lib/money';
 import { todayISO, formatDateCR } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const c = (n: number) => fromMajor(n, 'CRC');
 
@@ -114,7 +115,7 @@ export default function DesignPage() {
         <SectionTitle>Buttons</SectionTitle>
         <Glass>
           <Row gap={12}>
-            <button className="btn btn-primary">Save</button>
+            <GlassBtn className="btn btn-primary">Save</GlassBtn>
             <button className="btn">Add another</button>
             <button className="btn btn-ghost">Cancel</button>
             <button className="btn btn-danger">Undo import</button>

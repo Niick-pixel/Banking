@@ -13,6 +13,7 @@ import { usePersisted } from '../app/persist';
 import type { RecurringRule } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { daysInMonth, formatDateCR, lastDayOfMonth, todayISO, toISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -78,7 +79,7 @@ export default function Bills({ mode = 'bills' }: { mode?: 'calendar' | 'bills' 
   return (
     <div className="fit">
       <PageHeader title={cal ? 'Calendar' : 'Bills & recurring'} sub={cal ? 'Each day: what you spent and what is due. Pick a day; your recurring bills are on the right.' : 'Everything that comes back: pay, bills, savings, cuotas and card due dates.'}>
-        <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Recurring</button>
+        <GlassBtn className="btn btn-primary" onClick={() => setEdit('new')}>+ Recurring</GlassBtn>
       </PageHeader>
 
       {pending.length > 0 && (
@@ -222,7 +223,7 @@ function PendingRow({ p }: { p: { rule: RecurringRule; date: string } }) {
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
       <span style={{ minWidth: 200, flex: 1 }}><b>{p.rule.name}</b> <span className="muted small">· {formatDateCR(p.date)}</span></span>
       <input className="input" style={{ width: 150, height: 36 }} inputMode="decimal" aria-label={`Amount for ${p.rule.name} on ${p.date}`} value={raw} onChange={(e) => setRaw(e.target.value)} />
-      <button className="btn btn-sm btn-primary" disabled={!amount} onClick={() => amount && void confirmOccurrence(p.rule, p.date, amount)}>Confirm</button>
+      <GlassBtn className="btn btn-sm btn-primary" disabled={!amount} onClick={() => amount && void confirmOccurrence(p.rule, p.date, amount)}>Confirm</GlassBtn>
       <button className="btn btn-sm btn-ghost" onClick={() => void skipOccurrence(p.rule, p.date)}>Skip</button>
     </div>
   );
@@ -325,7 +326,7 @@ function RecurringForm({ rule, onDone }: { rule?: RecurringRule; onDone: () => v
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
         {rule && <button type="button" className="btn btn-ghost" onClick={() => void saveRecurring({ ...rule, active: false, endDate: todayISO() }).then(onDone)}>End it today</button>}
-        <button className="btn btn-primary" type="submit">Save</button>
+        <GlassBtn className="btn btn-primary" type="submit">Save</GlassBtn>
       </div>
     </form>
   );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Glass, Pill } from '../design/components';
 import { useSync } from '../sync';
 import { passwordStrength } from '../sync/crypto';
+import { GlassBtn } from '../design/liquid';
 
 /** Encrypt the data file in your folder with a password (OneDrive then only stores ciphertext). */
 export function EncryptionPanel() {
@@ -30,7 +31,7 @@ export function EncryptionPanel() {
           <Pill tone="debt">Your data file is encrypted. Enter its password to open it on this device.</Pill>
           <form onSubmit={(e) => { e.preventDefault(); void go(async () => { if (!(await engine.unlock(pw))) throw new Error("That password doesn't open the data file."); }, 'Unlocked. This device will remember it.'); }} style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <input className="input" style={{ maxWidth: 320 }} type="password" autoComplete="current-password" aria-label="Data password" value={pw} onChange={(e) => setPw(e.target.value)} />
-            <button className="btn btn-primary" disabled={busy || !pw}>{busy ? 'Checking…' : 'Unlock'}</button>
+            <GlassBtn className="btn btn-primary" disabled={busy || !pw}>{busy ? 'Checking…' : 'Unlock'}</GlassBtn>
           </form>
         </>
       ) : (
@@ -51,7 +52,7 @@ export function EncryptionPanel() {
               <div className="field"><label htmlFor="enc-2">Repeat it</label><input id="enc-2" className="input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} aria-invalid={!!pw2 && pw2 !== pw} /></div>
               <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}><input type="checkbox" checked={stored} onChange={(e) => setStored(e.target.checked)} /> I saved this password somewhere safe. If it's lost, the encrypted file and its backups cannot be opened by anyone, me included.</label>
               <div style={{ display: 'flex', gap: 10 }}>
-                <button className="btn btn-primary" disabled={busy || strength.score === 0 || pw !== pw2 || !stored}>{busy ? 'Encrypting…' : encrypted ? 'Change password' : 'Encrypt'}</button>
+                <GlassBtn className="btn btn-primary" disabled={busy || strength.score === 0 || pw !== pw2 || !stored}>{busy ? 'Encrypting…' : encrypted ? 'Change password' : 'Encrypt'}</GlassBtn>
                 <button type="button" className="btn btn-ghost" onClick={() => setMode('idle')}>Cancel</button>
               </div>
             </form>

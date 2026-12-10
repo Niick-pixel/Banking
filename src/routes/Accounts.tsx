@@ -11,6 +11,7 @@ import { DEFAULT_CATEGORIES } from '../domain/defaults';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { ExplainBalance } from './ExplainBalance';
+import { GlassBtn } from '../design/liquid';
 
 const TYPE_LABEL: Record<Account['type'], string> = {
   checking: 'Checking', savings: 'Savings', goal_savings: 'Goal savings', cash: 'Cash', credit_card: 'Credit card',
@@ -54,7 +55,7 @@ export default function Accounts({ embedded }: { embedded?: boolean } = {}) {
   return (
     <div className="fit">
       <EmbedHead embedded={embedded} title="Accounts" sub="Click a balance to see where it comes from. Set balance makes the app match your bank.">
-        <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Account</button>
+        <GlassBtn className="btn btn-primary" onClick={() => setEdit('new')}>+ Account</GlassBtn>
       </EmbedHead>
 
       {health.length > 0 && (
@@ -167,7 +168,7 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
         {account && <button type="button" className="btn btn-ghost" onClick={() => void saveAccount({ ...a, archived: true }).then(onDone)}>Archive</button>}
-        <button className="btn btn-primary" type="submit">Save</button>
+        <GlassBtn className="btn btn-primary" type="submit">Save</GlassBtn>
       </div>
     </form>
   );
@@ -182,7 +183,7 @@ function PotForm({ account, onDone }: { account: Account; onDone: () => void }) 
       <div className="field"><label htmlFor="pot-owner">Whose money</label>
         <select id="pot-owner" className="input" value={p.owner} onChange={(e) => setP({ ...p, owner: e.target.value as Pot['owner'] })}><option value="mine">Mine</option><option value="hers">Hers</option><option value="shared">Shared</option></select></div>
       <div className="field"><label htmlFor="pot-purpose">Purpose</label><input id="pot-purpose" className="input" value={p.purpose} onChange={(e) => setP({ ...p, purpose: e.target.value })} /></div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Create fund</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Create fund</GlassBtn></div>
     </form>
   );
 }
@@ -217,7 +218,7 @@ function SetBalanceForm({ account, onDone }: { account: Account; onDone: () => v
         <span className="small faint">Saves today's statement and one adjustment for the difference. Adjustments change the balance only: they're not counted as income or spending.</span>
       </div>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Set balance</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Set balance</GlassBtn></div>
     </form>
   );
 }
@@ -257,7 +258,7 @@ function SortUnassignedForm({ account, onDone }: { account: Account; onDone: () 
         options={[...pots.map((p) => ({ value: p.id, label: `Move into ${p.name}` })), { value: 'remove', label: "It isn't there: remove it", tone: 'loss' as const }]} />
       <div className="field"><label htmlFor="su-a">Amount</label><input id="su-a" className="input" inputMode="decimal" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">{choice === 'remove' ? 'Remove it' : 'Move it'}</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">{choice === 'remove' ? 'Remove it' : 'Move it'}</GlassBtn></div>
     </form>
   );
 }

@@ -13,6 +13,7 @@ import { mergeCategory, newId, saveBudget, saveCategory } from '../db/repo';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { todayISO } from '../lib/dates';
 import { usePersisted } from '../app/persist';
+import { GlassBtn } from '../design/liquid';
 
 type Group = Category['group'];
 const GROUP_LABEL: Record<Group, string> = { Income: 'Income', Fixed: 'Fixed costs', Living: 'Living / variable', Discretionary: 'Discretionary', 'Debt Service': 'Debt service', Savings: 'Savings', Investment: 'Resale investment' };
@@ -129,7 +130,7 @@ function AddForm({ group, onDone }: { group: Group; onDone: () => void }) {
       </div>
       {g !== 'Income' && g !== 'Savings' && <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={avoidable} onChange={(e) => setAvoidable(e.target.checked)} /> Avoidable spending</label>}
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Add category</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Add category</GlassBtn></div>
       <Pill tone="neutral">Shows up in the Tracker and Quick Add right away</Pill>
     </form>
   );
@@ -148,7 +149,7 @@ function MergeForm({ from, uses, onDone }: { from: Category; uses: number; onDon
           {CATEGORY_GROUPS.map((g) => <optgroup key={g} label={GROUP_LABEL[g]}>{targets.filter((c) => c.group === g).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>)}
         </select></div>
       <p className="small muted" style={{ margin: 0 }}>{uses} movement{uses === 1 ? '' : 's'}, plus recurring bills and budgets, move to the chosen category. “{from.name}” is then archived. Each moved movement can be undone from its history.</p>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit" disabled={busy || !to}>Merge</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit" disabled={busy || !to}>Merge</GlassBtn></div>
     </form>
   );
 }

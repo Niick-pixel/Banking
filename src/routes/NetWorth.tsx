@@ -11,6 +11,7 @@ import { saveSnapshot } from '../db/repo';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, lastDayOfMonth, todayISO } from '../lib/dates';
 import { usePersisted } from '../app/persist';
+import { GlassBtn } from '../design/liquid';
 
 const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const mLabel = (mk: string) => `${M[Number(mk.slice(5)) - 1]} ${mk.slice(2, 4)}`;
@@ -47,7 +48,7 @@ export default function NetWorth({ embedded }: { embedded?: boolean } = {}) {
     <div className={embedded ? 'scroll-box fill' : undefined} tabIndex={embedded ? 0 : undefined} aria-label={embedded ? 'Net worth month by month' : undefined}>
       <EmbedHead embedded={embedded} title="Net worth" sub="What you own minus what you owe, at each month end. Statements you enter win over the ledger.">
         <select className="input" style={{ width: 110 }} aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y}>{y}</option>)}</select>
-        <button className="btn btn-primary" onClick={() => setEntry(true)}>Enter statement balances</button>
+        <GlassBtn className="btn btn-primary" onClick={() => setEntry(true)}>Enter statement balances</GlassBtn>
       </EmbedHead>
 
       {!current ? <Glass><p className="muted" style={{ margin: 0 }}>No accounts yet for {year}.</p></Glass> : (
@@ -170,7 +171,7 @@ export function SnapshotForm({ onDone }: { onDone: () => void }) {
         })}</tbody>
       </table>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save balances</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Save balances</GlassBtn></div>
     </form>
   );
 }

@@ -16,6 +16,7 @@ import { checkInStatus, quincenaStart } from '../domain/checkin';
 import { budgetAlerts, computeTracker } from '../domain/tracker';
 import { formatMoney } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const plus = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -52,7 +53,7 @@ export default function Review() {
   return (
     <>
       <PageHeader title="Quincena review" sub={`A five-minute check every 1st and 16th. This quincena started ${formatDateCR(q)}.`}>
-        {doneFor === q ? <Pill tone="income">✓ Reviewed</Pill> : <button className="btn btn-primary" onClick={() => setDoneFor(q)}>Mark this quincena as reviewed</button>}
+        {doneFor === q ? <Pill tone="income">✓ Reviewed</Pill> : <GlassBtn className="btn btn-primary" onClick={() => setDoneFor(q)}>Mark this quincena as reviewed</GlassBtn>}
       </PageHeader>
       <div className="review-grid">
         <Glass strong pad={20}>

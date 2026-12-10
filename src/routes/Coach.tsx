@@ -22,6 +22,7 @@ import { DuplicateReview } from './DuplicateReview';
 import { legs as legsOf } from '../domain/ledger';
 import { plainFor } from '../coach/plain';
 import { AREAS, AREA_ORDER, areaOf, categoryOf, trendFor, type AreaId, type Trend } from '../coach/areas';
+import { GlassBtn } from '../design/liquid';
 
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Six months of the number behind an alert: bars, this month (and its pace), the usual, and the change. */
@@ -84,7 +85,7 @@ function MoneyInput({ onSubmit, label, cta }: { onSubmit: (v: number) => Promise
   return (
     <form className="coach-inline" onSubmit={async (e) => { e.preventDefault(); if (v !== null) { await onSubmit(v); setRaw(''); } }}>
       <input className="input" aria-label={label} placeholder="₡0" inputMode="decimal" value={raw} onChange={(e) => setRaw(e.target.value)} />
-      <button className="btn btn-primary btn-sm" disabled={v === null}>{cta}</button>
+      <GlassBtn className="btn btn-primary btn-sm" disabled={v === null}>{cta}</GlassBtn>
     </form>
   );
 }
@@ -171,13 +172,13 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
       {i.requiresReason && (
         <form className="coach-inline" onSubmit={async (e) => { e.preventDefault(); if (reason.trim()) await coach.giveReason(i, reason.trim()); }}>
           <input className="input" aria-label="Reason" placeholder="Why? e.g. vet emergency, will return on the 30th" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button className="btn btn-primary btn-sm" disabled={!reason.trim()}>Log as borrowing</button>
+          <GlassBtn className="btn btn-primary btn-sm" disabled={!reason.trim()}>Log as borrowing</GlassBtn>
         </form>
       )}
       {i.action?.kind === 'update_balance' && <MoneyInput label="Balance today" cta="Save balance" onSubmit={async (v) => { await coach.updateBalance(String(p.accountId), v); }} />}
 
       <div className="insight-actions">
-        {i.action && !['log_reason', 'update_balance'].includes(i.action.kind) && <button className="btn btn-sm btn-primary" onClick={() => void act()}>{i.action.label}</button>}
+        {i.action && !['log_reason', 'update_balance'].includes(i.action.kind) && <GlassBtn className="btn btn-sm btn-primary" onClick={() => void act()}>{i.action.label}</GlassBtn>}
         {!compact && extras.map((x) => <button key={x.label} className="btn btn-sm" onClick={x.run}>{x.label}</button>)}
         {!compact && !i.requiresReason && <button className="btn btn-sm btn-ghost" title="Hide it until tomorrow" onClick={() => void coach.snooze(i, 1)}>Remind me tomorrow</button>}
         <button className="btn btn-sm btn-ghost why-btn" aria-expanded={why} onClick={() => setWhy((x) => !x)}>
@@ -225,7 +226,7 @@ function SplitPreview({ lines, onApply }: { lines: SplitLine[]; onApply: (l: Spl
         <tfoot><tr><td colSpan={2}>Total</td><td className="money" style={{ textAlign: 'right' }}>{crc(total)}</td></tr></tfoot>
       </table>
       {ok ? <p className="small" role="status" style={{ color: 'var(--income)' }}>✓ Moved. Each line is a savings movement you can edit or undo in Transactions.</p>
-        : <button className="btn btn-primary btn-sm" onClick={async () => { await onApply(rows); setOk(true); }}>Approve split</button>}
+        : <GlassBtn className="btn btn-primary btn-sm" onClick={async () => { await onApply(rows); setOk(true); }}>Approve split</GlassBtn>}
     </div>
   );
 }
@@ -416,7 +417,7 @@ function WantsPanel() {
       <form className="coach-inline" onSubmit={async (e) => { e.preventDefault(); if (name.trim() && amount) { await addWant({ name: name.trim(), amount }); setName(''); setRaw(''); } }}>
         <input className="input" aria-label="What do you want to buy" placeholder="What do you want to buy?" value={name} onChange={(e) => setName(e.target.value)} />
         <input className="input" aria-label="Price" placeholder="₡0" inputMode="decimal" style={{ maxWidth: 110 }} value={raw} onChange={(e) => setRaw(e.target.value)} />
-        <button className="btn btn-primary btn-sm" disabled={!name.trim() || !amount}>Wait</button>
+        <GlassBtn className="btn btn-primary btn-sm" disabled={!name.trim() || !amount}>Wait</GlassBtn>
       </form>
       {amount ? <span className="small muted">≈ {hoursOfWork(run.ctx, amount).toFixed(1)} hours of work</span> : null}
       {waiting.map((w) => {
@@ -426,7 +427,7 @@ function WantsPanel() {
             <span style={{ flex: 1, minWidth: 0 }}><b>{w.name}</b><span className="small muted"> · {crc(w.amount)} · {left(w.readyAt)}</span></span>
             <button className="btn btn-sm" disabled={!ready} onClick={() => void decideWant(w.id, 'bought')}>Buy</button>
             <button className="btn btn-sm" onClick={() => void decideWant(w.id, 'extend')}>+1 week</button>
-            <button className="btn btn-sm btn-primary" onClick={() => void decideWant(w.id, 'dropped')}>Drop</button>
+            <GlassBtn className="btn btn-sm btn-primary" onClick={() => void decideWant(w.id, 'dropped')}>Drop</GlassBtn>
           </div>
         );
       })}

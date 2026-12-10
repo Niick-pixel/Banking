@@ -11,6 +11,7 @@ import { formatMoney } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { getEngine } from '../sync';
 import type { ImportBatch } from '../domain/schemas';
+import { GlassBtn } from '../design/liquid';
 
 type Step = 'pick' | 'review' | 'done';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -145,7 +146,7 @@ export default function Import() {
             <span>Will create <b>{plan.transactions.length}</b> movements, <b>{plan.accounts.length}</b> accounts, <b>{plan.pots.length}</b> funds, <b>{plan.categories.length}</b> categories, <b>{plan.budgets.length}</b> budgets, <b>{plan.debts.length}</b> debts, <b>{plan.snapshots.length}</b> statement balances.</span>
             <span style={{ display: 'flex', gap: 10 }}>
               <button className="btn btn-ghost" onClick={() => { setPlan(null); setStep('pick'); }}>Cancel</button>
-              <button className="btn btn-primary" disabled={busy || errors.length > 0} onClick={() => void confirm()}>{errors.length ? `Fix ${errors.length} error(s) first` : 'Import'}</button>
+              <GlassBtn className="btn btn-primary" disabled={busy || errors.length > 0} onClick={() => void confirm()}>{errors.length ? `Fix ${errors.length} error(s) first` : 'Import'}</GlassBtn>
             </span>
           </Glass>
         </div>

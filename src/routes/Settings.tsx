@@ -33,6 +33,7 @@ import { reportText } from '../app/report';
 import { lastRepair } from '../db/repo';
 import { COACH_DEFAULTS } from '../coach/prefs';
 import type { CoachPrefs, WindfallTarget } from '../coach/types';
+import { GlassBtn, GlassSwitch } from '../design/liquid';
 
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -139,6 +140,7 @@ function AppearancePanel() {
         <Row label="Content width" hint="Full uses the whole screen; Centered keeps lines short on very wide monitors.">
           <Segmented<Appearance['width']> label="Content width" value={a.width} onChange={(width) => set({ width })} options={[{ value: 'full', label: 'Full' }, { value: 'wide', label: 'Wide' }, { value: 'centered', label: 'Centered' }]} />
         </Row>
+        <LayoutRow />
         <ActivityViewRow />
         <Row label="Density" hint="Compact fits more on screen.">
           <Segmented<Appearance['density']> label="Density" value={a.density} onChange={(density) => set({ density })} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} />
@@ -152,7 +154,7 @@ function AppearancePanel() {
           <Segmented<Appearance['transparency']> label="Transparency" value={a.transparency} onChange={(transparency) => set({ transparency })} options={[{ value: 'auto', label: 'Crisp' }, { value: 'frosted', label: 'Frosted' }, { value: 'reduced', label: 'Solid' }]} />
         </Row>
         <Row label="Keyboard hints" hint="Small keycaps next to buttons and chips (N, Enter, 1–9, Ctrl K). The shortcuts work either way.">
-          <Segmented<'on' | 'off'> label="Keyboard hints" value={a.keyHints ? 'on' : 'off'} onChange={(v) => set({ keyHints: v === 'on' })} options={[{ value: 'off', label: 'Hide' }, { value: 'on', label: 'Show' }]} />
+          <GlassSwitch label="Show keyboard hints" checked={a.keyHints} onChange={(keyHints) => set({ keyHints })} />
         </Row>
         <Row label="Animations" hint="Smooth: pages, windows and cards glide in everywhere. Quick: the same, faster. Like Windows: follows Windows' 'Animation effects' setting (off there means off here). Off: instant.">
           <Segmented<Appearance['motion']> label="Animations" value={a.motion} onChange={(motion) => set({ motion })} options={[{ value: 'smooth', label: 'Smooth' }, { value: 'quick', label: 'Quick' }, { value: 'system', label: 'Like Windows' }, { value: 'off', label: 'Off' }]} />
@@ -164,6 +166,16 @@ function AppearancePanel() {
 }
 
 /** Activity: two columns (spending | money moves) or one plain list. */
+function LayoutRow() {
+  const [layout, setLayout] = usePersisted<'sidebar' | 'top'>('pref.layout', 'sidebar');
+  const change = (v: 'sidebar' | 'top') => { setLayout(v); window.dispatchEvent(new CustomEvent('northstar:layout', { detail: v })); };
+  return (
+    <Row label="Menu" hint="Sidebar: the sections down the left, with your accounts under them. Top bar: the sections as one row across the top, so pages get the full width.">
+      <Segmented<'sidebar' | 'top'> label="Menu" value={layout} onChange={change} options={[{ value: 'sidebar', label: 'Sidebar' }, { value: 'top', label: 'Top bar' }]} />
+    </Row>
+  );
+}
+
 function ActivityViewRow() {
   const [view, setView] = usePersisted<'columns' | 'list'>('pref.activityView', 'columns');
   return (
@@ -566,12 +578,12 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
         {!engine && !needsPerm && (
           isTauri() || (supportsFolderAccess() && !isIOS()) ? (
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              {suggest && <button className="btn btn-primary" onClick={() => void run('Data folder set', () => chooseFolder(suggest))}>Use {suggest}</button>}
-              <button className={`btn ${suggest ? '' : 'btn-primary'}`} onClick={() => void run('Data folder set', () => chooseFolder())}>Choose folder…</button>
+              {suggest && <GlassBtn className="btn btn-primary" onClick={() => void run('Data folder set', () => chooseFolder(suggest))}>Use {suggest}</GlassBtn>}
+              <GlassBtn className={`btn ${suggest ? '' : 'btn-primary'}`} onClick={() => void run('Data folder set', () => chooseFolder())}>Choose folder…</GlassBtn>
             </div>
           ) : <Pill tone="debt">This browser can't save to a folder. Use the Windows app, or Chrome/Edge.</Pill>
         )}
-        {needsPerm && <button className="btn btn-primary" onClick={() => void run('Reconnected', reconnectFolder)}>Reconnect data folder</button>}
+        {needsPerm && <GlassBtn className="btn btn-primary" onClick={() => void run('Reconnected', reconnectFolder)}>Reconnect data folder</GlassBtn>}
         {engine && status && (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '6px 16px' }} className="small">
@@ -707,7 +719,7 @@ function UpdatesPanel({ onMsg }: { onMsg: (m: string) => void }) {
         {upd && typeof upd === 'object' && (
           <>
             <Pill tone="savings">Version {upd.version} available</Pill>
-            <button className="btn btn-primary" disabled={pct !== null} onClick={() => void upd.install(setPct)}>{pct === null ? 'Install & restart' : `Installing ${pct}%`}</button>
+            <GlassBtn className="btn btn-primary" disabled={pct !== null} onClick={() => void upd.install(setPct)}>{pct === null ? 'Install & restart' : `Installing ${pct}%`}</GlassBtn>
           </>
         )}
       </div>
@@ -721,7 +733,7 @@ function HelpPanel() {
   return (
     <>
       <Section title="Guided tour" sub="A short walk through every section: what it's for and how to use it.">
-        <button className="btn btn-primary" style={{ justifySelf: 'start' }} onClick={() => startTour()}>Start the tour</button>
+        <GlassBtn className="btn btn-primary" style={{ justifySelf: 'start' }} onClick={() => startTour()}>Start the tour</GlassBtn>
       </Section>
       <Section title="Keyboard shortcuts">
         <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '8px 18px' }}>

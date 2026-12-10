@@ -8,6 +8,7 @@ import type { FlowContext } from '../domain/ledger';
 import { saveTransaction } from '../db/repo';
 import { formatMoney } from '../lib/money';
 import { formatDateCR } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 export function useFundMoves() {
   const l = useLedger();
@@ -35,7 +36,7 @@ export function FundMovesFix() {
     <Glass strong pad={18} style={{ marginBottom: 16, display: 'grid', gap: 10, borderColor: 'var(--debt)' }} role="region" aria-label="Moves the budget can't see">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <b>{items.length} savings movement{items.length > 1 ? 's' : ''} {items.length > 1 ? 'are' : 'is'} not where {items.length > 1 ? 'they' : 'it'} should be</b>
-        <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void run()}>Fix {items.length > 1 ? 'all' : 'it'}</button>
+        <GlassBtn className="btn btn-primary btn-sm" disabled={busy} onClick={() => void run()}>Fix {items.length > 1 ? 'all' : 'it'}</GlassBtn>
       </div>
       <p className="small muted" style={{ margin: 0 }}>{items.some((i) => i.why === 'fund') ? 'Some went into the savings account but not into the fund their category belongs to (Mine, Hers), so the fund didn\'t grow. ' : ''}{items.some((i) => i.why === 'transfer') ? 'Some were saved as transfers, which count as neither saving nor spending, so the budget didn\'t see them.' : ''}</p>
       <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>

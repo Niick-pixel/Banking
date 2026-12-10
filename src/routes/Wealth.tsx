@@ -20,6 +20,7 @@ import { cardsSummary } from '../domain/cards';
 import { formatMoney } from '../lib/money';
 import { todayISO } from '../lib/dates';
 import { SnapshotForm, useEssentials } from './NetWorth';
+import { GlassBtn } from '../design/liquid';
 
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = (v: number) => { const a = Math.abs(v) / 100; const s = a >= 1_000_000 ? `${(a / 1_000_000).toFixed(1)}M` : a >= 1000 ? `${Math.round(a / 1000)}k` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}₡${s}`; };
@@ -69,7 +70,7 @@ export default function Wealth({ embedded }: { embedded?: boolean } = {}) {
     <div className="fit">
       <EmbedHead embedded={embedded} title="Wealth" sub="What you own minus what you owe. Statement balances you enter win over the app's own figures.">
         <ChipGroup<number> inline size="sm" label="Year" value={year} onChange={(v) => v && setYear(v)} options={years.map((y) => ({ value: y, label: String(y) }))} />
-        <button className="btn btn-primary" onClick={() => setEntry(true)}>Enter statement balances</button>
+        <GlassBtn className="btn btn-primary" onClick={() => setEntry(true)}>Enter statement balances</GlassBtn>
       </EmbedHead>
 
       <div className="wealth-kpis">

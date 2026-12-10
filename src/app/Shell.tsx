@@ -26,7 +26,8 @@ import { GuidedTour } from './Tour';
 import { NotificationBell } from './Notifications';
 import { FxCalc } from './FxCalc';
 import { SPRING, reducedMotion } from '../design/motion';
-import { readPersisted, writePersisted } from './persist';
+import { readPersisted, writePersisted, usePersisted } from './persist';
+import { GlassBtn, Lens } from '../design/liquid';
 
 /** Page content fades and rises in; the old page fades out first. */
 function AnimatedOutlet() {
@@ -45,20 +46,42 @@ function AnimatedOutlet() {
   );
 }
 
-/** Tabs for the pages inside the current section, with a sliding highlight. */
+/** Tabs for the pages inside the current section. The selection travels as a liquid-glass lens. */
 function SectionTabs() {
   const loc = useLocation();
   const s = sectionFor(loc.pathname);
   if (!s || s.pages.length < 2) return null;
+  const here = canonicalPath(loc.pathname);
   return (
-    <nav className="section-tabs" aria-label={`${s.label} pages`} data-tour="tabs">
+    <nav className="section-tabs lens-row" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
+      <Lens value={s.pages.some((p) => p.to === here) ? here : null} />
       {s.pages.map((p) => {
-        const active = canonicalPath(loc.pathname) === p.to;
+        const active = here === p.to;
         return (
-          <Link key={p.to} to={p.to} className={`section-tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
-            {active && <motion.span layoutId="section-tab-pill" className="section-tab-pill" transition={SPRING.snappy} />}
-            <span style={{ position: 'relative' }}>{p.label}</span>
+          <Link key={p.to} to={p.to} role="tab" aria-selected={active} className={`section-tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
+            {active && <span data-glass-highlight="" className="section-tab-pill" />}
+            <span className="lens-label">{p.label}</span>
           </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Top-bar layout: the sections as one row of pills in the middle of the top bar. */
+function TopSections({ currentId, badges, entry }: { currentId?: string; badges: Record<string, number>; entry: (s: (typeof SECTIONS)[number]) => string }) {
+  return (
+    <nav className="top-sections lens-row" role="tablist" aria-label="Main" data-tour="sidebar">
+      <Lens value={currentId ?? null} />
+      {SECTIONS.map((s) => {
+        const active = currentId === s.id;
+        const n = badges[s.id] ?? 0;
+        return (
+          <NavLink key={s.id} to={entry(s)} end role="tab" aria-selected={active} title={s.blurb} className={`top-section ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} data-tour={`nav-${s.id}`} data-glass-value={s.id}>
+            {active && <span data-glass-highlight="" className="section-tab-pill" />}
+            <span className="lens-label">{s.label}</span>
+            {n > 0 && <span className="nav-badge" aria-label={`${n} need attention`}>{n}</span>}
+          </NavLink>
         );
       })}
     </nav>
@@ -121,13 +144,23 @@ export default function Shell() {
   const syncAttention = isTauri() ? (!status || status.phase === 'locked' || status.phase === 'error') : false;
   const syncText = !status ? 'Not saving to a folder' : status.phase === 'locked' ? 'Data file locked' : status.phase === 'error' ? 'Sync problem' : status.phase === 'syncing' || status.dirty ? 'Saving…' : `Saved ${ago(status.lastSyncedAt)}`;
 
+  const [layout, setLayout] = usePersisted<'sidebar' | 'top'>('pref.layout', 'sidebar');
+  useEffect(() => { const on = (e: Event) => setLayout((e as CustomEvent<'sidebar' | 'top'>).detail); window.addEventListener('northstar:layout', on); return () => window.removeEventListener('northstar:layout', on); }, [setLayout]);
+  const tools = (
+    <div className="topbar-tools">
+      <Link to="/coach" className="btn ask-coach"><Sparkles size={15} aria-hidden /> Ask Coach</Link>
+      <FxCalc /><NotificationBell />
+      <GlassBtn className="btn btn-ink" aria-label="Add a movement (shortcut N)" data-tour="fab" onClick={() => qa.open()}><Plus size={16} strokeWidth={2.4} aria-hidden /> Add</GlassBtn>
+    </div>
+  );
+
   return (
     <>
       <Aurora />
       <GlassDefs />
       <a href="#main" className="skip-link">Skip to content</a>
-      <div className="shell">
-        <nav className="glass sidebar" aria-label="Main" data-tour="sidebar">
+      <div className="shell" data-layout={layout}>
+        {layout === 'sidebar' && <nav className="glass sidebar" aria-label="Main" data-tour="sidebar">
           <Link to="/" className="brand">
             <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={30} height={30} />
             <span>Northstar<small className="brand-tag">Economy · Personal · CRC</small></span>
@@ -158,26 +191,36 @@ export default function Shell() {
               {syncAttention && <span className="sync-dot" style={{ background: syncDot }} title={syncText} role="img" aria-label={syncText} />}
             </Link>
           </div>
-        </nav>
+        </nav>}
         <main id="main" className="content">
           {isTauri() && !engine && !dismissed && (
             <div className="glass glass-strong" style={{ padding: 18, marginBottom: 18, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 240 }}><b>Where should Northstar Economy keep your data?</b><div className="small muted">Pick a folder in OneDrive so it's backed up and shared between your PCs.</div></div>
-              {suggest && <button className="btn btn-primary" onClick={() => void chooseFolder(suggest)}>Use {suggest}</button>}
+              {suggest && <GlassBtn className="btn btn-primary" onClick={() => void chooseFolder(suggest)}>Use {suggest}</GlassBtn>}
               <button className="btn" onClick={() => void chooseFolder()}>Choose…</button>
               <button className="btn btn-ghost btn-sm" onClick={() => setDismissed(true)}>Later</button>
             </div>
+          )}
+          {layout === 'top' && (
+            <header className="topnav">
+              <Link to="/" className="brand">
+                <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={26} height={26} />
+                <span>Northstar</span>
+              </Link>
+              <TopSections currentId={current?.id} badges={badges} entry={entry} />
+              {tools}
+              <Link to="/settings" title={syncText} aria-label="Settings" className={`btn btn-ghost topnav-settings ${inSettings ? 'active' : ''}`} data-tour="settings" aria-current={inSettings ? 'page' : undefined}>
+                <SettingsIcon size={17} strokeWidth={1.9} aria-hidden />
+                {syncAttention && <span className="sync-dot" style={{ background: syncDot }} title={syncText} role="img" aria-label={syncText} />}
+              </Link>
+            </header>
           )}
           <div className="topbar">
             <button className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
               <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
             </button>
             <SectionTabs />
-            <div className="topbar-tools">
-              <Link to="/coach" className="btn ask-coach"><Sparkles size={15} aria-hidden /> Ask Coach</Link>
-              <FxCalc /><NotificationBell />
-              <button className="btn btn-ink" aria-label="Add a movement (shortcut N)" data-tour="fab" onClick={() => qa.open()}><Plus size={16} strokeWidth={2.4} aria-hidden /> Add</button>
-            </div>
+            {layout === 'sidebar' && tools}
           </div>
           <AnimatedOutlet />
         </main>

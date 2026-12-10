@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Glass, Pill } from '../design/components';
 import { checkPin, getLockConfig, makePin, platformAuthAvailable, registerPlatformAuth, saveLockConfig, type LockConfig } from '../app/lock';
 import { useLock } from '../app/LockGate';
+import { GlassBtn } from '../design/liquid';
 
 export function LockPanel() {
   const [cfg, setCfg] = useState<LockConfig | null>(getLockConfig());
@@ -39,7 +40,7 @@ export function LockPanel() {
         {cfg?.pin && <div className="field"><label htmlFor="lp-c">Current PIN</label><input id="lp-c" className="input" style={{ width: 140 }} type="password" inputMode="numeric" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value.replace(/\D/g, ''))} /></div>}
         <div className="field"><label htmlFor="lp-1">{cfg?.pin ? 'New PIN' : 'PIN (4–12 digits)'}</label><input id="lp-1" className="input" style={{ width: 140 }} type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></div>
         <div className="field"><label htmlFor="lp-2">Repeat</label><input id="lp-2" className="input" style={{ width: 140 }} type="password" inputMode="numeric" autoComplete="new-password" value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} /></div>
-        <button className="btn btn-primary">{cfg?.pin ? 'Change PIN' : 'Turn on lock'}</button>
+        <GlassBtn className="btn btn-primary">{cfg?.pin ? 'Change PIN' : 'Turn on lock'}</GlassBtn>
         {cfg?.pin && <button type="button" className="btn btn-ghost" onClick={() => void disable()}>Turn off</button>}
       </form>
       {cfg?.pin && bio && (

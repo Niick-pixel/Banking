@@ -11,6 +11,7 @@ import type { Account } from '../domain/schemas';
 import { newId, saveAccount, saveTransaction } from '../db/repo';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 export function useCards() {
   const l = useLedger();
@@ -28,7 +29,7 @@ export function CardsWidget({ compact }: { compact?: boolean }) {
     return (
       <Glass strong pad={18} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ flex: 1, minWidth: 240 }}><b>Credit cards</b> <span className="muted">· none yet. Add each card with what you owe on it today: purchases and payments keep it up to date from then on.</span></span>
-        <button className="btn btn-sm btn-primary" onClick={() => setEdit(newCard())}>+ Card</button>
+        <GlassBtn className="btn btn-sm btn-primary" onClick={() => setEdit(newCard())}>+ Card</GlassBtn>
         <Sheet open={!!edit} onClose={() => setEdit(null)} title="New credit card">{edit && <EditCardForm card={edit} isNew onDone={() => setEdit(null)} />}</Sheet>
       </Glass>
     );
@@ -44,7 +45,7 @@ export function CardsWidget({ compact }: { compact?: boolean }) {
         </div>
         <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {s.nextDue && <Pill tone={s.nextDue.daysToDue! <= 3 ? 'expense' : 'debt'}>Next: {s.nextDue.account.name} {dueText(s.nextDue)}</Pill>}
-          {!compact && <button className="btn btn-sm btn-primary" onClick={() => setEdit(newCard())}>+ Card</button>}
+          {!compact && <GlassBtn className="btn btn-sm btn-primary" onClick={() => setEdit(newCard())}>+ Card</GlassBtn>}
         </span>
       </div>
       {!compact && <RepairBanner only={['card-spent']} />}
@@ -104,7 +105,7 @@ function PayCardForm({ card, onDone }: { card: CardStatus; onDone: () => void })
       </div>
       <p className="small muted" style={{ margin: 0 }}>This moves money from {l.account.get(from)?.name ?? 'checking'} to the card: the card's debt goes down and it isn't counted as spending, because the purchases on the card already were (or will be, through the check-in).</p>
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Record payment</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Record payment</GlassBtn></div>
     </form>
   );
 }
@@ -164,7 +165,7 @@ function EditCardForm({ card, onDone, isNew }: { card: Account; onDone: () => vo
       {isNew ? <p className="small muted" style={{ margin: 0 }}>What you owe today counts as old debt (it was spent before the app). From now on, purchases you log on this card raise it and payments to it lower it by themselves.</p>
         : <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={a.archived} onChange={(e) => setA({ ...a, archived: e.target.checked })} /> Closed / archive this card (it disappears from here; its history stays)</label>}
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">{isNew ? 'Add card' : 'Save'}</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">{isNew ? 'Add card' : 'Save'}</GlassBtn></div>
     </form>
   );
 }

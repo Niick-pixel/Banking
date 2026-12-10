@@ -13,6 +13,7 @@ import { peopleSummary, type PersonSummary } from '../domain/people';
 import type { Transaction } from '../domain/schemas';
 import { formatDateCR } from '../lib/dates';
 import { formatMoney } from '../lib/money';
+import { GlassBtn } from '../design/liquid';
 
 interface HistoryRow { tx: Transaction; what: string; owedChange: number; asideChange: number; owedAfter: number; asideAfter: number }
 
@@ -77,7 +78,7 @@ export function PersonCard({ p, rows, qa, fundName }: { p: PersonSummary; rows: 
         </div>
         <div className="person-actions">
           <button className="btn" onClick={() => qa.open(undefined, 'person', undefined, { personDir: 'gave', debtId: p.debt.id })}>She gave me money</button>
-          <button className="btn btn-primary" onClick={() => qa.open(undefined, 'person', undefined, { personDir: 'paid', debtId: p.debt.id })}>I paid her back</button>
+          <GlassBtn className="btn btn-primary" onClick={() => qa.open(undefined, 'person', undefined, { personDir: 'paid', debtId: p.debt.id })}>I paid her back</GlassBtn>
           <button className="btn" onClick={() => qa.open(undefined, 'expense')} title="Log the purchase, then 'Part of it was for…' → Owe less">She pays half of a purchase</button>
           {fund && <button className="btn btn-ghost" onClick={() => qa.open(undefined, 'savings')}>Set aside for her</button>}
         </div>

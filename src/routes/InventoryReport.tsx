@@ -16,6 +16,7 @@ import { ensureInvestmentCategory } from '../app/investment';
 import { saveTransaction } from '../db/repo';
 import { formatMoney } from '../lib/money';
 import { todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const crc = (n: number) => formatMoney(n, 'CRC', { decimals: 0 });
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -163,7 +164,7 @@ export function InvestmentReport() {
       {legacy.length > 0 && (
         <div className="stray" role="region" aria-label="Stock purchases counted as spending">
           <div className="stray-head"><b>{legacy.length} earlier stock purchase{legacy.length > 1 ? 's' : ''} ({crc(legacy.reduce((s, t) => s + t.amount, 0))}) count as spending</b>
-            <button className="btn btn-primary btn-sm" onClick={() => void fixLegacy()}>Move to Resale investment</button></div>
+            <GlassBtn className="btn btn-primary btn-sm" onClick={() => void fixLegacy()}>Move to Resale investment</GlassBtn></div>
           <p className="small muted" style={{ margin: 0 }}>They were logged from Restock before the Resale investment budget line existed, so your budget sees them as spending.</p>
         </div>
       )}

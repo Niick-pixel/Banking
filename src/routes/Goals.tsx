@@ -11,6 +11,7 @@ import type { Payroll } from '../domain/prefs';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { AutoSavings } from './AutoSavings';
+import { GlassBtn } from '../design/liquid';
 
 export default function Goals() {
   const l = useLedger();
@@ -35,7 +36,7 @@ export default function Goals() {
   return (
     <>
       <PageHeader title="Savings & goals" sub="How much you save, what's automatic, and what it's for.">
-        <button className="btn btn-primary" onClick={() => setEdit('new')}>+ Goal</button>
+        <GlassBtn className="btn btn-primary" onClick={() => setEdit('new')}>+ Goal</GlassBtn>
       </PageHeader>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 16, marginBottom: 16 }}>
@@ -140,7 +141,7 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
       </div>
       {goal && <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={g.archived} onChange={(e) => setG({ ...g, archived: e.target.checked })} /> Archive</label>}
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save goal</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Save goal</GlassBtn></div>
     </form>
   );
 }
@@ -164,7 +165,7 @@ function PayrollForm({ value, onSave }: { value: Payroll; onSave: (v: Payroll) =
         <div key={k} className="field"><label htmlFor={`pr-${k}`}>{label}</label><input id={`pr-${k}`} className="input" inputMode="decimal" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></div>
       ))}
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Save</GlassBtn></div>
     </form>
   );
 }

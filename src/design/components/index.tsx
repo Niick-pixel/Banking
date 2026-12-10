@@ -1,6 +1,7 @@
+import { Lens } from '../liquid';
 import { animate, useMotionValue, useReducedMotion, motion } from 'motion/react';
 import { SPRING } from '../motion';
-import { useEffect, useId, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { formatMoney, type Currency, type FormatOptions, type Minor } from '../../lib/money';
 
 export function Aurora() {
@@ -70,14 +71,14 @@ export function Pill({ tone = 'neutral', children }: { tone?: Exclude<Tone, 'aut
 export function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string;
 }) {
-  const id = useId();
-  const rm = useReducedMotion();
+  // The selection travels as a liquid-glass lens (src/design/liquid.tsx).
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <div className="segmented lens-row" role="radiogroup" aria-label={label}>
+      <Lens value={value} />
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
-          {value === o.value && <motion.span layoutId={rm ? undefined : `${id}-seg`} className="seg-pill" transition={SPRING.snappy} />}
-          <span style={{ position: 'relative' }}>{o.label}</span>
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}>
+          {value === o.value && <span data-glass-highlight="" className="seg-pill" />}
+          <span className="lens-label">{o.label}</span>
         </button>
       ))}
     </div>

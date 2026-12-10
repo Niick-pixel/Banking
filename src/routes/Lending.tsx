@@ -15,6 +15,7 @@ import { byPerson, lendingStatus, lentAccount, LENT_ACCOUNT_NAME, type LendingSt
 import { TransactionSchema, type Account, type Lending } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const crc = (n: number) => formatMoney(n, 'CRC');
 type SheetState = { kind: 'lend'; person?: string } | { kind: 'repay'; s: LendingStatus } | { kind: 'edit'; s: LendingStatus } | null;
@@ -44,7 +45,7 @@ export function LendingPanel({ compact }: { compact?: boolean } = {}) {
     <Glass strong pad={compact ? 12 : 16} className={`lend-panel${compact ? ' compact' : ''}`} role="region" aria-label="Money I lent">
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <h2 className="card-h" style={{ margin: 0 }}>Money I lent <InfoTip text="Money friends, your girlfriend or family owe you. Lending moves it from your account to 'Money I lent', so it still counts as yours in Wealth and is never spending. When they pay you back, it moves back." /></h2>
-        <button className="btn btn-primary btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setSheet({ kind: 'lend' })}><HandCoins size={15} /> Lend money</button>
+        <GlassBtn className="btn btn-primary btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setSheet({ kind: 'lend' })}><HandCoins size={15} /> Lend money</GlassBtn>
       </div>
       <div className="lend-total">
         <span className="small muted">Owed to you</span>
@@ -148,7 +149,7 @@ function LendForm({ person: p0, onDone }: { person?: string; onDone: () => void 
       </div>
       <p className="small muted" style={{ margin: 0 }}>Not spending: it moves to "Money I lent" and still counts as yours until it's paid back or you forgive it.</p>
       {err && <p className="small" role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Save</GlassBtn></div>
     </form>
   );
 }
@@ -179,7 +180,7 @@ function RepayForm({ s, onDone }: { s: LendingStatus; onDone: () => void }) {
       </div>
       <ChipGroup<string> size="sm" label="Into" value={into} onChange={(v) => v && setInto(v)} options={accs.map((a) => ({ value: a.id, label: a.name.replace(/\s*\((checking|savings)\)$/i, '') }))} />
       {err && <p className="small" role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Save</GlassBtn></div>
     </form>
   );
 }
@@ -211,7 +212,7 @@ function EditForm({ s, onDone }: { s: LendingStatus; onDone: () => void }) {
       <div style={{ display: 'flex', gap: 8 }}>
         {x.status === 'open' && <button type="button" className="btn btn-ghost" onClick={() => void forgive()}>Forgive it</button>}
         {x.status !== 'open' && <button type="button" className="btn btn-ghost" onClick={async () => { await saveLending({ ...x, status: 'open' }); onDone(); }}>Reopen</button>}
-        <button className="btn btn-primary" type="submit" style={{ marginLeft: 'auto' }}>Save</button>
+        <GlassBtn className="btn btn-primary" type="submit" style={{ marginLeft: 'auto' }}>Save</GlassBtn>
       </div>
     </form>
   );
