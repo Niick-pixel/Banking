@@ -27,20 +27,22 @@ import { NotificationBell } from './Notifications';
 import { FxCalc } from './FxCalc';
 import { SPRING, reducedMotion } from '../design/motion';
 import { readPersisted, writePersisted, usePersisted } from './persist';
-import { GlassBtn, Lens } from '../design/liquid';
+import { GlassBackdrop, GlassBtn, Lens, remeasureGlass, useBackdrop } from '../design/liquid';
 
 /** Page content fades and rises in; the old page fades out first. */
 function AnimatedOutlet() {
   const loc = useLocation();
   const outlet = useOutlet();
-  const rm = reducedMotion();
+  const colour = useBackdrop();
+  const rm = reducedMotion() || colour; // colour glass: a fade only, so the glass is measured where the panels really are
+  useEffect(() => { if (!colour) return; const ts = [250, 700, 1600].map((ms) => setTimeout(remeasureGlass, ms)); return () => ts.forEach(clearTimeout); }, [loc.pathname, colour]);
   return (
     <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={loc.pathname} className="page-frame"
+      <motion.div key={loc.pathname} className="page-frame" {...(colour ? { "data-glass-skip": "" } : {})}
         initial={rm ? { opacity: 0 } : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0, transition: rm ? { duration: 0.12 } : SPRING.base }}
         exit={rm ? { opacity: 0 } : { opacity: 0, y: -10, transition: { duration: 0.16 } }}>
-        <div className="page-scroll">{outlet}</div>
+        <div className="page-scroll" onScrollEnd={colour ? remeasureGlass : undefined}>{outlet}</div>
       </motion.div>
     </AnimatePresence>
   );
@@ -144,6 +146,8 @@ export default function Shell() {
   const syncAttention = isTauri() ? (!status || status.phase === 'locked' || status.phase === 'error') : false;
   const syncText = !status ? 'Not saving to a folder' : status.phase === 'locked' ? 'Data file locked' : status.phase === 'error' ? 'Sync problem' : status.phase === 'syncing' || status.dirty ? 'Saving…' : `Saved ${ago(status.lastSyncedAt)}`;
 
+  const colour = useBackdrop();
+  const skip = colour ? { 'data-glass-skip': '' } : {};
   const [layout, setLayout] = usePersisted<'sidebar' | 'top'>('pref.layout', 'sidebar');
   useEffect(() => { const on = (e: Event) => setLayout((e as CustomEvent<'sidebar' | 'top'>).detail); window.addEventListener('northstar:layout', on); return () => window.removeEventListener('northstar:layout', on); }, [setLayout]);
   const tools = (
@@ -158,9 +162,10 @@ export default function Shell() {
     <>
       <Aurora />
       <GlassDefs />
+      {colour && <GlassBackdrop />}
       <a href="#main" className="skip-link">Skip to content</a>
       <div className="shell" data-layout={layout}>
-        {layout === 'sidebar' && <nav className="glass sidebar" aria-label="Main" data-tour="sidebar">
+        {layout === 'sidebar' && <nav {...skip} className="glass sidebar" aria-label="Main" data-tour="sidebar">
           <Link to="/" className="brand">
             <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={30} height={30} />
             <span>Northstar<small className="brand-tag">Economy · Personal · CRC</small></span>
@@ -202,7 +207,7 @@ export default function Shell() {
             </div>
           )}
           {layout === 'top' && (
-            <header className="topnav">
+            <header {...skip} className="topnav">
               <Link to="/" className="brand">
                 <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={26} height={26} />
                 <span>Northstar</span>
@@ -215,7 +220,7 @@ export default function Shell() {
               </Link>
             </header>
           )}
-          <div className="topbar">
+          <div {...skip} className="topbar">
             <button className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
               <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
             </button>
