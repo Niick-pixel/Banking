@@ -1,9 +1,9 @@
 // Northstar's bridge to Liquid Glass UI (src/components/liquid-glass, MIT, copied verbatim).
-// The kit draws real refracting glass in WebGL2 behind our own elements. Rule of thumb, from the
-// kit's own guidance and Apple's: glass on the controls (tabs, main buttons, switches, the
-// slide that confirms a deletion), plain calm panels for the money itself.
-import { createContext, forwardRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { GlassLayer, GlassLens, GlassStyles, GlassSlideToConfirm, setGlassTempo } from '@/components/liquid-glass';
+// The kit draws the switches and the slide that confirms a deletion. Panels, bars, buttons and the
+// travelling selection pills are CSS glass (glass.css + glassFx.ts): cheap, and drawn by the GPU.
+import { forwardRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { motion, type Transition } from 'motion/react';
+import { GlassSlideToConfirm, setGlassTempo } from '@/components/liquid-glass';
 import { SPRINGS } from '@/components/liquid-glass/engine';
 import { Switch as KitSwitch } from '@/components/liquid-glass/controls/Switch';
 import type { MotionPref } from '@/app/theme';
@@ -41,31 +41,25 @@ const KIT_SLIDE = { ...SPRINGS.slide };
 const SMOOTH_SLIDE = { omega: 7.5, zeta: 0.86 };
 
 
-/** True when glass should draw at all (Off keeps the plain look: no canvas, no GPU). */
-export const glassOn = () => appMotion !== 'off' && !(appMotion === 'system' && windowsReducedMotion());
 
 // ── Controls ────────────────────────────────────────────────────────────────────────────
 
-/** Our own button with tinted liquid glass inside it: keeps every class, size and handler,
- *  the glass takes the button's CSS background colour (accent or ink) and swells under the pointer. */
+/** Kept for the ~40 places that use it: a plain button. The glass look comes from CSS
+ *  (styles/glass.css): tinted, blurred and rimmed, drawn by the compositor instead of a WebGL
+ *  canvas per button (canvases flashed black while mounting and ran out of GPU contexts). */
 export const GlassBtn = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { children?: ReactNode }>(
   function GlassBtn({ children, ...rest }, ref) {
-    if (!glassOn()) return <button ref={ref} {...rest}>{children}</button>;
-    return (
-      <button ref={ref} data-glass-host="" {...rest}>
-        <GlassLayer material="tinted" disabled={rest.disabled || !glassOn()} />
-        <GlassStyles />
-        {children}
-      </button>
-    );
+    return <button ref={ref} {...rest}>{children}</button>;
   },
 );
 
-/** A row of options (tabs or a segmented control) with the kit's travelling lens. Put it first in
- *  a `relative isolate` container whose options carry role="tab"/"radio" and whose selected option
- *  holds a `data-glass-highlight` element. */
-export function Lens({ value }: { value: string | null }) {
-  return <GlassLens value={value} disabled={!glassOn()} />;
+/** The selected option's highlight. All pills of one row share a `group`, so when the selection
+ *  changes the pill glides (and stretches) from the old option to the new one instead of jumping. */
+export function GlassPill({ group, className, radius = 999 }: { group: string; className: string; radius?: number }) {
+  const t: Transition = document.documentElement.getAttribute('data-motion') === 'off' ? { duration: 0 }
+    : appMotion === 'quick' ? { type: 'spring', stiffness: 520, damping: 34 }
+    : { type: 'spring', stiffness: 260, damping: 30, mass: 0.9 };
+  return <motion.span layoutId={`pill-${group}`} className={className} style={{ borderRadius: radius }} transition={t} aria-hidden />;
 }
 
 /** An on/off setting. The kit's switch wants a real colour, not a CSS variable, so we read the accent. */
@@ -84,53 +78,48 @@ export function SlideToConfirm({ children, onConfirm, successLabel = 'Done' }: {
   );
 }
 
-// ── Colour glass background (Settings → Appearance → Background) ────────────────────────
-// Glass panels only show what they are made of when there is colour behind them. This option puts
-// a field of flat coloured pills behind the app and makes the panels real frosted glass. To keep
-// it fast, the glass only ever looks at that coloured layer: the app's own content is marked
-// data-glass-skip, so a data change never makes a panel re-photograph the page (the 38 s import).
+// ── Liquid glass background (Settings → Appearance → Background) ─────────────────────────
+// Glass only shows what it is made of when there is something behind it. "Liquid glass" (the
+// default) puts a soft wallpaper behind the app and makes panels, bars and buttons frosted glass:
+// CSS backdrop blur and saturation, a lit rim, and edge refraction from glassFx.ts.
 const BACKDROP_KEY = 'aufwind.ui.pref.backdrop';
-let backdropOn = (() => { try { return localStorage.getItem(BACKDROP_KEY) === '"colour"'; } catch { return false; } })();
+const WALL_KEY = 'aufwind.ui.pref.wallpaper';
+export const WALLPAPERS = [
+  { id: 'aurora', label: 'Aurora' },
+  { id: 'peach', label: 'Peach' },
+  { id: 'lagoon', label: 'Lagoon' },
+  { id: 'lilac', label: 'Lilac' },
+  { id: 'mist', label: 'Mist' },
+] as const;
+export type Wallpaper = (typeof WALLPAPERS)[number]['id'];
+const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+let backdropOn = read(BACKDROP_KEY) !== '"plain"';
+let wallpaper: Wallpaper = (WALLPAPERS.find((w) => `"${w.id}"` === read(WALL_KEY))?.id) ?? 'aurora';
 const backdropSubs = new Set<() => void>();
-const markBackdrop = () => { if (typeof document !== 'undefined') document.documentElement.setAttribute('data-backdrop', backdropOn ? 'colour' : 'plain'); };
-markBackdrop();
+const mark = () => {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-backdrop', backdropOn ? 'glass' : 'plain');
+  document.documentElement.setAttribute('data-wall', wallpaper);
+};
+mark();
+const emit = () => { mark(); backdropSubs.forEach((f) => f()); };
+const sub = (f: () => void) => { backdropSubs.add(f); return () => void backdropSubs.delete(f); };
 
 export function setBackdrop(on: boolean) {
   backdropOn = on;
-  try { localStorage.setItem(BACKDROP_KEY, JSON.stringify(on ? 'colour' : 'plain')); } catch { /* private mode */ }
-  markBackdrop();
-  backdropSubs.forEach((f) => f());
+  try { localStorage.setItem(BACKDROP_KEY, JSON.stringify(on ? 'glass' : 'plain')); } catch { /* private mode */ }
+  emit();
 }
-/** True while the colour glass background is on (and glass is drawn at all). */
-export function useBackdrop(): boolean {
-  const on = useSyncExternalStore((f) => { backdropSubs.add(f); return () => void backdropSubs.delete(f); }, () => backdropOn, () => false);
-  return on && glassOn();
+export function setWallpaper(w: Wallpaper) {
+  wallpaper = w;
+  try { localStorage.setItem(WALL_KEY, JSON.stringify(w)); } catch { /* private mode */ }
+  emit();
 }
-/** Inside a glass panel (or a window): panels nested in it stay plain, so glass never sits on glass. */
-export const InGlass = createContext(false);
+/** True while the liquid glass background is on. */
+export const useBackdrop = (): boolean => useSyncExternalStore(sub, () => backdropOn, () => false);
+export const useWallpaper = (): Wallpaper => useSyncExternalStore(sub, () => wallpaper, () => 'aurora');
 
-/** Panels that moved without changing size (a page that finished coming in, content above that
- *  loaded) tell their glass to look again, so the colours behind them line up. */
-export function remeasureGlass() {
-  document.querySelectorAll('.lg-panel[data-glass-host]').forEach((h) => h.dispatchEvent(new Event('glass-measure')));
-}
-
-const PILLS = [
-  // [left vw, top vh, width px, height px, colour index]
-  [-4, 4, 300, 120, 0], [24, 2, 220, 120, 1], [44, 6, 340, 120, 2], [76, 3, 260, 120, 3],
-  [6, 26, 260, 120, 4], [34, 24, 300, 120, 5], [62, 27, 220, 120, 0], [84, 22, 300, 120, 1],
-  [-6, 48, 320, 120, 2], [22, 50, 240, 120, 3], [48, 46, 320, 120, 4], [78, 49, 260, 120, 5],
-  [8, 72, 240, 120, 1], [32, 70, 340, 120, 0], [64, 73, 260, 120, 2], [88, 69, 220, 120, 4],
-  [-2, 92, 300, 120, 5], [30, 94, 260, 120, 3], [56, 91, 320, 120, 1], [84, 93, 260, 120, 0],
-] as const;
-
-/** The coloured field behind everything: flat colour and plain DOM only (the glass cannot see gradients, filters or rotation). */
+/** The wallpaper behind everything (its colours live in glass.css, per wallpaper and theme). */
 export function GlassBackdrop() {
-  return (
-    <div className="glass-backdrop" aria-hidden>
-      {PILLS.map(([x, y, w, h, c], i) => (
-        <span key={i} className={`glass-pill gp${c}`} style={{ left: `${x}vw`, top: `${y}vh`, width: w, height: h }} />
-      ))}
-    </div>
-  );
+  return <div className="glass-backdrop" aria-hidden />;
 }

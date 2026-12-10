@@ -1,0 +1,199 @@
+/* ═══════════════════ v0.32 Liquid glass (Settings → Appearance → Background) ═══════════════════
+   The default look. A soft wallpaper sits behind the app; panels, bars, buttons and the selection
+   pills are glass: translucent fill, backdrop blur and saturation, edge refraction (glassFx.ts sets
+   --lg-refract per surface), a lit top rim and a soft shadow. All of it is compositor work, so it
+   costs nothing while the data changes. "Plain" turns every rule here off. */
+
+:root[data-backdrop="glass"] {
+  --lg-fill: rgb(255 255 255 / .46);
+  --lg-fill-2: rgb(255 255 255 / .26);
+  --lg-nested: rgb(255 255 255 / .34);
+  --lg-rim: rgb(255 255 255 / .85);
+  --lg-rim-soft: rgb(255 255 255 / .42);
+  --lg-line: rgb(30 30 60 / .07);
+  --lg-shade: rgb(40 30 70 / .14);
+  --lg-blur: 24px;
+  --lg-sat: 1.9;
+  --lg-bubble: rgb(255 255 255 / .94);
+  --lg-bubble-shadow: 0 1px 2px rgb(30 30 60 / .10), 0 6px 18px -6px rgb(30 30 60 / .22), inset 0 0 0 .5px rgb(30 30 60 / .06);
+}
+:root[data-backdrop="glass"][data-theme="dark"] {
+  --lg-fill: rgb(36 38 48 / .52);
+  --lg-fill-2: rgb(28 30 38 / .36);
+  --lg-nested: rgb(255 255 255 / .05);
+  --lg-rim: rgb(255 255 255 / .24);
+  --lg-rim-soft: rgb(255 255 255 / .08);
+  --lg-line: rgb(255 255 255 / .06);
+  --lg-shade: rgb(0 0 0 / .45);
+  --lg-sat: 1.6;
+  --lg-bubble: rgb(255 255 255 / .17);
+  --lg-bubble-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 .5px rgb(255 255 255 / .1), 0 6px 18px -6px rgb(0 0 0 / .6);
+}
+
+/* ── Wallpapers: large, soft, overlapping light. Enough shape for the glass to bend, never busy. ── */
+.glass-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-color: #f4f2f8; }
+:root[data-wall="aurora"] .glass-backdrop { background:
+  radial-gradient(ellipse 42vw 38vh at 10% 14%, #ffc6dd 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 44vh at 88% 6%, #bcd6ff 0%, transparent 70%),
+  radial-gradient(ellipse 30vw 30vh at 52% 42%, #f2d6ff 0%, transparent 70%),
+  radial-gradient(ellipse 46vw 40vh at 78% 86%, #d4c6ff 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 14% 90%, #c3f0de 0%, transparent 70%),
+  #f5f3fa; }
+:root[data-wall="peach"] .glass-backdrop { background:
+  radial-gradient(ellipse 44vw 40vh at 8% 10%, #ffd2b8 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 42vh at 90% 12%, #ffc2cf 0%, transparent 70%),
+  radial-gradient(ellipse 32vw 30vh at 48% 50%, #ffe7b8 0%, transparent 70%),
+  radial-gradient(ellipse 44vw 40vh at 82% 88%, #ffd0e2 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 16% 88%, #fff0c4 0%, transparent 70%),
+  #fbf6f1; }
+:root[data-wall="lagoon"] .glass-backdrop { background:
+  radial-gradient(ellipse 44vw 40vh at 10% 12%, #bff0e4 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 44vh at 88% 8%, #b8dcff 0%, transparent 70%),
+  radial-gradient(ellipse 30vw 30vh at 50% 46%, #d2f4f6 0%, transparent 70%),
+  radial-gradient(ellipse 46vw 40vh at 80% 88%, #c2e4ff 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 12% 90%, #f1ecc8 0%, transparent 70%),
+  #f1f6f6; }
+:root[data-wall="lilac"] .glass-backdrop { background:
+  radial-gradient(ellipse 44vw 40vh at 10% 12%, #e0ccff 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 44vh at 88% 8%, #c9d2ff 0%, transparent 70%),
+  radial-gradient(ellipse 30vw 30vh at 50% 46%, #ffd6ee 0%, transparent 70%),
+  radial-gradient(ellipse 46vw 40vh at 80% 88%, #d9c8ff 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 12% 90%, #cfe0ff 0%, transparent 70%),
+  #f5f3fb; }
+:root[data-wall="mist"] .glass-backdrop { background:
+  radial-gradient(ellipse 44vw 40vh at 10% 12%, #dfe5ee 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 44vh at 88% 8%, #e6e1ec 0%, transparent 70%),
+  radial-gradient(ellipse 30vw 30vh at 50% 46%, #eef0f3 0%, transparent 70%),
+  radial-gradient(ellipse 46vw 40vh at 80% 88%, #dde6e8 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 12% 90%, #ebe6df 0%, transparent 70%),
+  #f3f4f6; }
+/* Night versions: the same light, deep and quiet. */
+:root[data-theme="dark"] .glass-backdrop { background-color: #0d0e13; }
+:root[data-theme="dark"][data-wall="aurora"] .glass-backdrop { background:
+  radial-gradient(ellipse 42vw 38vh at 10% 14%, #4a1f3c 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 44vh at 88% 6%, #17325e 0%, transparent 70%),
+  radial-gradient(ellipse 30vw 30vh at 52% 42%, #33204e 0%, transparent 70%),
+  radial-gradient(ellipse 46vw 40vh at 78% 86%, #2c2160 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 14% 90%, #0f4034 0%, transparent 70%),
+  #0d0e13; }
+:root[data-theme="dark"][data-wall="peach"] .glass-backdrop { background:
+  radial-gradient(ellipse 44vw 40vh at 8% 10%, #4d2a1c 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 42vh at 90% 12%, #4c1f2c 0%, transparent 70%),
+  radial-gradient(ellipse 32vw 30vh at 48% 50%, #463614 0%, transparent 70%),
+  radial-gradient(ellipse 44vw 40vh at 82% 88%, #4a1e36 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 16% 88%, #3e3516 0%, transparent 70%),
+  #110e0d; }
+:root[data-theme="dark"][data-wall="lagoon"] .glass-backdrop { background:
+  radial-gradient(ellipse 44vw 40vh at 10% 12%, #0f4038 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 44vh at 88% 8%, #123a63 0%, transparent 70%),
+  radial-gradient(ellipse 30vw 30vh at 50% 46%, #0f3a44 0%, transparent 70%),
+  radial-gradient(ellipse 46vw 40vh at 80% 88%, #15365c 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 12% 90%, #2f3418 0%, transparent 70%),
+  #0b1012; }
+:root[data-theme="dark"][data-wall="lilac"] .glass-backdrop { background:
+  radial-gradient(ellipse 44vw 40vh at 10% 12%, #36215a 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 44vh at 88% 8%, #212c62 0%, transparent 70%),
+  radial-gradient(ellipse 30vw 30vh at 50% 46%, #4a1f45 0%, transparent 70%),
+  radial-gradient(ellipse 46vw 40vh at 80% 88%, #2e2160 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 12% 90%, #1b2f5c 0%, transparent 70%),
+  #0e0d14; }
+:root[data-theme="dark"][data-wall="mist"] .glass-backdrop { background:
+  radial-gradient(ellipse 44vw 40vh at 10% 12%, #232a35 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 44vh at 88% 8%, #2a2633 0%, transparent 70%),
+  radial-gradient(ellipse 30vw 30vh at 50% 46%, #22262c 0%, transparent 70%),
+  radial-gradient(ellipse 46vw 40vh at 80% 88%, #1f2a2d 0%, transparent 70%),
+  radial-gradient(ellipse 40vw 36vh at 12% 90%, #2c2923 0%, transparent 70%),
+  #0f1013; }
+
+:root[data-backdrop="glass"] body { background: var(--bg); }
+.shell { position: relative; z-index: 1; }
+
+/* ── Surfaces: panels, Home cards, popovers ── */
+:root[data-backdrop="glass"] :is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body) *):not(.sidebar):not(.tabbar) {
+  background: linear-gradient(160deg, var(--lg-fill), var(--lg-fill-2));
+  border: 1px solid var(--lg-rim-soft);
+  box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-rim-soft), 0 1px 2px var(--lg-shade), 0 22px 44px -26px var(--lg-shade);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) var(--lg-refract,) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-blur)) var(--lg-refract,) saturate(var(--lg-sat));
+}
+/* Glass inside glass is a flat, lighter part of it (glass never sits on glass). */
+:root[data-backdrop="glass"] :is(.glass, .home-card, .panel) :is(.glass, .group) {
+  background: var(--lg-nested); border-color: var(--lg-line); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-backdrop="glass"] .debts-panel .glass { background: transparent; border: 0; }
+/* Hairlines inside glass follow the glass, not the old grey card. */
+:root[data-backdrop="glass"] :is(.glass, .home-card) { --glass-stroke: var(--lg-line); }
+
+/* Home tiles: tinted glass in the theme's own ink. */
+:root[data-backdrop="glass"] .h-tile {
+  -webkit-backdrop-filter: blur(18px) var(--lg-refract,) saturate(1.6);
+  backdrop-filter: blur(18px) var(--lg-refract,) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 0 0 1px rgb(255 255 255 / .08), 0 22px 40px -22px rgb(var(--shadow-rgb) / .55);
+}
+:root[data-backdrop="glass"] .h-tile.t1 { background: linear-gradient(150deg, color-mix(in srgb, var(--tile) 92%, transparent), color-mix(in srgb, var(--tile) 80%, transparent)); }
+:root[data-backdrop="glass"] .h-tile.t2 { background: linear-gradient(150deg, color-mix(in srgb, var(--tile) 84%, transparent), color-mix(in srgb, var(--tile) 70%, transparent)); }
+:root[data-backdrop="glass"] .h-tile.t3 { background: linear-gradient(150deg, color-mix(in srgb, var(--tile) 76%, transparent), color-mix(in srgb, var(--tile) 62%, transparent)); }
+
+/* ── Bars ── */
+:root[data-backdrop="glass"] .sidebar {
+  background: linear-gradient(180deg, var(--lg-fill), var(--lg-fill-2));
+  border-right: 1px solid var(--lg-rim-soft);
+  box-shadow: inset -1px 0 0 var(--lg-rim-soft);
+  -webkit-backdrop-filter: blur(30px) saturate(var(--lg-sat)); backdrop-filter: blur(30px) saturate(var(--lg-sat));
+}
+:root[data-backdrop="glass"] .topnav { border-bottom-color: transparent; }
+:root[data-backdrop="glass"] :is(.top-sections, .search-pill, .section-tab) {
+  background: linear-gradient(160deg, var(--lg-fill), var(--lg-fill-2));
+  border: 1px solid var(--lg-rim-soft);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 8px 22px -14px var(--lg-shade);
+  -webkit-backdrop-filter: blur(20px) var(--lg-refract,) saturate(var(--lg-sat));
+  backdrop-filter: blur(20px) var(--lg-refract,) saturate(var(--lg-sat));
+}
+:root[data-backdrop="glass"] .section-tab.active { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ── Buttons: clear glass, and ink-tinted glass for the main action ── */
+:root[data-backdrop="glass"] .btn:not(.btn-ghost):not(.btn-ink):not(.btn-primary):not(.btn-danger) {
+  background: linear-gradient(170deg, var(--lg-fill), var(--lg-fill-2));
+  border-color: var(--lg-rim-soft);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 6px 16px -10px var(--lg-shade);
+  -webkit-backdrop-filter: blur(14px) saturate(var(--lg-sat)); backdrop-filter: blur(14px) saturate(var(--lg-sat));
+}
+:root[data-backdrop="glass"] :is(.btn-ink, .btn-primary) {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--ink) 80%, transparent), color-mix(in srgb, var(--ink) 94%, transparent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 -1px 0 rgb(0 0 0 / .18), 0 10px 22px -12px rgb(var(--shadow-rgb) / .6);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+}
+/* Liquid press: buttons swell a little under the pointer and squeeze when pressed. */
+:root[data-backdrop="glass"] .btn { transition: transform calc(.42s * var(--motion, 1)) cubic-bezier(.34, 1.56, .64, 1), background-color .2s, box-shadow .2s; }
+:root[data-backdrop="glass"] .btn:not(:disabled):hover { transform: scale(1.035); }
+:root[data-backdrop="glass"] .btn:not(:disabled):active { transform: scale(.955); transition-duration: calc(.12s * var(--motion, 1)); }
+
+/* ── Selection pills: a bright glass bubble that glides (GlassPill), the label stays dark ── */
+:root[data-backdrop="glass"] :is(.section-tab-pill, .seg-pill) { background: var(--lg-bubble) !important; box-shadow: var(--lg-bubble-shadow) !important; }
+:root[data-backdrop="glass"] :is(.top-section.active, .section-tab.active, .segmented button[aria-checked="true"], .chipopt.on, .chipopt.on .chipopt-label) { color: var(--text); }
+:root[data-backdrop="glass"] .chipopt.on .chip-key { color: var(--text-dim); border-color: var(--lg-line); }
+:root[data-backdrop="glass"] .top-section.active .nav-badge { background: rgb(var(--shadow-rgb) / .1); color: var(--text); }
+:root[data-backdrop="glass"] .segmented { background: rgb(255 255 255 / .22); border-color: var(--lg-rim-soft); }
+:root[data-backdrop="glass"][data-theme="dark"] .segmented { background: rgb(255 255 255 / .04); }
+
+/* The selected label changes colour while its pill arrives, not before. */
+.lens-row :is(.section-tab, .top-section, button) { transition: color calc(.3s * var(--motion, 1)) ease; }
+
+/* Settings → Wallpaper: small previews of each wallpaper. */
+.wall-picker { display: flex; flex-wrap: wrap; gap: 10px; }
+.wall-swatch { display: grid; justify-items: center; gap: 6px; padding: 6px; border: 0; background: none; border-radius: 14px; color: var(--text-dim); font: 600 11.5px var(--font-sans); cursor: pointer; }
+.wall-swatch.on { color: var(--text); }
+.wall-thumb { width: 64px; height: 42px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgb(var(--shadow-rgb) / .12); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s; }
+.wall-swatch:hover .wall-thumb { transform: scale(1.06); }
+.wall-swatch.on .wall-thumb { box-shadow: 0 0 0 2px var(--bg-raised), 0 0 0 4px var(--ink); }
+.wall-thumb[data-w="aurora"] { background: radial-gradient(circle at 15% 20%, #ffc6dd, transparent 60%), radial-gradient(circle at 85% 15%, #bcd6ff, transparent 60%), radial-gradient(circle at 75% 85%, #d4c6ff, transparent 60%), radial-gradient(circle at 15% 90%, #c3f0de, transparent 60%), #f5f3fa; }
+.wall-thumb[data-w="peach"] { background: radial-gradient(circle at 15% 20%, #ffd2b8, transparent 60%), radial-gradient(circle at 85% 15%, #ffc2cf, transparent 60%), radial-gradient(circle at 75% 85%, #ffd0e2, transparent 60%), radial-gradient(circle at 15% 90%, #fff0c4, transparent 60%), #fbf6f1; }
+.wall-thumb[data-w="lagoon"] { background: radial-gradient(circle at 15% 20%, #bff0e4, transparent 60%), radial-gradient(circle at 85% 15%, #b8dcff, transparent 60%), radial-gradient(circle at 75% 85%, #c2e4ff, transparent 60%), radial-gradient(circle at 15% 90%, #f1ecc8, transparent 60%), #f1f6f6; }
+.wall-thumb[data-w="lilac"] { background: radial-gradient(circle at 15% 20%, #e0ccff, transparent 60%), radial-gradient(circle at 85% 15%, #c9d2ff, transparent 60%), radial-gradient(circle at 75% 85%, #d9c8ff, transparent 60%), radial-gradient(circle at 15% 90%, #cfe0ff, transparent 60%), #f5f3fb; }
+.wall-thumb[data-w="mist"] { background: radial-gradient(circle at 15% 20%, #dfe5ee, transparent 60%), radial-gradient(circle at 85% 15%, #e6e1ec, transparent 60%), radial-gradient(circle at 75% 85%, #dde6e8, transparent 60%), radial-gradient(circle at 15% 90%, #ebe6df, transparent 60%), #f3f4f6; }
+
+/* Sidebar: the active section is the same glass bubble. */
+:root[data-backdrop="glass"] .nav-pill { background: var(--lg-bubble); box-shadow: var(--lg-bubble-shadow); }
+:root[data-backdrop="glass"] .sidebar .nav-item.active, :root[data-backdrop="glass"] .sidebar .nav-item.active svg { color: var(--text); }
+:root[data-backdrop="glass"] .nav-item.active .nav-badge { background: rgb(var(--shadow-rgb) / .1); color: var(--text); }

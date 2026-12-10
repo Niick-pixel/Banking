@@ -573,9 +573,6 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .lens-row { position: relative; isolation: isolate; }
 .lens-row .section-tab-pill, .lens-row .seg-pill { position: absolute; inset: 0; border-radius: 999px; z-index: 0; }
 .lens-row .lens-label { position: relative; z-index: 20; }
-.lens-row[data-glass-moving] .section-tab-pill, .lens-row[data-glass-moving] .seg-pill { opacity: 0; }
-.lens-row[data-glass-traveling] .active, .lens-row[data-glass-traveling] [aria-checked="true"] { color: var(--text-dim); }
-.lens-row .section-tab, .lens-row .top-section, .lens-row button { transition: none; }
 .segmented.lens-row .seg-pill { border-radius: calc(var(--r-group) - 3px); }
 
 /* Glass buttons keep their own size; the kit only replaces the fill once the glass draws. */
@@ -609,33 +606,7 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 :root[data-width="centered"] .content > :is(.topnav, .topbar, .page-frame) { width: 100%; max-width: 1240px; margin-inline: auto; }
 :root[data-width="centered"] .shell[data-layout="top"] .content > :is(.topnav, .topbar, .page-frame) { max-width: 1320px; }
 
-/* The lens lands gently: the dark pill and its white label come back over half a second,
-   instead of snapping to black the instant the glass settles. */
-.lens-row .section-tab-pill, .lens-row .seg-pill { transition: opacity calc(.55s * var(--motion, 1)) cubic-bezier(.2, .8, .2, 1); }
-.lens-row[data-glass-moving] .section-tab-pill, .lens-row[data-glass-moving] .seg-pill { transition: none; }
-.lens-row .section-tab, .lens-row .top-section, .lens-row button { transition: color calc(.55s * var(--motion, 1)) cubic-bezier(.2, .8, .2, 1); }
-.lens-row[data-glass-moving] :is(.section-tab, .top-section, button) { transition: none; }
-
-
 /* A switch whose row already says what it is: the label stays for screen readers only. */
 .lg-switch-bare label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lens-row .chipopt-label, .lens-row .chip-key { position: relative; z-index: 20; }
 .lens-row .chipopt .seg-pill { border-radius: inherit; }
-
-/* ── v0.31 Colour glass background ── */
-.glass-backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.glass-pill { position: absolute; border-radius: 999px; }
-.gp0 { background: #f7a6c8; } .gp1 { background: #fcd96b; } .gp2 { background: #c3a6f5; }
-.gp3 { background: #8fc0f7; } .gp4 { background: #f9b27c; } .gp5 { background: #8fe0aa; }
-:root[data-theme="dark"] .gp0 { background: #8a2f58; } :root[data-theme="dark"] .gp1 { background: #8a6a12; } :root[data-theme="dark"] .gp2 { background: #5b3b9a; }
-:root[data-theme="dark"] .gp3 { background: #24548f; } :root[data-theme="dark"] .gp4 { background: #8c4a1c; } :root[data-theme="dark"] .gp5 { background: #2a7646; }
-/* The page and the sidebar let the colour through; panels are the glass. */
-:root[data-backdrop="colour"] body { background: var(--bg); }
-:root[data-backdrop="colour"] .sidebar { background: color-mix(in srgb, var(--bg-raised) 88%, transparent); }
-:root[data-backdrop="colour"] .lg-panel { animation: none; }
-:root[data-backdrop="colour"] .lg-panel[data-glass-ready] { backdrop-filter: none; -webkit-backdrop-filter: none; }
-/* Panels inside a glass panel are flat parts of it. */
-:root[data-backdrop="colour"] .lg-panel .glass { background: color-mix(in srgb, var(--bg-raised) 40%, transparent); box-shadow: none; backdrop-filter: none; }
-/* The glass canvas and its shadow are the host's first children: grid rules like "> :first-child"
-   must never place them in a column (they cover the whole panel). */
-[data-glass-host] > canvas:first-child, [data-glass-host] > canvas:first-child + span[aria-hidden] { grid-area: auto !important; }

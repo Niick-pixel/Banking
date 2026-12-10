@@ -4,7 +4,7 @@
  * pill that glides between options. Options that don't apply are hidden, not disabled;
  * `hiddenNote` says why. Keyboard: arrows move, digits 1–9 pick, Space/Enter toggles.
  */
-import { Lens } from '../liquid';
+import { GlassPill } from '../liquid';
 import { motion } from 'motion/react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { InfoTip } from './InfoTip';
@@ -80,8 +80,7 @@ export function ChipGroup<T extends string | number>(props: Single<T> | Multi<T>
         {aside !== undefined && <span className="chipgroup-aside">{aside}</span>}
       </div>
       <div ref={tray} className={`segmented chipgroup-tray ${compact ? 'compact' : ''} ${props.multi ? '' : 'lens-row'}`} role={props.multi ? 'group' : 'radiogroup'} aria-labelledby={`${id}-l`} onKeyDown={onKey}>
-        {/* One choice: it travels as a liquid-glass lens. Several: each chip pops in on its own. */}
-        {!props.multi && <Lens value={props.value === null ? null : String(props.value)} />}
+        {/* One choice: the pill glides to it. Several: each chip pops in on its own. */}
         {options.map((o, n) => {
           const on = isOn(o.value);
           const disabled = o.disabled || (!on && full && max !== 1);
@@ -92,7 +91,7 @@ export function ChipGroup<T extends string | number>(props: Single<T> | Multi<T>
               whileTap={rm || !props.multi ? undefined : { scale: 0.97 }} transition={SPRING.snappy}
               tabIndex={props.multi ? 0 : on || (props.value === null && n === 0) ? 0 : -1}
               onClick={() => toggle(o.value)}>
-              {on && !props.multi && <span data-glass-highlight="" className="seg-pill" />}
+              {on && !props.multi && <GlassPill group={id} className="seg-pill" radius={10} />}
               {on && props.multi && <motion.span className="seg-pill"
                 initial={rm ? false : { opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={SPRING.bouncy} />}
               <span className="chipopt-label">{o.label}</span>

@@ -1,8 +1,7 @@
-import { InGlass, Lens, useBackdrop } from '../liquid';
-import { GlassCard, type GlassCardProps } from '@/components/liquid-glass';
+import { GlassPill } from '../liquid';
 import { animate, useMotionValue, useReducedMotion, motion } from 'motion/react';
 import { SPRING } from '../motion';
-import { useContext, useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { formatMoney, type Currency, type FormatOptions, type Minor } from '../../lib/money';
 
 export function Aurora() {
@@ -23,20 +22,10 @@ export function GlassDefs() {
 }
 
 type GlassProps = ComponentPropsWithoutRef<'div'> & { strong?: boolean; pad?: number; lens?: boolean };
-/** A panel. Plain by default: over our flat page there is nothing for glass to bend. With the
- *  Colour glass background on (Settings → Appearance → Background) it is real frosted liquid glass,
- *  except inside another glass panel or a window, so glass never sits on glass. */
+/** A panel. With the Liquid glass background (the default) it is frosted glass via CSS (glass.css). */
 export function Glass({ strong, pad = 24, lens, className = '', style, children, ...rest }: GlassProps) {
-  const colour = useBackdrop();
-  const nested = useContext(InGlass);
   const cls = `glass ${strong ? 'glass-strong' : ''} ${lens ? 'glass-lens' : ''} ${className}`;
-  const st = { padding: `calc(${pad}px * var(--d, 1))`, ...style };
-  if (!colour || nested) return <div className={cls} style={st} {...rest}>{children}</div>;
-  return (
-    <InGlass.Provider value={true}>
-      <GlassCard className={`${cls} rounded-(--r-card) lg-panel`} style={st} {...(rest as Omit<GlassCardProps, 'children' | 'className'>)}>{children}</GlassCard>
-    </InGlass.Provider>
-  );
+  return <div className={cls} style={{ padding: `calc(${pad}px * var(--d, 1))`, ...style }} {...rest}>{children}</div>;
 }
 
 type Tone = 'income' | 'expense' | 'savings' | 'debt' | 'neutral' | 'hers' | 'mine' | 'shared' | 'auto';
@@ -78,13 +67,12 @@ export function Pill({ tone = 'neutral', children }: { tone?: Exclude<Tone, 'aut
 export function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string;
 }) {
-  // The selection travels as a liquid-glass lens (src/design/liquid.tsx).
+  const gid = useId(); // the selected pill glides between options (GlassPill)
   return (
     <div className="segmented lens-row" role="radiogroup" aria-label={label}>
-      <Lens value={value} />
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}>
-          {value === o.value && <span data-glass-highlight="" className="seg-pill" />}
+          {value === o.value && <GlassPill group={gid} className="seg-pill" radius={11} />}
           <span className="lens-label">{o.label}</span>
         </button>
       ))}
