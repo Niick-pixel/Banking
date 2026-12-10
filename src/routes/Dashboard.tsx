@@ -29,6 +29,7 @@ import { moneyHealth, weekStart } from '../domain/healthScore';
 import { shortMoney } from '../design/components';
 import type { Severity } from '../coach/types';
 import { BudgetPace, FundsAndDebts, RecentMovements } from './HomeMore';
+import { GlassBtn } from '../design/liquid';
 
 const addDays = (d: string, n: number) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -241,7 +242,7 @@ export default function Dashboard() {
                   <li key={i.dedupeKey}>
                     <span className={`ico ${ic.tone}`}><ic.Icon size={16} aria-hidden /></span>
                     <span><b title={i.title}>{i.title}</b><small title={i.body}>{i.body}</small></span>
-                    <button className={`btn btn-sm ${k === 0 && !nextStep ? 'btn-ink' : ''}`} onClick={() => nav(to)}>{label.length > 16 ? 'Review' : label}</button>
+                    <GlassBtn className={`btn btn-sm ${k === 0 && !nextStep ? 'btn-ink' : ''}`} onClick={() => nav(to)}>{label.length > 16 ? 'Review' : label}</GlassBtn>
                   </li>
                 );
               })}

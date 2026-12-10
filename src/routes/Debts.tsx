@@ -63,7 +63,7 @@ export default function Debts() {
   return (
     <div className="fit">
       <PageHeader title="Debts" sub="Credit cards on the left, the money you owe on the right, money you lent at the bottom.">
-        <button className="btn" onClick={() => setSheet({ kind: 'loan' })}>+ Self-loan</button>
+        <GlassBtn className="btn" onClick={() => setSheet({ kind: 'loan' })}>+ Self-loan</GlassBtn>
       </PageHeader>
 
       <RepairBanner />
@@ -106,7 +106,7 @@ export default function Debts() {
         </Glass>
 
         {loans.length > 0 && <Glass strong style={{ display: 'grid', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h2 style={{ margin: 0, fontSize: 18 }}>Self-loans to replenish</h2><button className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setSheet({ kind: 'loan' })}>+ Self-loan</button></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h2 style={{ margin: 0, fontSize: 18 }}>Self-loans to replenish</h2><GlassBtn className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setSheet({ kind: 'loan' })}>+ Self-loan</GlassBtn></div>
           <p className="small muted" style={{ margin: 0 }}>Money borrowed from your own savings. Not counted as debt in net worth, because the savings balance already shows it's gone. Deposits in a "Replenish" savings category count toward the oldest open loan first.</p>
           <table className="table"><thead><tr><th>What</th><th className="num">Borrowed</th><th className="num">Put back</th><th className="num">To replenish</th><th>Plan</th><th /></tr></thead>
             <tbody>{loans.map((p) => (
@@ -115,7 +115,7 @@ export default function Debts() {
                 <td className="num">{formatMoney(p.loan.amount, 'CRC')}</td><td className="num">{formatMoney(p.putBack, 'CRC')}</td>
                 <td className="num">{p.done ? <Pill tone="income">✓ Replenished</Pill> : <b className="money">{formatMoney(p.remaining, 'CRC')}</b>}</td>
                 <td className="small">{p.loan.plannedSource}{p.loan.plannedDate && ` · ${formatDateCR(p.loan.plannedDate)}`}</td>
-                <td><button className="btn btn-sm" onClick={() => setSheet({ kind: 'loan', loan: p.loan })}>Edit</button></td>
+                <td><GlassBtn className="btn btn-sm" onClick={() => setSheet({ kind: 'loan', loan: p.loan })}>Edit</GlassBtn></td>
               </tr>))}</tbody></table>
         </Glass>}
 
@@ -200,7 +200,7 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <GlassBtn className="btn btn-primary btn-sm" title="Log money you actually sent. It lowers what you owe and takes the money out of your account or fund." onClick={() => onSheet({ kind: 'pay', debt })}>I paid…</GlassBtn>
-          <button className="btn btn-sm" onClick={() => onSheet({ kind: 'confirm', debt })}>Confirm balance</button>
+          <GlassBtn className="btn btn-sm" onClick={() => onSheet({ kind: 'confirm', debt })}>Confirm balance</GlassBtn>
           <button className="btn btn-sm btn-ghost" onClick={() => onSheet({ kind: 'edit', debt })}>Edit</button>
           <button className="btn btn-sm btn-ghost" onClick={() => onSheet({ kind: 'delete', debt })}>Delete</button>
         </div>
@@ -217,15 +217,15 @@ function DebtCard({ debt, payoff, avgIncome, onSheet }: { debt: Debt; payoff: Re
           <span>You confirmed <b>{formatMoney(debt.confirmedBalance!.amount, 'CRC')}</b>, which is what's left <b>after</b> the {formatMoney(-st.gapVsConfirmed, 'CRC')} saved in {fund!.name}. Saved isn't paid yet: did you already give that money to {debt.creditor.split(/\s[-–]\s/)[0]}?</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <GlassBtn className="btn btn-sm btn-primary" onClick={() => onSheet({ kind: 'pay', debt })}>Yes, I gave it: pay from {fund!.name}</GlassBtn>
-            <button className="btn btn-sm" onClick={() => void saveDebt({ ...debt, confirmedBalance: { date: today, amount: st.balance } })}>No, it's still saved: I owe {formatMoney(st.balance, 'CRC')}</button>
+            <GlassBtn className="btn btn-sm" onClick={() => void saveDebt({ ...debt, confirmedBalance: { date: today, amount: st.balance } })}>No, it's still saved: I owe {formatMoney(st.balance, 'CRC')}</GlassBtn>
           </div>
         </div>
       ) : st.gapVsConfirmed !== 0 && debt.confirmedBalance && (
         <div className="glass" style={{ padding: 14, borderColor: 'var(--debt)', display: 'grid', gap: 8 }}>
           <span>You confirmed <b>{formatMoney(debt.confirmedBalance.amount, 'CRC')}</b> on {formatDateCR(debt.confirmedBalance.date)}, but the ledger says <b>{formatMoney(debt.confirmedBalance.amount - st.gapVsConfirmed, 'CRC')}</b>. {formatMoney(Math.abs(st.gapVsConfirmed), 'CRC')} {st.gapVsConfirmed < 0 ? 'of payments is missing' : 'more is owed than the ledger shows'}.</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn btn-sm" onClick={() => onSheet({ kind: 'pay', debt })}>Log the missing payment</button>
-            <button className="btn btn-sm" onClick={() => onSheet({ kind: 'adjust', debt, gap: st.gapVsConfirmed })}>It was paid before tracking (no money moved now)</button>
+            <GlassBtn className="btn btn-sm" onClick={() => onSheet({ kind: 'pay', debt })}>Log the missing payment</GlassBtn>
+            <GlassBtn className="btn btn-sm" onClick={() => onSheet({ kind: 'adjust', debt, gap: st.gapVsConfirmed })}>It was paid before tracking (no money moved now)</GlassBtn>
             <button className="btn btn-sm btn-ghost" onClick={() => void saveDebt({ ...debt, confirmedBalance: { date: today, amount: st.balance } })}>The app is right: I owe {formatMoney(st.balance, 'CRC')}</button>
           </div>
         </div>
@@ -283,7 +283,7 @@ function DeleteDebt({ debt, onDone }: { debt: Debt; onDone: () => void }) {
         ? <p style={{ margin: 0 }}>Nothing is logged against <b>{debt.creditor}</b>, so deleting it changes no balance.</p>
         : <p style={{ margin: 0 }}><b>{debt.creditor}</b> has {linked.length} movement(s) logged against it ({formatMoney(sum, 'CRC')}). If the debt really existed and just ended, <b>mark it paid off</b>: it leaves your active debts and its history stays. Delete only a debt added by mistake: its movements go too, and their money returns to the accounts they came from.</p>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-        {debt.status !== 'paid' && <button className="btn" onClick={() => void saveDebt({ ...debt, status: 'paid' }).then(onDone)}>Mark paid off</button>}
+        {debt.status !== 'paid' && <GlassBtn className="btn" onClick={() => void saveDebt({ ...debt, status: 'paid' }).then(onDone)}>Mark paid off</GlassBtn>}
       </div>
       {/* Deleting cannot be undone, so it takes a deliberate slide, never a stray click. */}
       <SlideToConfirm successLabel="Deleted" onConfirm={() => deleteDebt(debt.id, true).then(() => setTimeout(onDone, 600))}>{linked.length ? `Slide to delete it and ${linked.length} movement(s)` : 'Slide to delete'}</SlideToConfirm>

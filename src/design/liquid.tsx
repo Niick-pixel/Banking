@@ -4,6 +4,7 @@
 // slide that confirms a deletion), plain calm panels for the money itself.
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { GlassLayer, GlassLens, GlassStyles, GlassSlideToConfirm, setGlassTempo } from '@/components/liquid-glass';
+import { SPRINGS } from '@/components/liquid-glass/engine';
 import { Switch as KitSwitch } from '@/components/liquid-glass/controls/Switch';
 import type { MotionPref } from '@/app/theme';
 
@@ -32,7 +33,13 @@ export const windowsReducedMotion = () => !!nativeMatchMedia?.('(prefers-reduced
 export function setAppMotion(pref: MotionPref) {
   appMotion = pref;
   setGlassTempo(pref === 'quick' ? 'quick' : 'default');
+  // Smooth: the lens glides over about twice the kit's time and lands without a bounce.
+  // Quick keeps the kit's own spring. (The springs are read on every frame, so this is live.)
+  (SPRINGS as unknown as Record<string, { omega: number; zeta: number }>).slide = pref === 'quick' ? KIT_SLIDE : SMOOTH_SLIDE;
 }
+const KIT_SLIDE = { ...SPRINGS.slide };
+const SMOOTH_SLIDE = { omega: 7.5, zeta: 0.86 };
+
 
 /** True when glass should draw at all (Off keeps the plain look: no canvas, no GPU). */
 export const glassOn = () => appMotion !== 'off' && !(appMotion === 'system' && windowsReducedMotion());
@@ -43,6 +50,7 @@ export const glassOn = () => appMotion !== 'off' && !(appMotion === 'system' && 
  *  the glass takes the button's CSS background colour (accent or ink) and swells under the pointer. */
 export const GlassBtn = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { children?: ReactNode }>(
   function GlassBtn({ children, ...rest }, ref) {
+    if (!glassOn()) return <button ref={ref} {...rest}>{children}</button>;
     return (
       <button ref={ref} data-glass-host="" {...rest}>
         <GlassLayer material="tinted" disabled={rest.disabled || !glassOn()} />
@@ -61,9 +69,10 @@ export function Lens({ value }: { value: string | null }) {
 }
 
 /** An on/off setting. The kit's switch wants a real colour, not a CSS variable, so we read the accent. */
-export function GlassSwitch({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string; disabled?: boolean }) {
+export function GlassSwitch({ checked, onChange, label, description, disabled, bare }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string; disabled?: boolean; /** The row already shows the label: keep it for screen readers only. */ bare?: boolean }) {
   const accent = typeof document !== 'undefined' ? `rgb(${getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().split(/\s+/).join(',')})` : undefined;
-  return <KitSwitch checked={checked} onChange={onChange} label={label} description={description} disabled={disabled} size="sm" color={accent} />;
+  const sw = <KitSwitch checked={checked} onChange={onChange} label={label} description={description} disabled={disabled} size="sm" color={accent} />;
+  return bare ? <span className="lg-switch-bare">{sw}</span> : sw;
 }
 
 /** Slide to confirm, for the few actions that cannot be taken back. */

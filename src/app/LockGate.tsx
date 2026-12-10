@@ -73,11 +73,11 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
             <span id="lock-err" role="alert" className="small" style={{ color: 'var(--expense)', minHeight: 18 }}>{wait ? `Too many tries. Wait ${Math.ceil(wait / 1000)} s.` : err}</span>
             <GlassBtn className="btn btn-primary" disabled={pin.length < 4 || !!wait}>Unlock</GlassBtn>
           </form>
-          {cfg?.webauthn && <button className="btn" onClick={() => void bio()}>Use Windows Hello / Face ID</button>}
+          {cfg?.webauthn && <GlassBtn className="btn" onClick={() => void bio()}>Use Windows Hello / Face ID</GlassBtn>}
           {!forgot ? <button className="btn btn-ghost btn-sm" onClick={() => setForgot(true)}>Forgot PIN?</button> : (
             <div className="small muted" style={{ display: 'grid', gap: 8, textAlign: 'left' }}>
               <span>The PIN can't be recovered. You can erase this device's copy; the app then reloads your data from your data folder (and asks for the data password if the file is encrypted). Without a data folder or a backup file, the data on this device is lost.</span>
-              <button className="btn btn-danger btn-sm" onClick={() => void erase()}>Erase this device's copy…</button>
+              <GlassBtn className="btn btn-danger btn-sm" onClick={() => void erase()}>Erase this device's copy…</GlassBtn>
             </div>
           )}
         </div>

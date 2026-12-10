@@ -168,7 +168,7 @@ export default function Import() {
               <tr key={b.id}>
                 <td>{b.fileName}</td><td className="muted small">{new Date(b.importedAt).toLocaleString('es-CR')}</td>
                 <td className="small">{b.counts.transactions ?? 0} movements</td>
-                <td>{b.status === 'committed' ? <button className="btn btn-sm btn-danger" onClick={() => void undo(b.id)}>Undo import</button> : <Pill>undone</Pill>}</td>
+                <td>{b.status === 'committed' ? <GlassBtn className="btn btn-sm btn-danger" onClick={() => void undo(b.id)}>Undo import</GlassBtn> : <Pill>undone</Pill>}</td>
               </tr>
             ))}</tbody></table>
           </Glass>

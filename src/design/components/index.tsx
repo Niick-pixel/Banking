@@ -22,6 +22,9 @@ export function GlassDefs() {
 }
 
 type GlassProps = ComponentPropsWithoutRef<'div'> & { strong?: boolean; pad?: number; lens?: boolean };
+/** A panel. Plain on purpose: liquid glass is for the controls (tabs, buttons, switches); over our
+ *  flat page glass panels showed nothing to bend, nested panels drew offset glass, and redrawing a
+ *  picture of the page per panel made imports ~60× slower. */
 export function Glass({ strong, pad = 24, lens, className = '', style, ...rest }: GlassProps) {
   return (
     <div

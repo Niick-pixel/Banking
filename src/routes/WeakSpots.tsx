@@ -122,7 +122,7 @@ function AreaCard({ a, onCap, onSee, canCap }: { a: AreaResult; onCap: () => voi
         <div className="ws-do">
           {a.excess > 0 && <span className="small"><b>Fix:</b> {a.target < 100_000 ? 'cutting it out' : `keeping it at ${crc(a.target)}/month`} frees <b className="money" style={{ color: 'var(--income)' }}>{crc(a.excess)}/month</b> ({crc(a.saveYear)} a year).</span>}
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-            <button className="btn btn-sm" onClick={onSee}>See the buys</button>
+            <GlassBtn className="btn btn-sm" onClick={onSee}>See the buys</GlassBtn>
             {canCap && a.excess > 0 && <GlassBtn className="btn btn-sm btn-primary" onClick={onCap}>Set {crc(a.target > 0 ? a.target : a.recent * 0.8)} as budget</GlassBtn>}
           </span>
         </div>

@@ -208,7 +208,7 @@ function CoachPanel() {
   return (
     <>
       <Section title="Coach" sub="Deterministic rules over your own data. Nothing leaves this device, and nothing changes unless you tap an action.">
-        <Row label="Coach on"><input type="checkbox" aria-label="Coach on" checked={c.enabled} onChange={(e) => save({ enabled: e.target.checked })} /></Row>
+        <Row label="Coach on"><GlassSwitch bare label="Coach on" checked={c.enabled} onChange={(enabled) => save({ enabled })} /></Row>
         <Row label="Tone" hint="Direct: blunt, numbers first. Gentle: same numbers, softer words.">
           <Segmented<CoachPrefs['tone']> label="Tone" value={c.tone} onChange={(tone) => save({ tone })} options={[{ value: 'direct', label: 'Direct' }, { value: 'gentle', label: 'Gentle' }]} />
         </Row>
@@ -217,7 +217,7 @@ function CoachPanel() {
         <Row label="Show hours of work from"><MoneyField label="Hours note threshold" value={c.hoursNoteMin} onSave={(v) => save({ hoursNoteMin: v })} /></Row>
       </Section>
       <Section title="Alerts on your desktop" sub="Only warnings and critical alerts are pushed. Everything else waits in the Inbox.">
-        <Row label="Send notifications"><input type="checkbox" aria-label="Send notifications" checked={c.push} onChange={async (e) => { if (e.target.checked && !(await notificationsAllowed(true))) return; save({ push: e.target.checked }); }} /></Row>
+        <Row label="Send notifications"><GlassSwitch bare label="Send notifications" checked={c.push} onChange={async (push) => { if (push && !(await notificationsAllowed(true))) return; save({ push }); }} /></Row>
         <Row label="At most per day"><NumberField label="Pushes per day" value={c.maxPushPerDay} min={0} max={10} onSave={(v) => save({ maxPushPerDay: v })} /></Row>
         <Row label="Quiet hours" hint="No notifications in this window.">
           <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><NumberField label="Quiet from" value={c.quietStart} min={0} max={23} suffix=":00 to" onSave={(v) => save({ quietStart: v })} /><NumberField label="Quiet until" value={c.quietEnd} min={0} max={23} suffix=":00" onSave={(v) => save({ quietEnd: v })} /></span>
@@ -358,7 +358,7 @@ function FxPanel() {
         <Row label="Email you subscribed with"><input className="input" type="email" aria-label="BCCR email" defaultValue={fx.bccrEmail} onBlur={(e) => save({ bccrEmail: e.target.value.trim() })} /></Row>
         <Row label="Token" hint="Stored in your data file (encrypted if you turned encryption on)."><input className="input" aria-label="BCCR token" defaultValue={fx.bccrToken} autoComplete="off" spellCheck={false} onBlur={(e) => save({ bccrToken: e.target.value.trim() })} /></Row>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button className="btn" onClick={async () => { setTest('Checking…'); try { const q = await rateForDay(todayISO(), fx); setTest(q ? `${q.source === 'BCCR' ? 'BCCR' : 'Market'} rate for ${q.rateDate.split('-').reverse().join('/')}: ${formatMoney(q.rate, 'CRC')} per $1` : 'No rate available right now. You can still type rates by hand.'); } catch (e) { setTest(`Failed: ${e}`); } }}>Test: get today's rate</button>
+          <GlassBtn className="btn" onClick={async () => { setTest('Checking…'); try { const q = await rateForDay(todayISO(), fx); setTest(q ? `${q.source === 'BCCR' ? 'BCCR' : 'Market'} rate for ${q.rateDate.split('-').reverse().join('/')}: ${formatMoney(q.rate, 'CRC')} per $1` : 'No rate available right now. You can still type rates by hand.'); } catch (e) { setTest(`Failed: ${e}`); } }}>Test: get today's rate</GlassBtn>
           {test && <span className="small" role="status">{test}</span>}
         </div>
       </Section>
@@ -378,16 +378,16 @@ function EnginePanel() {
   return (
     <Section title="Background engine" sub="Northstar Economy keeps working from the tray, next to the clock: it posts bills and cuotas when they're due, turns card and loan payments logged as spending into payments, and sends reminders even when the window is closed.">
       <Row label="Start with Windows" hint="Opens quietly in the tray when you sign in.">
-        <input type="checkbox" aria-label="Start with Windows" checked={!!st?.startWithWindows} disabled={!st} onChange={(e) => void set({ startWithWindows: e.target.checked })} />
+        <GlassSwitch bare label="Start with Windows" checked={!!st?.startWithWindows} disabled={!st} onChange={(v) => void set({ startWithWindows: v })} />
       </Row>
       <Row label="Keep running when I close the window" hint="Off: closing the window quits, and reminders stop until you open it again.">
-        <input type="checkbox" aria-label="Keep running when I close the window" checked={!!st?.closeToTray} disabled={!st} onChange={(e) => void set({ closeToTray: e.target.checked })} />
+        <GlassSwitch bare label="Keep running when I close the window" checked={!!st?.closeToTray} disabled={!st} onChange={(v) => void set({ closeToTray: v })} />
       </Row>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <span className="small" role="status">
           {!st ? 'Starting…' : st.lastTick ? <>Last check at <b>{clock(st.lastTick)}</b> {REASON[st.lastReason] ?? ''} · next by <b>{clock(st.nextTick)}</b> · {st.ticks} check{st.ticks === 1 ? '' : 's'} since start{st.startedInBackground ? ' · started with Windows' : ''}</> : 'First check in a few seconds…'}
         </span>
-        <button className="btn" disabled={busy} onClick={async () => { setBusy(true); await checkNow(); setTimeout(() => setBusy(false), 800); }}>Check now</button>
+        <GlassBtn className="btn" disabled={busy} onClick={async () => { setBusy(true); await checkNow(); setTimeout(() => setBusy(false), 800); }}>Check now</GlassBtn>
       </div>
     </Section>
   );
@@ -445,7 +445,7 @@ function GoogleClientForm({ st, onSaved }: { st: MailStatus | null; onSaved: () 
         <div className="field"><label htmlFor="gc-s">Client secret</label><input id="gc-s" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="GOCSPX-…" value={secret} onChange={(e) => setSecret(e.target.value)} /></div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button className="btn btn-ink" type="submit" disabled={!id.trim()}>Save client</button>
+        <GlassBtn className="btn btn-ink" type="submit" disabled={!id.trim()}>Save client</GlassBtn>
         {st?.googleClientId && <button className="btn btn-ghost" type="button" onClick={() => void mailGoogleClient('', '').then(onSaved)}>Remove</button>}
         {err && <span className="small" role="alert" style={{ color: 'var(--expense)' }}>{err}</span>}
       </div>
@@ -474,7 +474,7 @@ function BankPanel() {
       <button className="btn btn-ghost" type="button" onClick={() => void mailGoogleCancel()}>Cancel</button>
     </div>
   ) : (
-    <button className="btn google-btn" type="button" disabled={!!busy} onClick={google}><GoogleG /> {label}</button>
+    <GlassBtn className="btn google-btn" type="button" disabled={!!busy} onClick={google}><GoogleG /> {label}</GlassBtn>
   );
   const passwordForm = (
     <form style={{ display: 'grid', gap: 10 }} onSubmit={(e) => { e.preventDefault(); void run(async () => { const n = await mailConnect(user, pw); setPw(''); return after(n); }); }}>
@@ -483,7 +483,7 @@ function BankPanel() {
         <div className="field"><label htmlFor="bk-u">Gmail address</label><input id="bk-u" className="input" type="email" autoComplete="email" value={user} onChange={(e) => setUser(e.target.value)} required /></div>
         <div className="field"><label htmlFor="bk-p">App password</label><input id="bk-p" className="input" type="password" autoComplete="off" spellCheck={false} placeholder="xxxx xxxx xxxx xxxx" value={pw} onChange={(e) => setPw(e.target.value)} required /></div>
       </div>
-      <div><button className="btn" type="submit" disabled={!!busy || !user || pw.replace(/\s/g, '').length < 16}>{busy === 'other' ? 'Connecting…' : 'Connect with app password'}</button></div>
+      <div><GlassBtn className="btn" type="submit" disabled={!!busy || !user || pw.replace(/\s/g, '').length < 16}>{busy === 'other' ? 'Connecting…' : 'Connect with app password'}</GlassBtn></div>
     </form>
   );
   const viaGoogle = st?.auth === 'google';
@@ -500,7 +500,7 @@ function BankPanel() {
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn" disabled={!!busy} onClick={() => void run(async () => after(await mailCheckNow()))}>Check now</button>
+              <GlassBtn className="btn" disabled={!!busy} onClick={() => void run(async () => after(await mailCheckNow()))}>Check now</GlassBtn>
               {!viaGoogle && st.googleReady && signInButton('Switch to Sign in with Google')}
               <button className="btn btn-ghost" disabled={!!busy} onClick={() => void run(async () => { await mailDisconnect(); return viaGoogle ? 'Signed out. Google access was revoked and removed from this PC.' : 'Disconnected. The app password was removed from this PC.'; })}>{viaGoogle ? 'Sign out' : 'Disconnect'}</button>
             </div>
@@ -553,9 +553,9 @@ function DatabasePanel({ run }: { run: (label: string, fn: () => Promise<unknown
         </div>
       ) : <span className="small muted">{st.phase === 'starting' ? 'Opening…' : 'Not available.'}</span>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn" onClick={() => void run('Database backed up', async () => { await backupNow(todayISO()); await getMirror()?.refreshInfo(); })}>Back up now</button>
-        <button className="btn" onClick={() => void run('Checked', async () => { await getMirror()?.reconcileNow(); await getMirror()?.refreshInfo(); })}>Check and re-save everything</button>
-        {folder && <button className="btn" onClick={async () => { const { openPath } = await import('@tauri-apps/plugin-opener'); await openPath(folder); }}>Open folder</button>}
+        <GlassBtn className="btn" onClick={() => void run('Database backed up', async () => { await backupNow(todayISO()); await getMirror()?.refreshInfo(); })}>Back up now</GlassBtn>
+        <GlassBtn className="btn" onClick={() => void run('Checked', async () => { await getMirror()?.reconcileNow(); await getMirror()?.refreshInfo(); })}>Check and re-save everything</GlassBtn>
+        {folder && <GlassBtn className="btn" onClick={async () => { const { openPath } = await import('@tauri-apps/plugin-opener'); await openPath(folder); }}>Open folder</GlassBtn>}
       </div>
     </Section>
   );
@@ -596,12 +596,12 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
             {status.conflictedCopies.map((c) => (
               <div key={c} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Pill tone="debt">OneDrive made a conflict copy: {c}</Pill>
-                <button className="btn btn-sm" onClick={() => void run('Copy merged', () => engine.mergeConflictedCopy(c))}>Merge it in</button>
+                <GlassBtn className="btn btn-sm" onClick={() => void run('Copy merged', () => engine.mergeConflictedCopy(c))}>Merge it in</GlassBtn>
               </div>
             ))}
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button className="btn" onClick={() => void run('Saved', () => engine.syncNow())}>Save now</button>
-              {isTauri() && <button className="btn" onClick={() => void openDataFolder()}>Open folder</button>}
+              <GlassBtn className="btn" onClick={() => void run('Saved', () => engine.syncNow())}>Save now</GlassBtn>
+              {isTauri() && <GlassBtn className="btn" onClick={() => void openDataFolder()}>Open folder</GlassBtn>}
               <button className="btn btn-ghost" onClick={() => void run('Data folder changed', () => chooseFolder())}>Change folder…</button>
             </div>
           </>
@@ -615,7 +615,7 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
               {backups.map((b) => (
                 <li key={b} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                   <span>{backupLabel(b)}</span>
-                  <button className="btn btn-sm" onClick={() => { if (confirm(`Restore "${backupLabel(b)}" on all devices? Your current data is backed up first.`)) void run('Restored', () => engine.restore(b)); }}>Restore</button>
+                  <GlassBtn className="btn btn-sm" onClick={() => { if (confirm(`Restore "${backupLabel(b)}" on all devices? Your current data is backed up first.`)) void run('Restored', () => engine.restore(b)); }}>Restore</GlassBtn>
                 </li>
               ))}
             </ul>
@@ -625,7 +625,7 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
 
       <Section title="Backup file" sub="A complete copy of your data in one file, the same format as the data folder. Restoring replaces the data on every synced device; your current data is backed up first when a folder is set.">
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={() => void run('Backup saved', async () => saveFile(`NorthstarEconomy_backup_${todayISO()}.aufwind`, await backupFileText(), 'application/json'))}>Download backup</button>
+          <GlassBtn className="btn" onClick={() => void run('Backup saved', async () => saveFile(`NorthstarEconomy_backup_${todayISO()}.aufwind`, await backupFileText(), 'application/json'))}>Download backup</GlassBtn>
           <label className="btn">Restore from file…<input type="file" accept=".aufwind,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f && confirm(`Replace all current data with "${f.name}"?`)) void run('Restored from file', async () => { const text = await f.text(); const pw = backupIsEncrypted(text) ? prompt('This backup is encrypted. Enter its data password:') ?? '' : undefined; return restoreFromFileText(text, pw); }); e.target.value = ''; }} /></label>
         </div>
       </Section>
@@ -654,7 +654,7 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
               </li>
             ))}
           </ul>
-          <button className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={() => void setHealthDismissed([...healthDismissed, ...health.map(healthKey)])}>Dismiss all</button>
+          <GlassBtn className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={() => void setHealthDismissed([...healthDismissed, ...health.map(healthKey)])}>Dismiss all</GlassBtn>
         </>)}
         {dismissedHealth.length > 0 && <button className="btn btn-sm btn-ghost" style={{ justifySelf: 'start' }} onClick={() => void setHealthDismissed([])}>Show the {dismissedHealth.length} dismissed again</button>}
       </Section>
@@ -691,7 +691,7 @@ function ReportButton() {
   };
   return (
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-      <button className="btn" onClick={() => void copy()}>Copy problem report</button>
+      <GlassBtn className="btn" onClick={() => void copy()}>Copy problem report</GlassBtn>
       {msg && <span className="small muted" role="status">{msg}</span>}
     </div>
   );
@@ -714,7 +714,7 @@ function UpdatesPanel({ onMsg }: { onMsg: (m: string) => void }) {
     <Section title="Updates" sub="Northstar Economy checks for updates on start and every 6 hours. Updates are signed; anything that fails the signature check is discarded. Your data is backed up before installing.">
       <Row label="Installed version"><b>{APP_VERSION}</b></Row>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button className="btn" disabled={upd === 'checking'} onClick={async () => { setUpd('checking'); try { setUpd((await checkForUpdate()) ?? 'none'); } catch (e) { setUpd(null); onMsg(`Update check failed: ${e}`); } }}>Check now</button>
+        <GlassBtn className="btn" disabled={upd === 'checking'} onClick={async () => { setUpd('checking'); try { setUpd((await checkForUpdate()) ?? 'none'); } catch (e) { setUpd(null); onMsg(`Update check failed: ${e}`); } }}>Check now</GlassBtn>
         {upd === 'none' && <Pill tone="income">You're on the latest version</Pill>}
         {upd && typeof upd === 'object' && (
           <>

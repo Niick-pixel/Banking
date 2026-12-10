@@ -97,7 +97,7 @@ function LendingRow({ r, onRepay, onEdit }: { r: LendingStatus; onRepay?: () => 
       <div className="bar" style={{ height: 6 }} role="img" aria-label={`${Math.round(pct * 100)}% paid back`}><span style={{ width: `${pct * 100}%`, background: 'var(--income)' }} /></div>
       <div className="small faint" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <span>Lent {crc(r.lent)} · paid back {crc(r.repaid)}{r.lastRepaid ? ` (last ${formatDateCR(r.lastRepaid).slice(0, 5)})` : ''}</span>
-        {onRepay && <button className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={onRepay}>Paid me back</button>}
+        {onRepay && <GlassBtn className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={onRepay}>Paid me back</GlassBtn>}
       </div>
     </div>
   );

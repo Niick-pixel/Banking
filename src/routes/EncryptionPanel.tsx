@@ -42,7 +42,7 @@ export function EncryptionPanel() {
           </p>
           {mode === 'idle' ? (
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button className="btn" onClick={() => setMode('set')}>{encrypted ? 'Change password' : 'Encrypt with a password…'}</button>
+              <GlassBtn className="btn" onClick={() => setMode('set')}>{encrypted ? 'Change password' : 'Encrypt with a password…'}</GlassBtn>
               {encrypted && <button className="btn btn-ghost" disabled={busy} onClick={() => { if (confirm('Turn encryption off? The file in your folder will be readable again.')) void go(() => engine.removePassword(), 'Encryption turned off.'); }}>Turn off</button>}
             </div>
           ) : (

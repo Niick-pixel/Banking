@@ -11,6 +11,7 @@ import { GROUP_INFO, repairImpact, repairProposals, type Proposal, type RepairGr
 import { applyRepair, lastRepair, undoRepair, type RepairRecord } from '../db/repo';
 import { formatMoney } from '../lib/money';
 import { formatDateCR, monthName } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const fmt = (n: number) => formatMoney(n, 'CRC', { decimals: 0 });
 const ROWS: { key: 'income' | 'expenses' | 'oldDebtPaid' | 'peoplePaid' | 'saved' | 'freeCash'; label: string }[] = [
@@ -121,9 +122,9 @@ export default function Repair() {
                   {impact.months.length > 8 && <span className="small muted">…and {impact.months.length - 8} more months.</span>}
                 </div>
               )}
-              <button className="btn btn-ink" style={{ marginTop: 14, width: '100%' }} disabled={busy || !chosen.length} onClick={() => void run()}>
+              <GlassBtn className="btn btn-ink" style={{ marginTop: 14, width: '100%' }} disabled={busy || !chosen.length} onClick={() => void run()}>
                 {busy ? 'Repairing…' : chosen.length ? `Repair ${chosen.length} movement${chosen.length > 1 ? 's' : ''}` : 'Tick what to repair'}
-              </button>
+              </GlassBtn>
               <p className="small muted" style={{ margin: '8px 0 0' }}>A backup of your database is made first. Undo puts every movement back exactly as it was.</p>
             </Glass>
           </div>

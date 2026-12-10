@@ -31,7 +31,7 @@ export function AutoSavings() {
     <Glass strong style={{ display: 'grid', gap: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <h2 style={{ margin: 0, fontSize: 18, display: 'flex', gap: 8, alignItems: 'center' }}><PiggyBank size={20} aria-hidden /> Automatic savings</h2>
-        <button className="btn btn-sm" onClick={() => setEdit('new')}><Plus size={15} aria-hidden /> Add</button>
+        <GlassBtn className="btn btn-sm" onClick={() => setEdit('new')}><Plus size={15} aria-hidden /> Add</GlassBtn>
       </div>
       <p className="small muted" style={{ margin: 0 }}>Money your bank moves to savings by itself on fixed days, like BAC Ahorro Objetivo. Northstar Economy posts each one on its day, so your balances, forecast and safe-to-spend already count it.</p>
       {rules.length === 0 ? (

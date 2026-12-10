@@ -93,9 +93,9 @@ export default function Bills({ mode = 'bills' }: { mode?: 'calendar' | 'bills' 
       <div className={`bills-grid fill ${cal ? '' : 'bills-only'}`}>
         {cal && <Glass strong pad={14} className="bills-cal">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <button className="btn btn-sm" aria-label="Previous month" onClick={() => shift(-1)}>‹</button>
+            <GlassBtn className="btn btn-sm" aria-label="Previous month" onClick={() => shift(-1)}>‹</GlassBtn>
             <h2 className="card-h">{MN[m - 1]} {y}</h2>
-            <button className="btn btn-sm" aria-label="Next month" onClick={() => shift(1)}>›</button>
+            <GlassBtn className="btn btn-sm" aria-label="Next month" onClick={() => shift(1)}>›</GlassBtn>
           </div>
           <div className="cal-summary small">
             <span>Scheduled in <b className="money" style={{ color: 'var(--income)' }}>{formatMoney(monthIn, 'CRC')}</b></span>
@@ -179,7 +179,7 @@ export default function Bills({ mode = 'bills' }: { mode?: 'calendar' | 'bills' 
                   <td className="num">{formatMoney(templateAmount(r), 'CRC')}</td>
                   <td>{!r.active ? <Pill>paused</Pill> : r.informational ? <Pill>auto · info</Pill> : r.mode === 'auto_post' ? <Pill tone="income">auto</Pill> : <Pill tone="debt">reminds me</Pill>}</td>
                   <td className="small">{r.active && next && (!r.endDate || next <= r.endDate) ? formatDateCR(next) : '—'}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}><button className="btn btn-sm btn-ghost" onClick={() => void saveRecurring({ ...r, active: !r.active })}>{r.active ? 'Pause' : 'Resume'}</button><button className="btn btn-sm" onClick={() => setEdit(r)}>Edit</button></td>
+                  <td style={{ whiteSpace: 'nowrap' }}><button className="btn btn-sm btn-ghost" onClick={() => void saveRecurring({ ...r, active: !r.active })}>{r.active ? 'Pause' : 'Resume'}</button><GlassBtn className="btn btn-sm" onClick={() => setEdit(r)}>Edit</GlassBtn></td>
                 </tr>
               );
             })}</tbody>
@@ -243,7 +243,7 @@ function SuggestionRow({ s }: { s: ReturnType<typeof suggestRecurring>[number] }
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--glass-hairline)' }}>
       <span style={{ flex: 1, minWidth: 240 }}><b>{s.name}</b> <span className="small muted">· {describeSchedule(s.rule.schedule)} · {s.rule.mode === 'auto_post' ? 'auto' : 'reminds me'}</span><div className="small muted">{s.reason}</div></span>
       <input className="input" style={{ width: 140, height: 36 }} inputMode="decimal" placeholder="Amount" aria-label={`Amount for ${s.name}`} value={raw} onChange={(e) => setRaw(e.target.value)} />
-      <button className="btn btn-sm" disabled={!amount} onClick={() => void add()}>Add</button>
+      <GlassBtn className="btn btn-sm" disabled={!amount} onClick={() => void add()}>Add</GlassBtn>
     </div>
   );
 }

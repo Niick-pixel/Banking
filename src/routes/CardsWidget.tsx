@@ -67,7 +67,7 @@ export function CardsWidget({ compact }: { compact?: boolean }) {
               <span className="muted">{dueText(c)}{c.limit ? ` · ${Math.round(c.utilization! * 100)}% of ${formatMoney(c.limit, c.account.currency, { decimals: 0 })}` : ''}{c.lastCheckIn ? ` · checked ${formatDateCR(c.lastCheckIn).slice(0, 5)}` : ''}</span>
               {!compact && <span style={{ display: 'flex', gap: 6 }}>
                 <button className="btn btn-sm btn-ghost" onClick={() => setEdit(c.account)}>Edit</button>
-                <button className="btn btn-sm" disabled={c.owed <= 0} onClick={() => setPay(c)}>Pay</button>
+                <GlassBtn className="btn btn-sm" disabled={c.owed <= 0} onClick={() => setPay(c)}>Pay</GlassBtn>
               </span>}
             </div>
           </li>

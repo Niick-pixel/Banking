@@ -200,7 +200,7 @@ export default function Transactions() {
       <div className="glass tx-filters" style={{ padding: 12, display: 'grid', gap: 10, flex: 'none' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(200px, 1fr) auto', gap: 10, alignItems: 'center' }}>
           <input className="input" type="search" placeholder="Search description, notes, category…" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-          {cat ? <button type="button" className="btn btn-sm" onClick={() => setCat('')} aria-label={`Showing only ${l.category.get(cat)?.name}; remove this filter`}>Category: {l.category.get(cat)?.name} ✕</button>
+          {cat ? <GlassBtn type="button" className="btn btn-sm" onClick={() => setCat('')} aria-label={`Showing only ${l.category.get(cat)?.name}; remove this filter`}>Category: {l.category.get(cat)?.name} ✕</GlassBtn>
             : <span className="small faint">Search also matches category names</span>}
           <button className="btn btn-ghost btn-sm" disabled={!q && !kinds.length && !accs.length && !groups.length && !cat} onClick={() => { setQ(''); setKinds([]); setAccs([]); setGroups([]); setCat(''); }}>Clear filters</button>
         </div>
@@ -218,10 +218,10 @@ export default function Transactions() {
         <div className="glass glass-strong" style={{ padding: 8, display: 'flex', gap: 8, alignItems: 'center', flex: 'none', flexWrap: 'wrap' }}>
           <b>{selected.size} selected</b>
           <span className="small muted">net <Money amount={selectedTotal} tone="auto" /></span>
-          <button className="btn btn-sm" onClick={() => setPick('cat')}>Category…</button>
-          <button className="btn btn-sm" onClick={() => setPick('acc')}>Account…</button>
+          <GlassBtn className="btn btn-sm" onClick={() => setPick('cat')}>Category…</GlassBtn>
+          <GlassBtn className="btn btn-sm" onClick={() => setPick('acc')}>Account…</GlassBtn>
           <label className="small" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Date <input type="date" className="input" style={{ height: 38, width: 160 }} aria-label="Set the date of the selected movements" onChange={(e) => void bulkDate(e.target.value)} /></label>
-          <button className="btn btn-sm" style={{ color: 'var(--expense)' }} onClick={() => void bulkDelete()}>Delete</button>
+          <GlassBtn className="btn btn-sm" style={{ color: 'var(--expense)' }} onClick={() => void bulkDelete()}>Delete</GlassBtn>
           <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setSelected(new Set())}>Clear selection</button>
         </div>
       )}

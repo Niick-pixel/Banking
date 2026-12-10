@@ -197,7 +197,7 @@ export default function Shell() {
             <div className="glass glass-strong" style={{ padding: 18, marginBottom: 18, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 240 }}><b>Where should Northstar Economy keep your data?</b><div className="small muted">Pick a folder in OneDrive so it's backed up and shared between your PCs.</div></div>
               {suggest && <GlassBtn className="btn btn-primary" onClick={() => void chooseFolder(suggest)}>Use {suggest}</GlassBtn>}
-              <button className="btn" onClick={() => void chooseFolder()}>Choose…</button>
+              <GlassBtn className="btn" onClick={() => void chooseFolder()}>Choose…</GlassBtn>
               <button className="btn btn-ghost btn-sm" onClick={() => setDismissed(true)}>Later</button>
             </div>
           )}

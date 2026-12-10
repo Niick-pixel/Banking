@@ -34,7 +34,7 @@ export function LockPanel() {
         <label className="small">Auto-lock after <select className="input" style={{ width: 130, height: 34, display: 'inline-block' }} value={cfg.autoLockMinutes} onChange={(e) => save({ ...cfg, autoLockMinutes: Number(e.target.value) })}>
           {[1, 5, 15, 30, 60, 0].map((m) => <option key={m} value={m}>{m ? `${m} min` : 'Only on start'}</option>)}
         </select></label>
-        <button className="btn btn-sm" onClick={lockNow}>Lock now</button>
+        <GlassBtn className="btn btn-sm" onClick={lockNow}>Lock now</GlassBtn>
       </div>}
       <form onSubmit={(e) => { e.preventDefault(); void setNewPin(); }} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end' }}>
         {cfg?.pin && <div className="field"><label htmlFor="lp-c">Current PIN</label><input id="lp-c" className="input" style={{ width: 140 }} type="password" inputMode="numeric" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value.replace(/\D/g, ''))} /></div>}
@@ -46,7 +46,7 @@ export function LockPanel() {
       {cfg?.pin && bio && (
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           {cfg.webauthn ? <><Pill tone="income">Windows Hello / Face ID on</Pill><button className="btn btn-sm btn-ghost" onClick={() => save({ ...cfg, webauthn: undefined })}>Remove</button></>
-            : <button className="btn btn-sm" onClick={async () => { try { save({ ...cfg, webauthn: await registerPlatformAuth() }); setMsg('Windows Hello / Face ID set up.'); } catch (e) { setMsg(`Not set up: ${e instanceof Error ? e.message : e}`); } }}>Also unlock with Windows Hello / Face ID</button>}
+            : <GlassBtn className="btn btn-sm" onClick={async () => { try { save({ ...cfg, webauthn: await registerPlatformAuth() }); setMsg('Windows Hello / Face ID set up.'); } catch (e) { setMsg(`Not set up: ${e instanceof Error ? e.message : e}`); } }}>Also unlock with Windows Hello / Face ID</GlassBtn>}
         </div>
       )}
       {msg && <p role="status" className="small" style={{ margin: 0 }}>{msg}</p>}

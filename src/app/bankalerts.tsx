@@ -13,6 +13,7 @@ import { formatMoney } from '../lib/money';
 import { useLedger } from './data';
 import { useQuickAdd } from './QuickAdd';
 import { Glass, Pill } from '../design/components';
+import { GlassBtn } from '../design/liquid';
 
 const invoke = async <T,>(cmd: string, args?: Record<string, unknown>) => (await import('@tauri-apps/api/core')).invoke<T>(cmd, args);
 
@@ -128,7 +129,7 @@ export function BankInbox() {
                   </select>
                 )}
                 {p.action === 'review' && p.account && !draft && (
-                  <button className="btn btn-sm" disabled={busy === a.id} onClick={() => { qa.open(); void resolve(a.id, 'dismissed').then(changed); }}>Log it myself</button>
+                  <GlassBtn className="btn btn-sm" disabled={busy === a.id} onClick={() => { qa.open(); void resolve(a.id, 'dismissed').then(changed); }}>Log it myself</GlassBtn>
                 )}
                 <button className="btn btn-sm btn-ghost" disabled={busy === a.id} onClick={() => void act(a.id, () => resolve(a.id, 'duplicate'))}>Already logged</button>
                 <button className="btn btn-sm btn-ghost" disabled={busy === a.id} onClick={() => void act(a.id, () => resolve(a.id, 'dismissed'))}>Ignore</button>

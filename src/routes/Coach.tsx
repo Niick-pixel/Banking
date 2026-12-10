@@ -179,12 +179,12 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
 
       <div className="insight-actions">
         {i.action && !['log_reason', 'update_balance'].includes(i.action.kind) && <GlassBtn className="btn btn-sm btn-primary" onClick={() => void act()}>{i.action.label}</GlassBtn>}
-        {!compact && extras.map((x) => <button key={x.label} className="btn btn-sm" onClick={x.run}>{x.label}</button>)}
+        {!compact && extras.map((x) => <GlassBtn key={x.label} className="btn btn-sm" onClick={x.run}>{x.label}</GlassBtn>)}
         {!compact && !i.requiresReason && <button className="btn btn-sm btn-ghost" title="Hide it until tomorrow" onClick={() => void coach.snooze(i, 1)}>Remind me tomorrow</button>}
         <button className="btn btn-sm btn-ghost why-btn" aria-expanded={why} onClick={() => setWhy((x) => !x)}>
           Show the math <motion.span animate={{ rotate: why ? 180 : 0 }} transition={{ duration: dur(0.3) }} style={{ display: 'inline-flex' }}><ChevronDown size={14} /></motion.span>
         </button>
-        {!i.requiresReason && <button className="btn btn-sm" style={{ marginLeft: 'auto' }} title="Mark as seen: it leaves the inbox until something changes" onClick={() => void coach.dismiss(i)}>✓ Got it</button>}
+        {!i.requiresReason && <GlassBtn className="btn btn-sm" style={{ marginLeft: 'auto' }} title="Mark as seen: it leaves the inbox until something changes" onClick={() => void coach.dismiss(i)}>✓ Got it</GlassBtn>}
       </div>
       {i.ruleId === 'R17' && Array.isArray(p.ids) && <DuplicateReview open={dup} ids={p.ids as string[]} onClose={() => setDup(false)} />}
       {done && <p className="small" role="status" style={{ margin: 0, color: 'var(--income)' }}>✓ {done}</p>}
@@ -425,8 +425,8 @@ function WantsPanel() {
         return (
           <div key={w.id} className="want-row">
             <span style={{ flex: 1, minWidth: 0 }}><b>{w.name}</b><span className="small muted"> · {crc(w.amount)} · {left(w.readyAt)}</span></span>
-            <button className="btn btn-sm" disabled={!ready} onClick={() => void decideWant(w.id, 'bought')}>Buy</button>
-            <button className="btn btn-sm" onClick={() => void decideWant(w.id, 'extend')}>+1 week</button>
+            <GlassBtn className="btn btn-sm" disabled={!ready} onClick={() => void decideWant(w.id, 'bought')}>Buy</GlassBtn>
+            <GlassBtn className="btn btn-sm" onClick={() => void decideWant(w.id, 'extend')}>+1 week</GlassBtn>
             <GlassBtn className="btn btn-sm btn-primary" onClick={() => void decideWant(w.id, 'dropped')}>Drop</GlassBtn>
           </div>
         );
