@@ -75,7 +75,7 @@ export function DuplicateReview({ ids, open, onClose }: { ids: string[]; open: b
     <Sheet open={open} onClose={onClose} wide title="Possible duplicate" caption={`${items.length} similar entries`}
       footer={<>
         <span className="small muted" role="status" style={{ marginRight: 'auto' }}>{undo ? <>{undo.label}. <button className="btn btn-ghost btn-sm" onClick={() => void undoAudit(undo.id).then(() => setUndo(null))}>Undo</button></> : 'Delete the extra one, or keep them all if they are all real.'}</span>
-        <button className="btn" onClick={() => void keepAll()}>{items.length > 2 ? 'Keep all' : 'Keep both'}</button>
+        <GlassBtn className="btn" onClick={() => void keepAll()}>{items.length > 2 ? 'Keep all' : 'Keep both'}</GlassBtn>
         <GlassBtn className="btn btn-primary" onClick={onClose}>Done</GlassBtn>
       </>}>
       {items.length < 2 ? (
@@ -96,8 +96,8 @@ export function DuplicateReview({ ids, open, onClose }: { ids: string[]; open: b
                 <dt>Logged</dt><dd>{stamp(t.createdAt)}<div className="small faint">{source(t)}</div></dd>
               </dl>
               <div className="dup-actions">
-                <button className="btn btn-sm" onClick={() => qa.open(t)}>Edit</button>
-                <button className="btn btn-sm dup-del" onClick={() => void remove(t)}>Delete this one</button>
+                <GlassBtn className="btn btn-sm" onClick={() => qa.open(t)}>Edit</GlassBtn>
+                <GlassBtn className="btn btn-sm dup-del" onClick={() => void remove(t)}>Delete this one</GlassBtn>
               </div>
             </article>
           ))}

@@ -107,7 +107,7 @@ export default function CheckIn() {
   return (
     <>
       <PageHeader title="Balance check-in" sub={`Every quincena, type what your bank shows. ${due ? `${due} to check this quincena (since ${formatDateCR(quincenaStart(today))}).` : 'All checked this quincena.'}`}>
-        <button className="btn" onClick={() => setAddCard(true)}>+ Add a card</button>
+        <GlassBtn className="btn" onClick={() => setAddCard(true)}>+ Add a card</GlassBtn>
       </PageHeader>
       {!rows.some((r) => r.account.type === 'credit_card') && (
         <Glass pad={18} style={{ marginBottom: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -162,9 +162,9 @@ export default function CheckIn() {
             </div>
           ))}
           {(results.some((r) => !r.done && r.diff !== 0) || moves.some((m) => !m.done)) && <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-            <button className="btn" onClick={() => setResults(null)}>Done</button>
+            <GlassBtn className="btn" onClick={() => setResults(null)}>Done</GlassBtn>
             <GlassBtn className="btn btn-primary" onClick={() => void apply()}>Apply</GlassBtn></div>}
-          {results.every((r) => r.done || r.diff === 0) && moves.every((m) => m.done) && <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn" onClick={() => setResults(null)}>Close</button></div>}
+          {results.every((r) => r.done || r.diff === 0) && moves.every((m) => m.done) && <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn" onClick={() => setResults(null)}>Close</GlassBtn></div>}
         </Glass>
       )}
 
@@ -188,7 +188,7 @@ export default function CheckIn() {
                   <div role="cell" style={{ display: 'grid', gap: 6 }}>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <input className="input" inputMode="decimal" aria-label={`${a.name} balance in ${a.currency}`} placeholder={last ? `last ${(Math.abs(last.balance) / 100).toLocaleString('en-US')}` : a.currency === 'CRC' ? '98,198.45' : '$'} value={main[a.id] ?? ''} onChange={(e) => setMain({ ...main, [a.id]: e.target.value })} />
-                      <button type="button" className="btn btn-sm" title="The bank shows the same as the app" onClick={() => setMain({ ...main, [a.id]: String(Math.abs(ledger) / 100) })}>Matches</button>
+                      <GlassBtn type="button" className="btn btn-sm" title="The bank shows the same as the app" onClick={() => setMain({ ...main, [a.id]: String(Math.abs(ledger) / 100) })}>Matches</GlassBtn>
                     </div>
                     {card && a.currency === 'CRC' && <input className="input" inputMode="decimal" aria-label={`${a.name} dollar part`} placeholder="+ $ part, e.g. 275.30" value={usd[a.id] ?? ''} onChange={(e) => setUsd({ ...usd, [a.id]: e.target.value })} />}
                     {p !== null && <span className="small">{p === ledger ? <Pill tone="income">✓ matches</Pill> : <span className="muted">Difference {formatMoney(p - ledger, a.currency, { signed: true })}</span>}</span>}
@@ -203,7 +203,7 @@ export default function CheckIn() {
           {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, alignItems: 'center' }}>
             <span className="small faint" style={{ marginRight: 'auto' }}>{rows.filter((r) => preview(r.account) !== null).length} of {rows.length} filled · empty rows are skipped</span>
-            <button type="button" className="btn" title="Fill every empty row with the app's balance: for accounts you checked and that haven't changed" onClick={() => setMain(Object.fromEntries(rows.map((r) => [r.account.id, main[r.account.id] || String(Math.abs(ledgerNow.get(r.account.id)?.total ?? 0) / 100)])))}>Rest match the app</button>
+            <GlassBtn type="button" className="btn" title="Fill every empty row with the app's balance: for accounts you checked and that haven't changed" onClick={() => setMain(Object.fromEntries(rows.map((r) => [r.account.id, main[r.account.id] || String(Math.abs(ledgerNow.get(r.account.id)?.total ?? 0) / 100)])))}>Rest match the app</GlassBtn>
             <GlassBtn className="btn btn-primary" type="submit">Save check-in</GlassBtn>
           </div>
         </form>

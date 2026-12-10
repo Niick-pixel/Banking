@@ -37,7 +37,7 @@ export default function TasaCero() {
   return (
     <div className="fit">
       <PageHeader title="Tasa Cero" sub="Each purchase split into 0% cuotas. Every cuota appears in Transactions as a card expense on the day it's charged.">
-        <button className="btn" onClick={() => setSim(true)}>Simulate a purchase</button>
+        <GlassBtn className="btn" onClick={() => setSim(true)}>Simulate a purchase</GlassBtn>
         <GlassBtn className="btn btn-primary" onClick={() => qa.open(undefined, 'tasa_cero')}>+ Tasa Cero purchase</GlassBtn>
       </PageHeader>
 
@@ -103,7 +103,7 @@ function PlanDetail({ x, avgIncome, onEdit }: { x: PlanX; avgIncome: number; onE
           <span className="small muted">{l.account.get(p.cardAccountId)?.name ?? 'Card'} · {l.category.get(p.categoryId)?.name ?? 'No category'} · bought {formatDateCR(p.purchaseDate)}{p.merchant ? ` · ${p.merchant}` : ''}</span>
         </div>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-          <button className="btn btn-sm" onClick={onEdit}>Edit</button>
+          <GlassBtn className="btn btn-sm" onClick={onEdit}>Edit</GlassBtn>
           {g.pending > 0 && <button className="btn btn-sm btn-ghost" onClick={() => { if (confirm(`Cancel "${p.description}"? Cuotas not charged yet won't be posted; the ones already charged stay.`)) void saveInstallmentPlan({ ...p, status: 'cancelled' }); }}>Cancel plan</button>}
         </span>
       </div>
@@ -175,7 +175,7 @@ function Simulator({ avgIncome, plans, onAdd }: { avgIncome: number; plans: Inst
           {avgIncome > 0 && <Pill tone={verdict.tone}>{(pctIncome * 100).toFixed(1)}% of avg income · {verdict.t}</Pill>}
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={() => setShowSchedule((s) => !s)} aria-expanded={showSchedule}>{showSchedule ? 'Hide' : 'Show'} schedule</button>
+          <GlassBtn className="btn" onClick={() => setShowSchedule((s) => !s)} aria-expanded={showSchedule}>{showSchedule ? 'Hide' : 'Show'} schedule</GlassBtn>
           <GlassBtn className="btn btn-primary" onClick={startAdd}>Add this purchase…</GlassBtn>
         </div>
         {showSchedule && (
@@ -217,7 +217,7 @@ function PlanForm({ initial, onDone }: { initial: InstallmentPlan; onDone: () =>
       <div className="field"><label htmlFor="pf-card">Card</label>
         {cards.length ? (
           <select id="pf-card" className="input" value={p.cardAccountId} onChange={(e) => setP({ ...p, cardAccountId: e.target.value })}><option value="">Choose…</option>{cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        ) : <button type="button" className="btn" onClick={() => void addCard()}>+ Add my BAC credit card</button>}
+        ) : <GlassBtn type="button" className="btn" onClick={() => void addCard()}>+ Add my BAC credit card</GlassBtn>}
       </div>
       <div className="field"><label htmlFor="pf-cat">Category</label>
         <select id="pf-cat" className="input" value={p.categoryId} onChange={(e) => setP({ ...p, categoryId: e.target.value })}><option value="">Choose…</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.group} · {c.name}</option>)}</select></div>

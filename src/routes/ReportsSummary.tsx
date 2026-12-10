@@ -23,6 +23,7 @@ import { transactionsCsv } from '../export/csv';
 import { saveFile, XLSX_MIME } from '../export/download';
 import { formatMoney } from '../lib/money';
 import { todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 const crc = (n: number) => formatMoney(Math.round(n), 'CRC', { decimals: 0 });
 const short = (n: number) => { const c = Math.abs(n) / 100; return `${n < 0 ? '−' : ''}₡${c >= 1e6 ? `${(c / 1e6).toFixed(1)}M` : `${Math.round(c / 1000)}k`}`; };
@@ -80,14 +81,14 @@ export default function ReportsSummary() {
     <div className="fit">
       <PageHeader title="Reports" sub="The long view: how the months compare, the year so far, and your spending habits.">
         <span className="month-nav no-print">
-          <button className="btn btn-sm" aria-label="Previous month" disabled={mk <= firstMonth} onClick={() => setMk(shiftMonth(mk, -1))}><ChevronLeft size={15} /></button>
+          <GlassBtn className="btn btn-sm" aria-label="Previous month" disabled={mk <= firstMonth} onClick={() => setMk(shiftMonth(mk, -1))}><ChevronLeft size={15} /></GlassBtn>
           <b style={{ minWidth: 90, textAlign: 'center' }}>{monthName(mk)}</b>
-          <button className="btn btn-sm" aria-label="Next month" disabled={mk >= today.slice(0, 7)} onClick={() => setMk(shiftMonth(mk, 1))}><ChevronRight size={15} /></button>
+          <GlassBtn className="btn btn-sm" aria-label="Next month" disabled={mk >= today.slice(0, 7)} onClick={() => setMk(shiftMonth(mk, 1))}><ChevronRight size={15} /></GlassBtn>
         </span>
         <span className="no-print" style={{ display: 'flex', gap: 6 }}>
-          <button className="btn btn-sm" disabled={busy} onClick={() => void exportXlsx()}>{busy ? 'Building…' : 'Excel'}</button>
-          <button className="btn btn-sm" onClick={() => void exportCsv()}>CSV</button>
-          <button className="btn btn-sm" onClick={() => window.print()}>Print / PDF</button>
+          <GlassBtn className="btn btn-sm" disabled={busy} onClick={() => void exportXlsx()}>{busy ? 'Building…' : 'Excel'}</GlassBtn>
+          <GlassBtn className="btn btn-sm" onClick={() => void exportCsv()}>CSV</GlassBtn>
+          <GlassBtn className="btn btn-sm" onClick={() => window.print()}>Print / PDF</GlassBtn>
         </span>
       </PageHeader>
 

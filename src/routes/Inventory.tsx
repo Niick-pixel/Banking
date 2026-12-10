@@ -167,9 +167,9 @@ export default function Inventory({ view = 'products' }: { view?: 'products' | '
             <input className="input" type="search" placeholder="Search code, product, category, notes…" aria-label="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
             <ChipGroup<Show> inline compact size="sm" label="Show" value={show} onChange={(v) => v && setShow(v)}
               options={[{ value: 'all', label: `All ${products.length}` }, { value: 'in', label: 'In stock' }, { value: 'out', label: 'Out of stock' }, { value: 'archived', label: `Archived ${archivedList.length}` }]} />
-            {show === 'out' && rows.length > 0 && <button className="btn btn-sm" title="Hide every product with no stock. Nothing is deleted." onClick={() => { if (confirm(`Archive ${rows.length} products with no stock? They stay saved under Show → Archived, with their sales.`)) void archive(rows.map((r) => r.p), true); }}><Archive size={14} /> Archive all {rows.length}</button>}
+            {show === 'out' && rows.length > 0 && <GlassBtn className="btn btn-sm" title="Hide every product with no stock. Nothing is deleted." onClick={() => { if (confirm(`Archive ${rows.length} products with no stock? They stay saved under Show → Archived, with their sales.`)) void archive(rows.map((r) => r.p), true); }}><Archive size={14} /> Archive all {rows.length}</GlassBtn>}
             <span style={{ position: 'relative' }}>
-              <button className="btn btn-sm" aria-expanded={pickCols} onClick={() => setPickCols((x) => !x)}><Columns3 size={14} /> Columns</button>
+              <GlassBtn className="btn btn-sm" aria-expanded={pickCols} onClick={() => setPickCols((x) => !x)}><Columns3 size={14} /> Columns</GlassBtn>
               {pickCols && (
                 <div className="inv-colpick glass glass-strong" role="group" aria-label="Columns to show">
                   {COLS.filter((c) => !('always' in c && c.always)).map((c) => (
@@ -211,10 +211,10 @@ export default function Inventory({ view = 'products' }: { view?: 'products' | '
                     ))}
                     <td className="inv-actions-cell"><span className="inv-actions">
                       {r.p.archived ? (
-                        <button type="button" className="btn btn-sm" onClick={() => void archive([r.p], false)}><ArchiveRestore size={14} /> Restore</button>
+                        <GlassBtn type="button" className="btn btn-sm" onClick={() => void archive([r.p], false)}><ArchiveRestore size={14} /> Restore</GlassBtn>
                       ) : (<>
                         <GlassBtn type="button" className="btn btn-sm btn-primary" disabled={r.stock <= 0} onClick={() => qa.open(undefined, 'sale', r.p.id)}>Sell</GlassBtn>
-                        <button type="button" className="btn btn-sm" title="A new shipment: units and what they cost" onClick={() => setRestockOf(r.p)}><PackagePlus size={14} /> Restock</button>
+                        <GlassBtn type="button" className="btn btn-sm" title="A new shipment: units and what they cost" onClick={() => setRestockOf(r.p)}><PackagePlus size={14} /> Restock</GlassBtn>
                         <button type="button" className="btn btn-sm btn-ghost" aria-label={`Archive ${r.p.name}`} title="Archive: hide it without deleting (sales and stock history stay)" onClick={() => void archive([r.p], true)}><Archive size={14} /> Archive</button>
                       </>)}
                     </span></td>

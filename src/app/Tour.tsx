@@ -104,7 +104,7 @@ export function GuidedTour() {
           <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', marginTop: 14 }}>
             <button className="btn btn-ghost btn-sm" onClick={finish}>{last ? 'Close' : 'Skip tour'}</button>
             <span style={{ display: 'flex', gap: 8 }}>
-              {i > 0 && <button className="btn btn-sm" onClick={() => go(-1)}>Back</button>}
+              {i > 0 && <GlassBtn className="btn btn-sm" onClick={() => go(-1)}>Back</GlassBtn>}
               <GlassBtn className="btn btn-primary btn-sm" autoFocus onClick={() => (last ? finish() : go(1))}>{last ? 'Start using Northstar Economy' : 'Next'}</GlassBtn>
             </span>
           </div>

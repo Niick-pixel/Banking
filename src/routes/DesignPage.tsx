@@ -66,8 +66,8 @@ export default function DesignPage() {
           <Pill tone="debt">Debt-free by Jun 2027</Pill>
         </Row>
         <Row gap={10}>
-          <button className="btn btn-sm" onClick={() => setHero((h) => (h + c(70_000)) as Minor)}>+ ₡70,000 (count-up)</button>
-          <button className="btn btn-sm" onClick={() => setHero((h) => (h - c(185_000)) as Minor)}>− ₡185,000</button>
+          <GlassBtn className="btn btn-sm" onClick={() => setHero((h) => (h + c(70_000)) as Minor)}>+ ₡70,000 (count-up)</GlassBtn>
+          <GlassBtn className="btn btn-sm" onClick={() => setHero((h) => (h - c(185_000)) as Minor)}>− ₡185,000</GlassBtn>
         </Row>
       </Glass>
 
@@ -116,11 +116,11 @@ export default function DesignPage() {
         <Glass>
           <Row gap={12}>
             <GlassBtn className="btn btn-primary">Save</GlassBtn>
-            <button className="btn">Add another</button>
+            <GlassBtn className="btn">Add another</GlassBtn>
             <button className="btn btn-ghost">Cancel</button>
-            <button className="btn btn-danger">Undo import</button>
-            <button className="btn btn-sm">Small</button>
-            <button className="btn" disabled>Disabled</button>
+            <GlassBtn className="btn btn-danger">Undo import</GlassBtn>
+            <GlassBtn className="btn btn-sm">Small</GlassBtn>
+            <GlassBtn className="btn" disabled>Disabled</GlassBtn>
           </Row>
         </Glass>
       </section>

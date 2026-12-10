@@ -18,6 +18,7 @@ import { checkInStatus, quincenaStart } from '../domain/checkin';
 import { useFundMoves } from '../routes/FundMovesFix';
 import { formatMoney } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
+import { GlassBtn } from '../design/liquid';
 
 type Level = 'critical' | 'warning' | 'info';
 interface Note {
@@ -132,7 +133,7 @@ export function NotificationBell() {
                       <div className="bell-body">
                         <div className="bell-title">{n.title}</div>
                         {n.body && <div className="small muted bell-text">{n.body}</div>}
-                        {n.primary && <button className="btn btn-sm bell-act" onClick={() => void act(n)}>{n.primary.label}</button>}
+                        {n.primary && <GlassBtn className="btn btn-sm bell-act" onClick={() => void act(n)}>{n.primary.label}</GlassBtn>}
                       </div>
                       <button className="btn btn-ghost btn-sm bell-x" aria-label={`Clear: ${n.title}`} onClick={() => dismiss(n)}><X size={15} /></button>
                     </div>

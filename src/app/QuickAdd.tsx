@@ -505,7 +505,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
           : missing.length ? <>Still to answer: {missing.slice(0, 3).join(', ')}{missing.length > 3 ? `, +${missing.length - 3}` : ''}.</>
           : <>Ready: {kindLabel.toLowerCase()} of {formatMoney(amount!, 'CRC')}{categoryId ? ` · ${l.category.get(categoryId)?.name}` : ''}.</>}
       </span>
-      {!edit && <button type="button" className="btn" onClick={() => tryCommit(true)}>Save & add another <kbd>⇧↵</kbd></button>}
+      {!edit && <GlassBtn type="button" className="btn" onClick={() => tryCommit(true)}>Save & add another <kbd>⇧↵</kbd></GlassBtn>}
       <GlassBtn type="button" className="btn btn-primary" aria-disabled={missing.length > 0} onClick={() => tryCommit(false)}>{edit ? 'Save changes' : 'Save'} <kbd style={{ color: 'inherit', borderColor: 'currentColor', background: 'transparent', opacity: .8 }}>↵</kbd></GlassBtn>
     </>
   );
@@ -562,7 +562,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
             <input id="qa-desc" required className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Walmart, Uber, rent…" />
           </div>
           {kind === 'expense' && !showItems && (
-            <button type="button" className="btn btn-sm qa-items-toggle" onClick={() => { setShowItems(true); if (!items.length) setItems([{ id: newId(), name: '', raw: '', cat: '', unneeded: true }]); }}>＋ Break it down into items <span className="small faint">(flag what you didn't need)</span></button>
+            <GlassBtn type="button" className="btn btn-sm qa-items-toggle" onClick={() => { setShowItems(true); if (!items.length) setItems([{ id: newId(), name: '', raw: '', cat: '', unneeded: true }]); }}>＋ Break it down into items <span className="small faint">(flag what you didn't need)</span></GlassBtn>
           )}
           <div className="qa-context group">
             <span className="label">Context</span>
@@ -607,9 +607,9 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
               {product && (
                 <div className="qa-qty">
                   <span className="label">How many</span>
-                  <button type="button" className="btn btn-sm" aria-label="One less" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
+                  <GlassBtn type="button" className="btn btn-sm" aria-label="One less" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}>−</GlassBtn>
                   <b aria-live="polite">{qty}</b>
-                  <button type="button" className="btn btn-sm" aria-label="One more" disabled={qty >= onHand(productId)} onClick={() => setQty((q) => Math.min(onHand(productId), q + 1))}>+</button>
+                  <GlassBtn type="button" className="btn btn-sm" aria-label="One more" disabled={qty >= onHand(productId)} onClick={() => setQty((q) => Math.min(onHand(productId), q + 1))}>+</GlassBtn>
                   <span className="small faint">of {onHand(productId)} in stock</span>
                 </div>
               )}
@@ -621,7 +621,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
               {l.products.some((p) => !p.archived) && (<>
                 <ChipGroup<string> size="sm" label="Product (SKU)" value={invProduct || null} allowNone onChange={(v) => setInvProduct(v ?? '')} info="Links this purchase to the product: adds the units to its stock at this cost per unit (averaged with what's on the shelf), and the Inventory report counts it as money invested in that product."
                   options={l.products.filter((p) => !p.archived || p.id === invProduct).map((p) => ({ value: p.id, label: p.code ? `${p.code} · ${p.name}` : p.name }))} />
-                {invProduct && <div className="qa-qty"><span className="label">Units</span><button type="button" className="btn btn-sm" aria-label="One less" disabled={invQty <= 1} onClick={() => setInvQty((q) => Math.max(1, q - 1))}>−</button><b aria-live="polite">{invQty}</b><button type="button" className="btn btn-sm" aria-label="One more" onClick={() => setInvQty((q) => q + 1)}>+</button>{amount ? <span className="small faint">{formatMoney(Math.round(amount / invQty), 'CRC')} each</span> : null}</div>}
+                {invProduct && <div className="qa-qty"><span className="label">Units</span><GlassBtn type="button" className="btn btn-sm" aria-label="One less" disabled={invQty <= 1} onClick={() => setInvQty((q) => Math.max(1, q - 1))}>−</GlassBtn><b aria-live="polite">{invQty}</b><GlassBtn type="button" className="btn btn-sm" aria-label="One more" onClick={() => setInvQty((q) => q + 1)}>+</GlassBtn>{amount ? <span className="small faint">{formatMoney(Math.round(amount / invQty), 'CRC')} each</span> : null}</div>}
               </>)}
             </div>
           ) : kind === 'card_payment' ? (
@@ -641,7 +641,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
             </div>
           ) : kind === 'transfer' ? (
             <div className="qa-note group"><span className="label">Category · derived</span><span className="small">Transfers between your own accounts are neither income nor spending, so they have no category.</span>
-              {crosses && <><span className="small">{crosses === 'deposit' ? 'This one puts spending money into savings, so it would be missing from your budget.' : 'This one takes money out of savings, so it would be missing from your budget.'}</span><button type="button" className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={recordAsSavings}>Record as savings</button></>}
+              {crosses && <><span className="small">{crosses === 'deposit' ? 'This one puts spending money into savings, so it would be missing from your budget.' : 'This one takes money out of savings, so it would be missing from your budget.'}</span><GlassBtn type="button" className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={recordAsSavings}>Record as savings</GlassBtn></>}
             </div>
           ) : (<>
             {debtForCat && (() => {
@@ -652,7 +652,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
                   <span className="small">As an expense it would only look like spending: it won't lower what you owe {who}{debtFund ? <> and won't go into {debtFund.name}</> : null}. What is it?</span>
                   <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {debtFund && <GlassBtn type="button" className="btn btn-sm btn-primary" onClick={debtAsSaving}>I saved it for {who} ({debtFund.name})</GlassBtn>}
-                    <button type="button" className="btn btn-sm" onClick={debtAsPayment}>I paid {who}</button>
+                    <GlassBtn type="button" className="btn btn-sm" onClick={debtAsPayment}>I paid {who}</GlassBtn>
                   </span>
                 </div>
               );
@@ -704,7 +704,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
               options={l.debts.filter((d) => isPersonDebt(d) && (d.status !== 'paid' || d.id === debtId)).map((d) => ({ value: d.id, label: d.creditor.split(/\s[-–]\s/)[0]! }))} />
           )}
           {paying && payFund && payFundBal > 0 && from !== `${payFund.accountId}|${payFund.id}` && (
-            <button type="button" className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={() => setFrom(`${payFund.accountId}|${payFund.id}`)}>Pay from {payFund.name} ({formatMoney(payFundBal, 'CRC')} saved for it)</button>
+            <GlassBtn type="button" className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={() => setFrom(`${payFund.accountId}|${payFund.id}`)}>Pay from {payFund.name} ({formatMoney(payFundBal, 'CRC')} saved for it)</GlassBtn>
           )}
           {kind === 'tasa_cero' && (<>
             <ChipGroup<number> size="sm" label="Cuotas" value={months} onChange={(v) => v && setMonths(v)} info="How many monthly payments the bank splits it into, at 0% interest."
@@ -775,7 +775,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
               ))}
             </div>
             <div className="qa-items-foot small">
-              <button type="button" className="btn btn-sm" onClick={() => setItems((xs) => [...xs, { id: newId(), name: '', raw: '', cat: '', unneeded: true }])}>＋ Item</button>
+              <GlassBtn type="button" className="btn btn-sm" onClick={() => setItems((xs) => [...xs, { id: newId(), name: '', raw: '', cat: '', unneeded: true }])}>＋ Item</GlassBtn>
               <span>Items <b className="money">{formatMoney(itemsTotal, 'CRC')}</b>{unneededTotal > 0 && <> · didn't need <b className="money" style={{ color: 'var(--expense)' }}>{formatMoney(unneededTotal, 'CRC')}</b></>}{amount ? <> · rest <b className="money">{formatMoney(Math.max(0, amount - (splitWith ? share : 0) - itemsTotal), 'CRC')}</b> in {l.category.get(categoryId)?.name ?? '—'}</> : null}</span>
               {!amount && itemsTotal > 0 && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAmountRaw(String(itemsTotal / 100))}>Use items total as the amount</button>}
             </div>

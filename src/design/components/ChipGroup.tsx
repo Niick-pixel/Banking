@@ -4,6 +4,7 @@
  * pill that glides between options. Options that don't apply are hidden, not disabled;
  * `hiddenNote` says why. Keyboard: arrows move, digits 1–9 pick, Space/Enter toggles.
  */
+import { Lens } from '../liquid';
 import { motion } from 'motion/react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { InfoTip } from './InfoTip';
@@ -78,7 +79,9 @@ export function ChipGroup<T extends string | number>(props: Single<T> | Multi<T>
         {hiddenNote && <span className="chipgroup-note chipgroup-why">· {hiddenNote}</span>}
         {aside !== undefined && <span className="chipgroup-aside">{aside}</span>}
       </div>
-      <div ref={tray} className={`segmented chipgroup-tray ${compact ? 'compact' : ''}`} role={props.multi ? 'group' : 'radiogroup'} aria-labelledby={`${id}-l`} onKeyDown={onKey}>
+      <div ref={tray} className={`segmented chipgroup-tray ${compact ? 'compact' : ''} ${props.multi ? '' : 'lens-row'}`} role={props.multi ? 'group' : 'radiogroup'} aria-labelledby={`${id}-l`} onKeyDown={onKey}>
+        {/* One choice: it travels as a liquid-glass lens. Several: each chip pops in on its own. */}
+        {!props.multi && <Lens value={props.value === null ? null : String(props.value)} />}
         {options.map((o, n) => {
           const on = isOn(o.value);
           const disabled = o.disabled || (!on && full && max !== 1);
@@ -86,11 +89,12 @@ export function ChipGroup<T extends string | number>(props: Single<T> | Multi<T>
             <motion.button key={String(o.value)} type="button" className={`chipopt ${on ? 'on' : ''}`} disabled={disabled} title={o.hint}
               style={{ ['--tone' as string]: TONE[o.tone ?? 'accent'] }}
               role={props.multi ? undefined : 'radio'} aria-checked={props.multi ? undefined : on} aria-pressed={props.multi ? on : undefined}
-              whileTap={rm ? undefined : { scale: 0.97 }} transition={SPRING.snappy}
+              whileTap={rm || !props.multi ? undefined : { scale: 0.97 }} transition={SPRING.snappy}
               tabIndex={props.multi ? 0 : on || (props.value === null && n === 0) ? 0 : -1}
               onClick={() => toggle(o.value)}>
-              {on && <motion.span layoutId={props.multi || rm ? undefined : `${id}-pill`} className="seg-pill"
-                initial={props.multi && !rm ? { opacity: 0, scale: 0.85 } : false} animate={{ opacity: 1, scale: 1 }} transition={props.multi ? SPRING.bouncy : SPRING.snappy} />}
+              {on && !props.multi && <span data-glass-highlight="" className="seg-pill" />}
+              {on && props.multi && <motion.span className="seg-pill"
+                initial={rm ? false : { opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={SPRING.bouncy} />}
               <span className="chipopt-label">{o.label}</span>
               {n < 9 && <kbd className="chip-key" aria-hidden>{n + 1}</kbd>}
             </motion.button>

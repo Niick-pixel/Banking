@@ -31,7 +31,7 @@ export function StartFresh() {
     }
     await saveAccount({ id: newId(), name: 'BAC Colones (checking)', institution: 'BAC Credomatic', type: 'checking', currency: 'CRC', openingBalance: 0, openingDate: todayISO(), isLiquid: true, archived: false, createdAt: now, updatedAt: now });
   }
-  return <button className="btn" onClick={() => void go()}>Start fresh</button>;
+  return <GlassBtn className="btn" onClick={() => void go()}>Start fresh</GlassBtn>;
 }
 
 export default function Accounts({ embedded }: { embedded?: boolean } = {}) {
@@ -92,11 +92,11 @@ export default function Accounts({ embedded }: { embedded?: boolean } = {}) {
                     <span className="small">{last ? <>{formatDateCR(last.date)} · {formatMoney(last.balance, a.currency)} {diff === 0 ? <Pill tone="income">✓</Pill> : <Pill tone="debt">{formatMoney(diff, a.currency, { signed: true })}</Pill>}</> : <span className="faint">none yet</span>}</span>
                     <span className="acc-funds small">
                       {pots.map((p) => <span key={p.id}><i style={{ background: `var(--${p.owner})` }} />{p.name} <b className="money">{formatMoney(b?.pots.get(p.id) ?? 0, a.currency)}</b></span>)}
-                      {pots.length > 0 && unassigned !== 0 && <button className="btn btn-sm acc-unassigned" onClick={() => setSort(a)} title="Money in this account that isn't in any fund">Unassigned {formatMoney(unassigned, a.currency)} · sort out</button>}
+                      {pots.length > 0 && unassigned !== 0 && <GlassBtn className="btn btn-sm acc-unassigned" onClick={() => setSort(a)} title="Money in this account that isn't in any fund">Unassigned {formatMoney(unassigned, a.currency)} · sort out</GlassBtn>}
                       {!pots.length && <span className="faint">no funds</span>}
                     </span>
                     <span className="acc-actions">
-                      <button className="btn btn-sm" onClick={() => setSetBal(a)}>Set balance</button>
+                      <GlassBtn className="btn btn-sm" onClick={() => setSetBal(a)}>Set balance</GlassBtn>
                       <button className="btn btn-sm btn-ghost" onClick={() => setPotFor(a)}>+ Fund</button>
                       <button className="btn btn-sm btn-ghost" onClick={() => setEdit(a)}>Edit</button>
                     </span>

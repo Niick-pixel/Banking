@@ -47,7 +47,7 @@ export default function Pots() {
   return (
     <div className="fit">
       <PageHeader title="Funds" sub="Money set aside inside your accounts, by whose it is. Fully automatic from your movements.">
-        <button className="btn" onClick={() => setMove(true)}>Move between funds</button>
+        <GlassBtn className="btn" onClick={() => setMove(true)}>Move between funds</GlassBtn>
       </PageHeader>
       <RepairBanner />
 

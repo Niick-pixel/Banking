@@ -55,7 +55,7 @@ export default function Categories({ embedded }: { embedded?: boolean } = {}) {
             <Glass key={g} strong pad={18} style={{ display: 'grid', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <h2 style={{ margin: 0, fontSize: 16 }}>{GROUP_LABEL[g]} <span className="muted small">· {cats.filter((c) => !c.archived).length}</span></h2>
-                <button className="btn btn-sm" onClick={() => setAdding(g)}>+ Add to {GROUP_LABEL[g].toLowerCase()}</button>
+                <GlassBtn className="btn btn-sm" onClick={() => setAdding(g)}>+ Add to {GROUP_LABEL[g].toLowerCase()}</GlassBtn>
               </div>
               <div className="cat-row cat-head" aria-hidden><span>Name</span><span>Group</span><span>{BUDGET_WORD[g]}</span><span>This month</span><span /></div>
               {cats.map((c) => {

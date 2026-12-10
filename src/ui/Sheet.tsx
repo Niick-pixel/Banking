@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { reducedMotion, SPRING } from '../design/motion';
+import { GlassBtn } from '../design/liquid';
 
 /**
  * A dialog window. Fixed width (narrow 560 / wide 960), a header line (title, a faint step
@@ -67,7 +68,7 @@ export function Toast({ message, action, onAction, onDone }: { message: string; 
   return (
     <div className="glass glass-strong toast" role="status">
       <span>{message}</span>
-      {action && <button className="btn btn-sm" onClick={() => { onAction?.(); onDone(); }}>{action}</button>}
+      {action && <GlassBtn className="btn btn-sm" onClick={() => { onAction?.(); onDone(); }}>{action}</GlassBtn>}
     </div>
   );
 }
