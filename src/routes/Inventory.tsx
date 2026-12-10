@@ -154,8 +154,8 @@ export default function Inventory({ view = 'products' }: { view?: 'products' | '
         <Glass pad={14}><span className="stat-label">Sales this month</span><b className="stat-value money" style={{ color: 'var(--income)' }}>{crc(mRev)}</b><span className="small faint">{monthSales.reduce((s, r) => s + r.qty, 0)} units · profit {crc(mProfit)}</span></Glass>
         <Glass pad={14}><span className="stat-label">Margins <InfoTip text="Minimum and maximum margin. They set each product's lowest and highest sensible price: cost ÷ (1 − margin). Margin % turns red below the minimum and amber above the maximum." /></span>
           <span className="inv-margins">
-            <label>Min <input className="input" inputMode="decimal" aria-label="Minimum margin %" defaultValue={Math.round(margins.min * 100)} onBlur={(e) => { const v = Number(e.target.value) / 100; if (v >= 0 && v < 1) void setMargins({ ...margins, min: v }); }} />%</label>
-            <label>Max <input className="input" inputMode="decimal" aria-label="Maximum margin %" defaultValue={Math.round(margins.max * 100)} onBlur={(e) => { const v = Number(e.target.value) / 100; if (v >= 0 && v < 1) void setMargins({ ...margins, max: v }); }} />%</label>
+            <label>Min <input key={`min${margins.min}`} className="input" inputMode="decimal" aria-label="Minimum margin %" defaultValue={Math.round(margins.min * 100)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = Number(e.target.value.replace(',', '.')) / 100; if (Number.isFinite(v) && v >= 0 && v < 1 && v !== margins.min) void setMargins({ ...margins, min: v }); }} />%</label>
+            <label>Max <input key={`max${margins.max}`} className="input" inputMode="decimal" aria-label="Maximum margin %" defaultValue={Math.round(margins.max * 100)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { const v = Number(e.target.value.replace(',', '.')) / 100; if (Number.isFinite(v) && v >= 0 && v < 1 && v !== margins.max) void setMargins({ ...margins, max: v }); }} />%</label>
           </span>
         </Glass>
       </div>

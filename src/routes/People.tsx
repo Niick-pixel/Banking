@@ -2,13 +2,13 @@
  * Her money: one clear number per person you owe, the full history behind it, and the three things that
  * change it. Never spending, never income (rule book type "person").
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLedger } from '../app/data';
 import { useQuickAdd } from '../app/QuickAdd';
 import { Glass, Money, Pill } from '../design/components';
 import { InfoTip } from '../design/components/InfoTip';
-import { PageHeader, Empty } from '../ui/Sheet';
+import { PageHeader, Empty, Sheet } from '../ui/Sheet';
 import { peopleSummary, type PersonSummary } from '../domain/people';
 import type { Transaction } from '../domain/schemas';
 import { formatDateCR } from '../lib/dates';
@@ -17,7 +17,7 @@ import { formatMoney } from '../lib/money';
 interface HistoryRow { tx: Transaction; what: string; owedChange: number; asideChange: number; owedAfter: number; asideAfter: number }
 
 /** Every movement that changed what you owe her or what's set aside for her, oldest first, with running totals. */
-function history(p: PersonSummary, txs: Transaction[]): HistoryRow[] {
+export function history(p: PersonSummary, txs: Transaction[]): HistoryRow[] {
   const fund = p.debt.fundPotId;
   const rel = txs.filter((t) => ((t.kind === 'debt_payment' || t.kind === 'debt_draw') && t.debtId === p.debt.id)
     || (fund && (('from' in t && t.from.potId === fund) || ('to' in t && t.to.potId === fund))))
@@ -64,7 +64,7 @@ export default function People() {
   );
 }
 
-function PersonCard({ p, rows, qa, fundName }: { p: PersonSummary; rows: HistoryRow[]; qa: ReturnType<typeof useQuickAdd>; fundName?: string }) {
+export function PersonCard({ p, rows, qa, fundName }: { p: PersonSummary; rows: HistoryRow[]; qa: ReturnType<typeof useQuickAdd>; fundName?: string }) {
   const l = useLedger();
   const fund = p.debt.fundPotId ? l.pot.get(p.debt.fundPotId) : undefined;
   return (
@@ -106,6 +106,70 @@ function PersonCard({ p, rows, qa, fundName }: { p: PersonSummary; rows: History
         )}
         {rows.length > 0 && rows[0]!.owedAfter !== p.owed && <p className="small" style={{ color: 'var(--debt)' }}>The history adds up to {formatMoney(rows[0]!.owedAfter, 'CRC')}; the {formatMoney(Math.abs(rows[0]!.owedAfter - p.owed), 'CRC')} difference comes from balance corrections or interest on the debt (Debts & cards).</p>}
       </div>
+    </Glass>
+  );
+}
+
+/**
+ * Her money inside Debts & cards: the number, how far along you are, the last movements and the
+ * actions, filling the "Money I owe" column. "Full history" (or a click on the card) opens the
+ * whole story in a window.
+ */
+export function PersonInline({ p, onEdit, onDelete }: { p: PersonSummary; onEdit: () => void; onDelete: () => void }) {
+  const l = useLedger();
+  const qa = useQuickAdd();
+  const [open, setOpen] = useState(false);
+  const rows = useMemo(() => history(p, l.transactions), [p, l.transactions]);
+  const fund = p.debt.fundPotId ? l.pot.get(p.debt.fundPotId) : undefined;
+  const total = p.debt.originalAmount + p.received;
+  const paidShare = total ? Math.min(1, p.paid / total) : 0;
+  const asideShare = total ? Math.min(1 - paidShare, p.setAside / total) : 0;
+  const lastPaid = rows.find((r) => r.tx.kind === 'debt_payment');
+  return (
+    <Glass strong pad={18} className="person-inline">
+      <button type="button" className="person-inline-head" onClick={() => setOpen(true)} aria-label={`Open everything about ${p.name}`}>
+        <span>
+          <span className="small muted">Still to pay {p.name}</span>
+          <Money amount={p.stillToPay} size={30} weight={780} tone="debt" />
+          <span className="small muted">You owe {formatMoney(p.owed, 'CRC')}{p.setAside > 0 && <> · {formatMoney(p.setAside, 'CRC')} set aside{fund ? ` in ${fund.name}` : ''}</>}</span>
+        </span>
+        <span className="small faint">Open ›</span>
+      </button>
+      <div className="person-progress" role="img" aria-label={`${Math.round(paidShare * 100)}% paid back, ${Math.round(asideShare * 100)}% set aside`}>
+        <span className="paid" style={{ width: `${paidShare * 100}%` }} />
+        <span className="aside" style={{ width: `${asideShare * 100}%` }} />
+      </div>
+      <div className="person-legend small"><span><i className="paid" />Paid back {formatMoney(p.paid, 'CRC')}</span>{p.setAside > 0 && <span><i className="aside" />Set aside {formatMoney(p.setAside, 'CRC')}</span>}<span><i />Left {formatMoney(p.stillToPay, 'CRC')}</span></div>
+      <dl className="person-stats">
+        <div><dt>Started at</dt><dd className="money">{formatMoney(p.debt.originalAmount, 'CRC')}</dd></div>
+        <div><dt>She gave me since</dt><dd className="money">+{formatMoney(p.received, 'CRC')}</dd></div>
+        <div><dt>Interest</dt><dd>{p.debt.annualRateBps ? `${(p.debt.annualRateBps / 100).toFixed(1)}% a year` : 'none'}</dd></div>
+        <div><dt>Last payment</dt><dd>{lastPaid ? formatDateCR(lastPaid.tx.date) : '—'}</dd></div>
+      </dl>
+      <div className="person-actions">
+        <button className="btn btn-primary btn-sm" onClick={() => qa.open(undefined, 'person', undefined, { personDir: 'paid', debtId: p.debt.id })}>I paid her back</button>
+        <button className="btn btn-sm" onClick={() => qa.open(undefined, 'person', undefined, { personDir: 'gave', debtId: p.debt.id })}>She gave me money</button>
+        {fund && <button className="btn btn-sm" onClick={() => qa.open(undefined, 'savings')}>Set aside for her</button>}
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
+          <button className="btn btn-sm btn-ghost" onClick={onEdit}>Edit</button>
+          <button className="btn btn-sm btn-ghost" onClick={onDelete}>Delete</button>
+        </span>
+      </div>
+      <div className="person-recent">
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}><b>Latest</b><span className="small faint">tap one to edit it</span>
+          {rows.length > 5 && <button className="btn btn-sm btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => setOpen(true)}>Full history ({rows.length})</button>}</div>
+        {rows.length === 0 ? <p className="small muted" style={{ margin: 0 }}>Nothing logged yet.</p> : rows.slice(0, 5).map((r) => (
+          <button key={r.tx.id} type="button" className="person-row" onClick={() => qa.open(r.tx)}>
+            <span className="small faint">{formatDateCR(r.tx.date).slice(0, 5)}</span>
+            <span className="nm">{r.what}{r.tx.description && <span className="small faint"> · {r.tx.description}</span>}</span>
+            {r.owedChange ? <b className="money" style={{ color: r.owedChange > 0 ? 'var(--expense)' : 'var(--income)' }}>{r.owedChange > 0 ? '+' : '−'}{formatMoney(Math.abs(r.owedChange), 'CRC')}</b>
+              : <span className="small money">{r.asideChange > 0 ? '+' : '−'}{formatMoney(Math.abs(r.asideChange), 'CRC')} aside</span>}
+          </button>
+        ))}
+      </div>
+      <Sheet open={open} onClose={() => setOpen(false)} wide title={`Money I owe ${p.name}`} caption="never spending, never income">
+        <PersonCard p={p} rows={rows} qa={qa} fundName={fund?.name} />
+      </Sheet>
     </Glass>
   );
 }

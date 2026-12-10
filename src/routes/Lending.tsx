@@ -51,6 +51,18 @@ export function LendingPanel({ compact }: { compact?: boolean } = {}) {
         <b className="money" style={{ fontSize: compact ? 18 : 26, color: 'var(--income)' }}>{crc(total)}</b>
         {people.length > 0 && <span className="small muted">by {people.length} {people.length === 1 ? 'person' : 'people'}{overdue.length ? <> · <span style={{ color: 'var(--expense)' }}>{overdue.length} overdue</span></> : ''}</span>}
       </div>
+      {compact && rows.length > 0 && (() => {
+        const lent = rows.reduce((s0, r) => s0 + r.lent, 0), repaid = rows.reduce((s0, r) => s0 + r.repaid, 0);
+        const oldest = open.map((r) => r.lending.lentOn).sort()[0];
+        return (
+          <dl className="lend-stats">
+            <div><dt>Lent in total</dt><dd className="money">{crc(lent)}</dd></div>
+            <div><dt>Paid back</dt><dd className="money" style={{ color: 'var(--income)' }}>{crc(repaid)}</dd></div>
+            <div><dt>Open loans</dt><dd>{open.length}{closed.length ? <span className="small faint"> · {closed.length} closed</span> : null}</dd></div>
+            <div><dt>Waiting since</dt><dd>{oldest ? formatDateCR(oldest) : '—'}</dd></div>
+          </dl>
+        );
+      })()}
       {people.length > 1 && (
         <div className="lend-people">{people.map((p) => <button key={p.person} type="button" className="lend-chip" onClick={() => setSheet({ kind: 'lend', person: p.person })} title={`Lend ${p.person} more`}><b>{p.person}</b> <span className="money">{crc(p.owed)}</span></button>)}</div>
       )}
