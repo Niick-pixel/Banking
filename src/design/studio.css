@@ -466,9 +466,11 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .month-totals a:hover { background: color-mix(in oklab, var(--accent) 10%, transparent); }
 a.num-link { color: inherit; text-decoration: none; border-bottom: 1px dashed color-mix(in oklab, var(--text) 30%, transparent); }
 a.num-link:hover { border-bottom-color: var(--accent); }
-.month-head-row { flex-wrap: wrap; }
-.month-head-row .month-head { flex: 0 1 auto; }
-.month-head-row .month-totals { padding: 0 16px 0 0; }
+/* One line per month: checkbox · title · totals (the totals wrap inside their own box on narrow windows). */
+.month-head-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; }
+.month-head-row .month-head { width: auto; flex-wrap: nowrap; white-space: nowrap; }
+.month-head-row .month-totals { padding: 6px 16px 6px 0; justify-content: flex-end; row-gap: 4px; }
+@media (max-width: 860px) { .month-head-row { grid-template-columns: auto minmax(0, 1fr); } .month-head-row .month-totals { grid-column: 1 / -1; margin-left: 0; width: auto; padding-left: 18px; justify-content: flex-start; } }
 .repair-banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 14px; flex: none; border-left: 3px solid var(--debt); }
 
 /* ── Reports (v0.26): the long view ─────────────────────────────── */
@@ -522,3 +524,29 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .rep-halves > span { display: flex; align-items: center; padding: 0 8px; white-space: nowrap; background: rgb(var(--accent) / .18); }
 .rep-halves > span:first-child { background: rgb(var(--accent)); color: var(--on-accent, #fff); }
 .rep-halves > span:last-child { flex: 1; justify-content: flex-end; }
+
+/* ── Debts & cards (v0.27): her money fills its column; a bigger lending strip ── */
+.person-inline { display: grid; gap: 14px; }
+.person-inline-head { display: flex; align-items: flex-start; gap: 12px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.person-inline-head > span:first-child { display: grid; gap: 2px; flex: 1; }
+.person-inline-head:hover .faint { color: var(--text); }
+.person-progress { display: flex; height: 12px; border-radius: 8px; overflow: hidden; background: color-mix(in oklab, var(--debt) 22%, transparent); }
+.person-progress > span { display: block; height: 100%; transform-origin: left; animation: ns-grow calc(.8s * var(--motion, 1)) var(--ease-out, ease) backwards; }
+.person-progress .paid, .person-legend i.paid { background: var(--income); }
+.person-progress .aside, .person-legend i.aside { background: var(--savings); }
+.person-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--text-2); }
+.person-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; background: color-mix(in oklab, var(--debt) 40%, transparent); }
+.person-inline .person-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.person-recent { display: grid; gap: 2px; }
+.person-row { display: flex; gap: 10px; align-items: baseline; padding: 7px 8px; border-radius: 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.person-row:hover { background: rgb(var(--accent) / .06); }
+.person-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.debts-lent .lend-panel.compact { min-height: 190px; }
+.lend-panel.compact > .lend-rows-compact { max-height: 240px; grid-row: 1 / span 4; }
+.lend-panel.compact > .lend-stats { grid-column: 1; }
+.lend-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: 6px 0 0; }
+.lend-stats dt { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.lend-stats dd { margin: 0; font-weight: 650; }
+.lend-panel.compact { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); }
+.person-inline .person-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1400px) { .person-inline .person-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

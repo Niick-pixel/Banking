@@ -27,8 +27,9 @@ export function CardsWidget({ compact }: { compact?: boolean }) {
   if (!s.cards.length) {
     return (
       <Glass strong pad={18} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ flex: 1, minWidth: 240 }}><b>Credit cards</b> <span className="muted">· none yet. Add them in Balance check-in to see what you owe on all of them together.</span></span>
-        <Link className="btn btn-sm" to="/check-in">Add cards</Link>
+        <span style={{ flex: 1, minWidth: 240 }}><b>Credit cards</b> <span className="muted">· none yet. Add each card with what you owe on it today: purchases and payments keep it up to date from then on.</span></span>
+        <button className="btn btn-sm btn-primary" onClick={() => setEdit(newCard())}>+ Card</button>
+        <Sheet open={!!edit} onClose={() => setEdit(null)} title="New credit card">{edit && <EditCardForm card={edit} isNew onDone={() => setEdit(null)} />}</Sheet>
       </Glass>
     );
   }
@@ -41,7 +42,10 @@ export function CardsWidget({ compact }: { compact?: boolean }) {
           <div className="money" style={{ fontSize: compact ? 24 : 30, fontWeight: 780, color: 'var(--debt)' }}>{formatMoney(s.totalOwed, 'CRC')}</div>
           <div className="small muted">owed on {s.cards.length} card{s.cards.length > 1 ? 's' : ''}{s.utilization !== undefined ? ` · ${Math.round(s.utilization * 100)}% of limits used` : ''}</div>
         </div>
-        {s.nextDue && <Pill tone={s.nextDue.daysToDue! <= 3 ? 'expense' : 'debt'}>Next: {s.nextDue.account.name} {dueText(s.nextDue)}</Pill>}
+        <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {s.nextDue && <Pill tone={s.nextDue.daysToDue! <= 3 ? 'expense' : 'debt'}>Next: {s.nextDue.account.name} {dueText(s.nextDue)}</Pill>}
+          {!compact && <button className="btn btn-sm btn-primary" onClick={() => setEdit(newCard())}>+ Card</button>}
+        </span>
       </div>
       {!compact && <RepairBanner only={['card-spent']} />}
       <ul className="card-list">
@@ -70,7 +74,7 @@ export function CardsWidget({ compact }: { compact?: boolean }) {
       </ul>
       {!compact && <p className="small muted" style={{ margin: 0 }}>Keep these right with a <Link to="/check-in">balance check-in</Link> each quincena.{s.totalLimit === 0 ? ' Add each card\'s credit limit (Edit) to see how much of it you use: banks look at that, and under 30% is healthy.' : ''}</p>}
       <Sheet open={!!pay} onClose={() => setPay(null)} title={pay ? `Pay ${pay.account.name}` : ''}>{pay && <PayCardForm card={pay} onDone={() => setPay(null)} />}</Sheet>
-      <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit ? `Edit ${edit.name}` : ''}>{edit && <EditCardForm card={edit} onDone={() => setEdit(null)} />}</Sheet>
+      <Sheet open={!!edit} onClose={() => setEdit(null)} title={!edit ? '' : isDraft(edit) ? 'New credit card' : `Edit ${edit.name}`}>{edit && <EditCardForm card={edit} isNew={isDraft(edit)} onDone={() => setEdit(null)} />}</Sheet>
     </Glass>
   );
 }
@@ -105,8 +109,22 @@ function PayCardForm({ card, onDone }: { card: CardStatus; onDone: () => void })
   );
 }
 
-function EditCardForm({ card, onDone }: { card: Account; onDone: () => void }) {
+/** A card not saved yet (from "+ Card"). */
+const DRAFT = 'draft-card';
+const isDraft = (a: Account) => a.institution === DRAFT;
+function newCard(): Account {
+  const now = Date.now();
+  return { id: newId(), name: '', institution: DRAFT, type: 'credit_card', currency: 'CRC', openingBalance: 0, openingDate: todayISO(), isLiquid: false, archived: false, cardDueDay: 21, createdAt: now, updatedAt: now };
+}
+
+/**
+ * Edit a card, or add one (`isNew`). A new card starts with what you owe on it today; from then on
+ * purchases charged to it raise it and payments to it lower it, by themselves.
+ */
+function EditCardForm({ card, onDone, isNew }: { card: Account; onDone: () => void; isNew?: boolean }) {
+  const l = useLedger();
   const [a, setA] = useState(card);
+  const [owed, setOwed] = useState('');
   const [limit, setLimit] = useState(card.cardLimit ? String(card.cardLimit / 100) : '');
   const [rate, setRate] = useState(card.cardAnnualRateBps !== undefined ? String(card.cardAnnualRateBps / 100) : '');
   const [err, setErr] = useState('');
@@ -116,12 +134,24 @@ function EditCardForm({ card, onDone }: { card: Account; onDone: () => void }) {
     if (lim === null) return setErr("Can't read the limit");
     const r = rate.trim() ? Number(rate.replace(',', '.')) : undefined;
     if (r !== undefined && (Number.isNaN(r) || r < 0 || r > 200)) return setErr('The rate is a yearly percentage, e.g. 48');
+    if (isNew) {
+      if (!a.name.trim()) return setErr('Give the card a name, e.g. BAC Visa - 1234');
+      if (l.accounts.some((x) => x.name.trim().toLowerCase() === a.name.trim().toLowerCase())) return setErr('You already have an account with that name');
+      const o = owed.trim() ? parseAmountInput(owed, a.currency) : 0;
+      if (o === null) return setErr("Can't read what you owe");
+      await saveAccount({ ...a, name: a.name.trim(), institution: 'BAC Credomatic', openingBalance: -Math.abs(o), openingDate: todayISO(), cardLimit: lim ?? undefined, cardAnnualRateBps: r === undefined ? undefined : Math.round(r * 100) });
+      return onDone();
+    }
     await saveAccount({ ...a, cardLimit: lim ?? undefined, cardAnnualRateBps: r === undefined ? undefined : Math.round(r * 100) });
     onDone();
   }
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(); }} style={{ display: 'grid', gap: 12 }}>
-      <div className="field"><label htmlFor="ec-n">Name</label><input id="ec-n" data-autofocus className="input" value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} /></div>
+      <div className="field"><label htmlFor="ec-n">Name</label><input id="ec-n" data-autofocus className="input" value={a.name} placeholder="e.g. BAC Visa - 1234" onChange={(e) => setA({ ...a, name: e.target.value })} /></div>
+      {isNew && <div className="grid2">
+        <div className="field"><label htmlFor="ec-o">Owed on it today</label><input id="ec-o" className="input input-amount" inputMode="decimal" value={owed} onChange={(e) => setOwed(e.target.value)} placeholder="0 if it's paid off" /></div>
+        <div className="field"><label htmlFor="ec-c">Currency</label><select id="ec-c" className="input" value={a.currency} onChange={(e) => setA({ ...a, currency: e.target.value as Account['currency'] })}><option value="CRC">Colones</option><option value="USD">Dollars</option></select></div>
+      </div>}
       <div className="grid2">
         <div className="field"><label htmlFor="ec-l">Credit limit</label><input id="ec-l" className="input" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="optional, e.g. 500k" /></div>
         <div className="field"><label htmlFor="ec-r">Interest, % a year</label><input id="ec-r" className="input" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="optional, e.g. 48" /></div>
@@ -131,9 +161,10 @@ function EditCardForm({ card, onDone }: { card: Account; onDone: () => void }) {
         <div className="field"><label htmlFor="ec-d">Payment due on day</label><input id="ec-d" className="input" inputMode="numeric" value={a.cardDueDay ?? ''} onChange={(e) => setA({ ...a, cardDueDay: day(e.target.value) })} /></div>
       </div>
 <div className="field"><label htmlFor="ec-l4">Card ends in (4 digits)</label><input id="ec-l4" className="input" inputMode="numeric" maxLength={4} placeholder="e.g. 1234, to match BAC alerts" value={a.cardLast4 ?? ''} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setA({ ...a, cardLast4: v.length === 4 ? v : undefined }); }} /></div>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={a.archived} onChange={(e) => setA({ ...a, archived: e.target.checked })} /> Closed / archive this card</label>
+      {isNew ? <p className="small muted" style={{ margin: 0 }}>What you owe today counts as old debt (it was spent before the app). From now on, purchases you log on this card raise it and payments to it lower it by themselves.</p>
+        : <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={a.archived} onChange={(e) => setA({ ...a, archived: e.target.checked })} /> Closed / archive this card (it disappears from here; its history stays)</label>}
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">Save</button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-primary" type="submit">{isNew ? 'Add card' : 'Save'}</button></div>
     </form>
   );
 }

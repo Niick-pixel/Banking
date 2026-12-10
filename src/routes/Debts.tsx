@@ -1,9 +1,9 @@
 import { RepairBanner } from './RepairBanner';
-import { Link } from 'react-router-dom';
 import { peopleSummary } from '../domain/people';
 import { isPersonDebt } from '../domain/rules';
 import { useMemo, useState } from 'react';
 import { DebtHistory, LoanPictureCard } from './DebtMoney';
+import { PersonInline } from './People';
 import { useLedger } from '../app/data';
 import { Glass, Money, Pill } from '../design/components';
 import { PageHeader, Sheet } from '../ui/Sheet';
@@ -11,7 +11,7 @@ import { LendingPanel } from './Lending';
 import { CardsWidget, useCards } from './CardsWidget';
 import { InfoTip } from '../design/components/InfoTip';
 import { debtStatus } from '../domain/ledger';
-import { accelerate, amortize, debtServiceRatio, loanPicture, nextPaymentDate, payoffStrategy, scenarios, selfLoanProgress } from '../domain/debts';
+import { accelerate, amortize, debtServiceRatio, loanPicture, nextPaymentDate, scenarios, selfLoanProgress } from '../domain/debts';
 import { commitmentForMonth } from '../domain/installments';
 import { budgetFor } from '../domain/tracker';
 import { deleteDebt, deleteTransaction, newId, saveDebt, saveSelfLoan } from '../db/repo';
@@ -38,7 +38,6 @@ export default function Debts() {
   const today = todayISO();
   const avgIncome = useAvgIncome();
   const [sheet, setSheet] = useState<SheetState>(null);
-  const [budgetRaw, setBudgetRaw] = useState('');
 
   const cards = useCards();
   const people = peopleSummary(l.debts, l.transactions, l.pots, l.balances);
@@ -59,12 +58,6 @@ export default function Debts() {
   const pics = active.map((d) => { const f = d.fundPotId ? l.pot.get(d.fundPotId) : undefined; return loanPicture(d, l.transactions, f ? l.balances.get(f.accountId)?.pots.get(f.id) ?? 0 : 0, today); });
   const debtFreeBy = pics.every((p) => !p.never && (p.owed === 0 || p.payoffDate)) ? pics.map((p) => p.payoffDate).filter(Boolean).sort().at(-1) : undefined;
   const loans = selfLoanProgress(l.selfLoans ?? [], l.transactions, l.categories);
-  // Cards join the plan with their rate (if set) and an estimated minimum payment: 5% of the balance, at least ₡10,000.
-  const cardMin = (owed: number) => Math.min(owed, Math.max(Math.round(owed * 0.05), 1_000_000));
-  const cardDebts = cards.cards.filter((c) => c.owed > 0 && c.account.currency === 'CRC').map((c) => ({ id: c.account.id, balance: c.owed, annualRateBps: c.account.cardAnnualRateBps ?? 0, minPayment: cardMin(c.owed) }));
-  const strategyDebts = [...active.filter((d) => status.get(d.id)!.balance > 0).map((d) => ({ id: d.id, balance: status.get(d.id)!.balance, annualRateBps: d.annualRateBps, minPayment: d.plannedMonthlyPayment ?? 0 })), ...cardDebts];
-  const nameOf = (id: string) => l.debts.find((d) => d.id === id)?.creditor ?? l.account.get(id)?.name ?? '';
-  const stratBudget = parseAmountInput(budgetRaw, 'CRC') ?? planned + cardDebts.reduce((s, c) => s + c.minPayment, 0);
 
   return (
     <div className="fit">
@@ -88,19 +81,6 @@ export default function Debts() {
       <div className="debts-grid fill">
       <div className="scroll-box debts-col" tabIndex={0} aria-label="Credit cards">
         <CardsWidget />
-        {strategyDebts.length >= 2 && (
-          <Glass strong style={{ display: 'grid', gap: 12 }}>
-            <h2 style={{ margin: 0, fontSize: 18 }}>Several debts: which first?</h2>
-            <div className="field" style={{ maxWidth: 280 }}><label htmlFor="st-b">Total I can pay per month</label>
-              <input id="st-b" className="input" inputMode="decimal" placeholder={formatMoney(planned, 'CRC')} value={budgetRaw} onChange={(e) => setBudgetRaw(e.target.value)} /></div>
-            <table className="table"><thead><tr><th>Strategy</th><th>Pays first</th><th className="num">Months</th><th className="num">Total interest</th></tr></thead>
-              <tbody>{(['avalanche', 'snowball'] as const).map((k) => { const r = payoffStrategy(strategyDebts, stratBudget, k); return (
-                <tr key={k}><td>{k === 'avalanche' ? 'Avalanche (highest rate first)' : 'Snowball (smallest balance first)'}</td>
-                  <td>{nameOf(r.order[0] ?? '')}</td>
-                  <td className="num">{r.never ? 'never' : r.months}</td><td className="num">{r.never ? '—' : formatMoney(r.totalInterest, 'CRC')}</td></tr>); })}</tbody></table>
-            <p className="small muted" style={{ margin: 0 }}>Avalanche always costs the least interest. Snowball clears a debt sooner, which some people find motivating.{cardDebts.length ? ` Credit cards are included with an estimated minimum payment (5% of the balance, at least ₡10,000)${cards.cards.some((c) => c.owed > 0 && c.account.cardAnnualRateBps === undefined) ? '; add each card\'s interest rate (Edit on the card) for a real comparison' : ''}.` : ''}</p>
-          </Glass>
-        )}
       </div>
 
       <div className="scroll-box debts-col" tabIndex={0} aria-label="Money I owe">
@@ -109,19 +89,7 @@ export default function Debts() {
           <span className="money" style={{ marginLeft: 'auto', fontWeight: 700, color: 'var(--debt)' }}>{formatMoney(totalOwed, 'CRC')}</span>
           <button className="btn btn-sm btn-primary" onClick={() => setSheet({ kind: 'edit' })}>+ Debt</button>
         </div>
-        {people.map((p) => (
-          <Glass key={p.debt.id} pad={16} className="person-link-card">
-            <Link to="/people" className="person-link" style={{ display: 'flex', gap: 12, alignItems: 'center', textDecoration: 'none', color: 'inherit' }}>
-              <span style={{ flex: 1 }}><b>{p.name}</b><div className="small muted">You owe {formatMoney(p.owed, 'CRC')}{p.setAside ? ` · ${formatMoney(p.setAside, 'CRC')} set aside` : ''}</div></span>
-              <span style={{ textAlign: 'right' }}><span className="small muted">Still to pay</span><br /><Money amount={p.stillToPay} tone="debt" size={20} weight={750} /></span>
-              <span aria-hidden>›</span>
-            </Link>
-            <div className="debt-actions">
-              <button className="btn btn-sm btn-ghost" onClick={() => setSheet({ kind: 'edit', debt: p.debt })}>Edit</button>
-              <button className="btn btn-sm btn-ghost" onClick={() => setSheet({ kind: 'delete', debt: p.debt })}>Delete</button>
-            </div>
-          </Glass>
-        ))}
+        {people.map((p) => <PersonInline key={p.debt.id} p={p} onEdit={() => setSheet({ kind: 'edit', debt: p.debt })} onDelete={() => setSheet({ kind: 'delete', debt: p.debt })} />)}
         {active.map((d, i) => isPersonDebt(d) ? null : <DebtCard key={d.id} debt={d} payoff={payoffs[i] ?? null} avgIncome={avgIncome} onSheet={setSheet} />)}
         {active.length === 0 && <Glass><p className="muted" style={{ margin: 0 }}>You don't owe anyone. Use "+ Debt" to add a loan.</p></Glass>}
 
