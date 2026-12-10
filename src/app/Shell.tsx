@@ -27,22 +27,26 @@ import { NotificationBell } from './Notifications';
 import { FxCalc } from './FxCalc';
 import { SPRING, reducedMotion } from '../design/motion';
 import { readPersisted, writePersisted, usePersisted } from './persist';
-import { GlassBackdrop, GlassBtn, Lens, remeasureGlass, useBackdrop } from '../design/liquid';
+import { GlassBackdrop, GlassBtn, GlassPill, useBackdrop } from '../design/liquid';
+import { useGlassFx } from '../design/glassFx';
 
 /** Page content fades and rises in; the old page fades out first. */
 function AnimatedOutlet() {
   const loc = useLocation();
   const outlet = useOutlet();
-  const colour = useBackdrop();
-  const rm = reducedMotion() || colour; // colour glass: a fade only, so the glass is measured where the panels really are
-  useEffect(() => { if (!colour) return; const ts = [250, 700, 1600].map((ms) => setTimeout(remeasureGlass, ms)); return () => ts.forEach(clearTimeout); }, [loc.pathname, colour]);
+  const glass = useBackdrop();
+  const rm = reducedMotion();
+  // Glass blurs what is behind it, and a fading parent hides that (for a moment the panels would
+  // be see-through, then snap to frosted: the flicker). So with glass the page itself only slides;
+  // each panel fades in on its own (animations.css), and the old page leaves at once.
+  const enter = glass ? { y: 14 } : { opacity: 0, y: 16 };
   return (
     <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={loc.pathname} className="page-frame" {...(colour ? { "data-glass-skip": "" } : {})}
-        initial={rm ? { opacity: 0 } : { opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0, transition: rm ? { duration: 0.12 } : SPRING.base }}
-        exit={rm ? { opacity: 0 } : { opacity: 0, y: -10, transition: { duration: 0.16 } }}>
-        <div className="page-scroll" onScrollEnd={colour ? remeasureGlass : undefined}>{outlet}</div>
+      <motion.div key={loc.pathname} className="page-frame"
+        initial={rm ? (glass ? false : { opacity: 0 }) : enter}
+        animate={{ opacity: 1, y: 0, transition: rm ? { duration: 0.12 } : SPRING.soft }}
+        exit={glass || rm ? { opacity: glass ? 1 : 0, transition: { duration: glass ? 0 : 0.1 } } : { opacity: 0, y: -10, transition: { duration: 0.16 } }}>
+        <div className="page-scroll">{outlet}</div>
       </motion.div>
     </AnimatePresence>
   );
@@ -56,12 +60,11 @@ function SectionTabs() {
   const here = canonicalPath(loc.pathname);
   return (
     <nav className="section-tabs lens-row" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
-      <Lens value={s.pages.some((p) => p.to === here) ? here : null} />
       {s.pages.map((p) => {
         const active = here === p.to;
         return (
           <Link key={p.to} to={p.to} role="tab" aria-selected={active} className={`section-tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
-            {active && <span data-glass-highlight="" className="section-tab-pill" />}
+            {active && <GlassPill group={`tabs-${s.id}`} className="section-tab-pill" />}
             <span className="lens-label">{p.label}</span>
           </Link>
         );
@@ -74,13 +77,12 @@ function SectionTabs() {
 function TopSections({ currentId, badges, entry }: { currentId?: string; badges: Record<string, number>; entry: (s: (typeof SECTIONS)[number]) => string }) {
   return (
     <nav className="top-sections lens-row" role="tablist" aria-label="Main" data-tour="sidebar">
-      <Lens value={currentId ?? null} />
       {SECTIONS.map((s) => {
         const active = currentId === s.id;
         const n = badges[s.id] ?? 0;
         return (
-          <NavLink key={s.id} to={entry(s)} end role="tab" aria-selected={active} title={s.blurb} className={`top-section ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} data-tour={`nav-${s.id}`} data-glass-value={s.id}>
-            {active && <span data-glass-highlight="" className="section-tab-pill" />}
+          <NavLink key={s.id} to={entry(s)} end role="tab" aria-selected={active} title={s.blurb} className={`top-section ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} data-tour={`nav-${s.id}`}>
+            {active && <GlassPill group="top-sections" className="section-tab-pill" />}
             <span className="lens-label">{s.label}</span>
             {n > 0 && <span className="nav-badge" aria-label={`${n} need attention`}>{n}</span>}
           </NavLink>
@@ -146,8 +148,8 @@ export default function Shell() {
   const syncAttention = isTauri() ? (!status || status.phase === 'locked' || status.phase === 'error') : false;
   const syncText = !status ? 'Not saving to a folder' : status.phase === 'locked' ? 'Data file locked' : status.phase === 'error' ? 'Sync problem' : status.phase === 'syncing' || status.dirty ? 'Saving…' : `Saved ${ago(status.lastSyncedAt)}`;
 
-  const colour = useBackdrop();
-  const skip = colour ? { 'data-glass-skip': '' } : {};
+  const glass = useBackdrop();
+  useGlassFx(glass);
   const [layout, setLayout] = usePersisted<'sidebar' | 'top'>('pref.layout', 'sidebar');
   useEffect(() => { const on = (e: Event) => setLayout((e as CustomEvent<'sidebar' | 'top'>).detail); window.addEventListener('northstar:layout', on); return () => window.removeEventListener('northstar:layout', on); }, [setLayout]);
   const tools = (
@@ -162,10 +164,10 @@ export default function Shell() {
     <>
       <Aurora />
       <GlassDefs />
-      {colour && <GlassBackdrop />}
+      {glass && <GlassBackdrop />}
       <a href="#main" className="skip-link">Skip to content</a>
       <div className="shell" data-layout={layout}>
-        {layout === 'sidebar' && <nav {...skip} className="glass sidebar" aria-label="Main" data-tour="sidebar">
+        {layout === 'sidebar' && <nav className="glass sidebar" aria-label="Main" data-tour="sidebar">
           <Link to="/" className="brand">
             <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={30} height={30} />
             <span>Northstar<small className="brand-tag">Economy · Personal · CRC</small></span>
@@ -178,7 +180,7 @@ export default function Shell() {
               return (
                 <li key={s.id}>
                   <NavLink to={entry(s)} end title={s.blurb} className={`nav-item ${active ? 'active' : ''}`} data-tour={`nav-${s.id}`} aria-current={active ? 'page' : undefined}>
-                    {active && <motion.span layoutId="nav-pill" className="nav-pill" transition={SPRING.snappy} />}
+                    {active && <GlassPill group="nav" className="nav-pill" radius={12} />}
                     <Icon size={17} strokeWidth={1.9} aria-hidden style={{ position: 'relative' }} />
                     <span style={{ position: 'relative', display: 'grid' }}>{s.label}<small className="nav-blurb">{s.blurb}</small></span>
                     {n > 0 && <span className="nav-badge" aria-label={`${n} need attention`}>{n}</span>}
@@ -190,7 +192,7 @@ export default function Shell() {
           <SidebarAccounts syncText={syncText} syncDot={syncDot} />
           <div className="sidebar-bottom">
             <Link to="/settings" title={syncText} className={`nav-item ${inSettings ? 'active' : ''}`} data-tour="settings" aria-current={inSettings ? 'page' : undefined}>
-              {inSettings && <motion.span layoutId="nav-pill" className="nav-pill" transition={SPRING.snappy} />}
+              {inSettings && <GlassPill group="nav" className="nav-pill" radius={12} />}
               <SettingsIcon size={17} strokeWidth={1.9} aria-hidden style={{ position: 'relative' }} />
               <span style={{ position: 'relative', display: 'grid' }}>Settings</span>
               {syncAttention && <span className="sync-dot" style={{ background: syncDot }} title={syncText} role="img" aria-label={syncText} />}
@@ -207,7 +209,7 @@ export default function Shell() {
             </div>
           )}
           {layout === 'top' && (
-            <header {...skip} className="topnav">
+            <header className="topnav">
               <Link to="/" className="brand">
                 <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={26} height={26} />
                 <span>Northstar</span>
@@ -220,7 +222,7 @@ export default function Shell() {
               </Link>
             </header>
           )}
-          <div {...skip} className="topbar">
+          <div className="topbar">
             <button className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
               <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
             </button>

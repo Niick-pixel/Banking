@@ -33,7 +33,7 @@ import { reportText } from '../app/report';
 import { lastRepair } from '../db/repo';
 import { COACH_DEFAULTS } from '../coach/prefs';
 import type { CoachPrefs, WindfallTarget } from '../coach/types';
-import { GlassBtn, GlassSwitch, setBackdrop, useBackdrop } from '../design/liquid';
+import { GlassBtn, GlassSwitch, setBackdrop, setWallpaper, useBackdrop, useWallpaper, WALLPAPERS } from '../design/liquid';
 
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -169,10 +169,25 @@ function AppearancePanel() {
 /** Activity: two columns (spending | money moves) or one plain list. */
 function BackdropRow() {
   const on = useBackdrop();
+  const wall = useWallpaper();
   return (
-    <Row label="Background" hint="Colour glass: soft coloured shapes behind the app, and every panel becomes real frosted liquid glass whose rim bends the colour behind it. Plain: the calm grey page. Needs Animations on (not Off).">
-      <Segmented<'plain' | 'colour'> label="Background" value={on ? 'colour' : 'plain'} onChange={(v) => setBackdrop(v === 'colour')} options={[{ value: 'plain', label: 'Plain' }, { value: 'colour', label: 'Colour glass' }]} />
-    </Row>
+    <>
+      <Row label="Background" hint="Liquid glass: a soft wallpaper behind the app, and panels, bars and buttons become frosted glass whose rim bends the colour behind it. Plain: the calm grey page with solid cards.">
+        <Segmented<'plain' | 'glass'> label="Background" value={on ? 'glass' : 'plain'} onChange={(v) => setBackdrop(v === 'glass')} options={[{ value: 'glass', label: 'Liquid glass' }, { value: 'plain', label: 'Plain' }]} />
+      </Row>
+      {on && (
+        <Row label="Wallpaper" hint="What the glass looks through. Each has a day and a night version that follows Light and Dark.">
+          <div className="wall-picker" role="radiogroup" aria-label="Wallpaper">
+            {WALLPAPERS.map((w) => (
+              <button key={w.id} type="button" role="radio" aria-checked={wall === w.id} className={`wall-swatch ${wall === w.id ? 'on' : ''}`} onClick={() => setWallpaper(w.id)}>
+                <span className="wall-thumb" data-w={w.id} aria-hidden />
+                <span>{w.label}</span>
+              </button>
+            ))}
+          </div>
+        </Row>
+      )}
+    </>
   );
 }
 

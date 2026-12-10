@@ -7,6 +7,7 @@ import './design/themes.css';
 import '@fontsource-variable/plus-jakarta-sans';
 import './design/studio.css';
 import './design/animations.css';
+import './design/glass.css';
 import { ThemeProvider } from './app/theme';
 import Shell from './app/Shell';
 import { QuickAddProvider } from './app/QuickAdd';
