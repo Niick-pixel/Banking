@@ -176,11 +176,11 @@ function BackdropRow() {
         <Segmented<'plain' | 'glass'> label="Background" value={on ? 'glass' : 'plain'} onChange={(v) => setBackdrop(v === 'glass')} options={[{ value: 'glass', label: 'Liquid glass' }, { value: 'plain', label: 'Plain' }]} />
       </Row>
       {on && (
-        <Row label="Wallpaper" hint="What the glass looks through. Each has a day and a night version that follows Light and Dark.">
+        <Row label="Wallpaper" hint="What the glass looks through. Waves, Ribbons, Bubbles and Blocks have crisp shapes, so you can see the rims bend them; the others are soft light. Each has a day and a night version.">
           <div className="wall-picker" role="radiogroup" aria-label="Wallpaper">
             {WALLPAPERS.map((w) => (
               <button key={w.id} type="button" role="radio" aria-checked={wall === w.id} className={`wall-swatch ${wall === w.id ? 'on' : ''}`} onClick={() => setWallpaper(w.id)}>
-                <span className="wall-thumb" data-w={w.id} aria-hidden />
+                <span className="wall-thumb" aria-hidden><i className="wall-prev" data-w={w.id} /></span>
                 <span>{w.label}</span>
               </button>
             ))}

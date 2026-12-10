@@ -36,14 +36,13 @@ function AnimatedOutlet() {
   const outlet = useOutlet();
   const glass = useBackdrop();
   const rm = reducedMotion();
-  // Glass blurs what is behind it, and a fading parent hides that (for a moment the panels would
-  // be see-through, then snap to frosted: the flicker). So with glass the page itself only slides;
-  // each panel fades in on its own (animations.css), and the old page leaves at once.
-  const enter = glass ? { y: 14 } : { opacity: 0, y: 16 };
+  // Glass blurs what is behind it. Anything that moves or fades makes the GPU redo that blur on
+  // every frame (Budget dropped to ~8 fps), and a fading parent turns glass see-through for a
+  // moment. So with glass the panels stand still and only what is inside them comes in (glass.css).
   return (
     <AnimatePresence mode="wait" initial={false}>
       <motion.div key={loc.pathname} className="page-frame"
-        initial={rm ? (glass ? false : { opacity: 0 }) : enter}
+        initial={glass ? false : rm ? { opacity: 0 } : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0, transition: rm ? { duration: 0.12 } : SPRING.soft }}
         exit={glass || rm ? { opacity: glass ? 1 : 0, transition: { duration: glass ? 0 : 0.1 } } : { opacity: 0, y: -10, transition: { duration: 0.16 } }}>
         <div className="page-scroll">{outlet}</div>
