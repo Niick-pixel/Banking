@@ -33,7 +33,7 @@ import { reportText } from '../app/report';
 import { lastRepair } from '../db/repo';
 import { COACH_DEFAULTS } from '../coach/prefs';
 import type { CoachPrefs, WindfallTarget } from '../coach/types';
-import { GlassBtn, GlassSwitch } from '../design/liquid';
+import { GlassBtn, GlassSwitch, setBackdrop, useBackdrop } from '../design/liquid';
 
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -141,6 +141,7 @@ function AppearancePanel() {
           <Segmented<Appearance['width']> label="Content width" value={a.width} onChange={(width) => set({ width })} options={[{ value: 'full', label: 'Full' }, { value: 'wide', label: 'Wide' }, { value: 'centered', label: 'Centered' }]} />
         </Row>
         <LayoutRow />
+        <BackdropRow />
         <ActivityViewRow />
         <Row label="Density" hint="Compact fits more on screen.">
           <Segmented<Appearance['density']> label="Density" value={a.density} onChange={(density) => set({ density })} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} />
@@ -166,6 +167,15 @@ function AppearancePanel() {
 }
 
 /** Activity: two columns (spending | money moves) or one plain list. */
+function BackdropRow() {
+  const on = useBackdrop();
+  return (
+    <Row label="Background" hint="Colour glass: soft coloured shapes behind the app, and every panel becomes real frosted liquid glass whose rim bends the colour behind it. Plain: the calm grey page. Needs Animations on (not Off).">
+      <Segmented<'plain' | 'colour'> label="Background" value={on ? 'colour' : 'plain'} onChange={(v) => setBackdrop(v === 'colour')} options={[{ value: 'plain', label: 'Plain' }, { value: 'colour', label: 'Colour glass' }]} />
+    </Row>
+  );
+}
+
 function LayoutRow() {
   const [layout, setLayout] = usePersisted<'sidebar' | 'top'>('pref.layout', 'sidebar');
   const change = (v: 'sidebar' | 'top') => { setLayout(v); window.dispatchEvent(new CustomEvent('northstar:layout', { detail: v })); };

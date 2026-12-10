@@ -1,7 +1,8 @@
-import { Lens } from '../liquid';
+import { InGlass, Lens, useBackdrop } from '../liquid';
+import { GlassCard, type GlassCardProps } from '@/components/liquid-glass';
 import { animate, useMotionValue, useReducedMotion, motion } from 'motion/react';
 import { SPRING } from '../motion';
-import { useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { formatMoney, type Currency, type FormatOptions, type Minor } from '../../lib/money';
 
 export function Aurora() {
@@ -22,16 +23,19 @@ export function GlassDefs() {
 }
 
 type GlassProps = ComponentPropsWithoutRef<'div'> & { strong?: boolean; pad?: number; lens?: boolean };
-/** A panel. Plain on purpose: liquid glass is for the controls (tabs, buttons, switches); over our
- *  flat page glass panels showed nothing to bend, nested panels drew offset glass, and redrawing a
- *  picture of the page per panel made imports ~60× slower. */
-export function Glass({ strong, pad = 24, lens, className = '', style, ...rest }: GlassProps) {
+/** A panel. Plain by default: over our flat page there is nothing for glass to bend. With the
+ *  Colour glass background on (Settings → Appearance → Background) it is real frosted liquid glass,
+ *  except inside another glass panel or a window, so glass never sits on glass. */
+export function Glass({ strong, pad = 24, lens, className = '', style, children, ...rest }: GlassProps) {
+  const colour = useBackdrop();
+  const nested = useContext(InGlass);
+  const cls = `glass ${strong ? 'glass-strong' : ''} ${lens ? 'glass-lens' : ''} ${className}`;
+  const st = { padding: `calc(${pad}px * var(--d, 1))`, ...style };
+  if (!colour || nested) return <div className={cls} style={st} {...rest}>{children}</div>;
   return (
-    <div
-      className={`glass ${strong ? 'glass-strong' : ''} ${lens ? 'glass-lens' : ''} ${className}`}
-      style={{ padding: `calc(${pad}px * var(--d, 1))`, ...style }}
-      {...rest}
-    />
+    <InGlass.Provider value={true}>
+      <GlassCard className={`${cls} rounded-(--r-card) lg-panel`} style={st} {...(rest as Omit<GlassCardProps, 'children' | 'className'>)}>{children}</GlassCard>
+    </InGlass.Provider>
   );
 }
 

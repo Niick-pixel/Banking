@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { reducedMotion, SPRING } from '../design/motion';
-import { GlassBtn } from '../design/liquid';
+import { GlassBtn, InGlass } from '../design/liquid';
 
 /**
  * A dialog window. Fixed width (narrow 560 / wide 960), a header line (title, a faint step
@@ -53,7 +53,7 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
               <span className="sheet-actions">{actions}<button type="button" className="sheet-close" onClick={tryClose} aria-label="Close (Esc)"><X size={16} /></button></span>
             </div>
             {strip && <div className="sheet-strip">{strip}</div>}
-            <div className="sheet-body">{children}</div>
+            <div className="sheet-body"><InGlass.Provider value={true}>{children}</InGlass.Provider></div>
             {footer && <div className="sheet-foot">{footer}</div>}
           </motion.div>
         </div>

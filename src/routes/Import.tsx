@@ -11,7 +11,7 @@ import { formatMoney } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { getEngine } from '../sync';
 import type { ImportBatch } from '../domain/schemas';
-import { GlassBtn } from '../design/liquid';
+import { GlassBtn, InGlass } from '../design/liquid';
 
 type Step = 'pick' | 'review' | 'done';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -52,7 +52,7 @@ export default function Import() {
   const alreadyImported = l.batches.some((b) => b.status === 'committed' && b.kind === 'workbook');
 
   return (
-    <>
+    <InGlass.Provider value={true}>{/* Imports write hundreds of rows: panels stay plain here, so glass never redraws on every one. */}
       <PageHeader title="Import" sub="Bring in your Excel workbook. Every import is one batch you can undo." />
       <ol className="steps" aria-label="Import steps">
         {['Pick file', 'Review & map', 'Done'].map((s, i) => <li key={s} aria-current={['pick', 'review', 'done'][i] === step ? 'step' : undefined}>{s}</li>)}
@@ -174,6 +174,6 @@ export default function Import() {
           </Glass>
         </section>
       )}
-    </>
+    </InGlass.Provider>
   );
 }
