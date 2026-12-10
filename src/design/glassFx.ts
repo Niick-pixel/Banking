@@ -8,12 +8,18 @@
 // the GPU; browsers that cannot use SVG in backdrop-filter simply keep the blur.
 import { useEffect } from 'react';
 
-/** Surfaces that get refraction: panels, Home cards and tiles, and the top-bar section capsule. */
-const SURF = '.glass, .home-card, .h-tile, .top-sections';
-const SKIP = '.sidebar, .tabbar, .sheet, .toast';
+/** Surfaces that get refraction, and how frosted their middle is (px of blur). */
+const KINDS: [string, number][] = [
+  ['.btn, .search-pill, .section-tab, .ask-coach', 6],
+  ['.top-sections', 4],
+  ['.h-tile', 14],
+  ['.glass, .home-card', 16],
+];
+const SURF = KINDS.map(([q]) => q).join(', ');
+const SKIP = '.sidebar, .tabbar, .sheet, .toast, .btn-ghost, .section-tab.active';
 const NS = 'http://www.w3.org/2000/svg';
 const Q = 0.25; // the map is baked at a quarter of the size; the filter stretches it smoothly
-
+type Kind = 'rim' | 'lens';
 let svg: SVGSVGElement | null = null;
 const filters = new Map<string, { id: string; uses: number }>();
 const tracked = new Map<HTMLElement, string>();
@@ -22,8 +28,10 @@ let mo: MutationObserver | null = null;
 let scanTimer = 0;
 let seq = 0;
 
-/** A rounded rectangle's refraction map: R/G hold the x/y offset around 0.5. */
-function bake(w: number, h: number, r: number): { href: string; scale: number } | null {
+/** A rounded rectangle's refraction map. R/G: the x/y offset around 0.5. B: how much of the
+ *  sharp, bent picture shows (1 at the rim, 0 in the frosted middle).
+ *  'rim': only the edge bends. 'lens': the whole shape also magnifies what is under it. */
+function bake(w: number, h: number, r: number, kind: Kind): { href: string; scale: number } | null {
   const mw = Math.max(2, Math.ceil(w * Q));
   const mh = Math.max(2, Math.ceil(h * Q));
   const c = document.createElement('canvas');
@@ -32,14 +40,17 @@ function bake(w: number, h: number, r: number): { href: string; scale: number } 
   if (!ctx) return null;
   const hx = w / 2, hy = h / 2;
   const rr = Math.min(r, hx, hy);
-  const band = Math.min(30, Math.min(hx, hy) * 0.7); // how far in from the rim the bending reaches
-  const max = Math.max(3, Math.min(16, band * 0.55)); // strongest pull, at the very edge, in px
-  const img = ctx.createImageData(mw, mh);
+  const band = Math.min(34, Math.min(hx, hy) * 0.8); // how far in from the rim the bending reaches
+  const pull = Math.max(4, Math.min(22, band * 0.7)); // strongest pull, at the very edge, in px
+  const mag = kind === 'lens' ? 1 - 1 / 1.16 : 0; // lens: 16% magnification
+  const n = mw * mh;
+  const ox = new Float32Array(n), oy = new Float32Array(n), wt = new Float32Array(n);
+  let max = 1;
   for (let y = 0; y < mh; y++) {
     for (let x = 0; x < mw; x++) {
       const px = (x + 0.5) / Q - hx;
       const py = (y + 0.5) / Q - hy;
-      // Signed distance to the rounded rectangle and its outward normal.
+      // Distance in from the rounded rectangle's edge, and its outward normal.
       const qx = Math.abs(px) - (hx - rr);
       const qy = Math.abs(py) - (hy - rr);
       let nx = 0, ny = 0, inside: number;
@@ -49,33 +60,53 @@ function bake(w: number, h: number, r: number): { href: string; scale: number } 
         inside = rr - len;
       } else if (qx > qy) { nx = Math.sign(px); inside = rr - qx; } else { ny = Math.sign(py); inside = rr - qy; }
       const t = Math.min(Math.max(1 - inside / band, 0), 1);
-      const k = max * t * t * t; // a convex rim: gentle inside, strong at the edge
-      const i = (y * mw + x) * 4;
-      img.data[i] = Math.round(128 + (nx * k / max) * 127);
-      img.data[i + 1] = Math.round(128 + (ny * k / max) * 127);
-      img.data[i + 2] = 128;
-      img.data[i + 3] = 255;
+      const k = pull * t * t * t; // a convex rim: gentle inside, strong at the edge
+      const i = y * mw + x;
+      ox[i] = nx * k - px * mag;
+      oy[i] = ny * k - py * mag;
+      wt[i] = kind === 'lens' ? 1 : Math.min(1, t * 1.6);
+      max = Math.max(max, Math.abs(ox[i]!), Math.abs(oy[i]!));
     }
+  }
+  const img = ctx.createImageData(mw, mh);
+  for (let i = 0; i < n; i++) {
+    img.data[i * 4] = Math.round(128 + (ox[i]! / max) * 127);
+    img.data[i * 4 + 1] = Math.round(128 + (oy[i]! / max) * 127);
+    img.data[i * 4 + 2] = Math.round(wt[i]! * 255);
+    img.data[i * 4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
   return { href: c.toDataURL(), scale: max * 2 };
 }
 
-function filterFor(w: number, h: number, r: number): string | null {
-  const key = `${w}x${h}r${r}`;
+const set = (el: Element, attrs: Record<string, string>) => { for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); return el; };
+
+function filterFor(w: number, h: number, r: number, kind: Kind, blur: number): string | null {
+  const key = `${kind}${blur}-${w}x${h}r${r}`;
   const hit = filters.get(key);
   if (hit) { hit.uses++; return key; }
-  const map = bake(w, h, r);
+  const map = bake(w, h, r, kind);
   if (!map || !svg) return null;
   const id = `lgr${++seq}`;
-  const f = document.createElementNS(NS, 'filter');
-  for (const [k, v] of Object.entries({ id, x: '0', y: '0', width: String(w), height: String(h), filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-  const im = document.createElementNS(NS, 'feImage');
-  for (const [k, v] of Object.entries({ href: map.href, x: '0', y: '0', width: String(w), height: String(h), preserveAspectRatio: 'none', result: 'map' })) im.setAttribute(k, v);
-  const dm = document.createElementNS(NS, 'feDisplacementMap');
-  for (const [k, v] of Object.entries({ in: 'SourceGraphic', in2: 'map', scale: map.scale.toFixed(1), xChannelSelector: 'R', yChannelSelector: 'G' })) dm.setAttribute(k, v);
-  f.append(im, dm);
-  svg.append(f);
+  const f = set(document.createElementNS(NS, 'filter'), { id, x: '0', y: '0', width: String(w), height: String(h), filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
+  const el = (tag: string, attrs: Record<string, string>) => f.appendChild(set(document.createElementNS(NS, tag), attrs));
+  el('feImage', { href: map.href, x: '0', y: '0', width: String(w), height: String(h), preserveAspectRatio: 'none', result: 'map' });
+  // The rim: the page behind, bent, and only lightly softened, so its shapes stay readable.
+  el('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: map.scale.toFixed(1), xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' });
+  if (kind === 'lens') return finish(f, key, id);
+  el('feGaussianBlur', { in: 'bent', stdDeviation: '1.2', edgeMode: 'duplicate', result: 'bentSoft' });
+  // The middle: frosted.
+  el('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: String(blur), edgeMode: 'duplicate', result: 'frost' });
+  // Blue channel of the map = how much rim shows.
+  el('feColorMatrix', { in: 'map', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0', result: 'edge' });
+  el('feComposite', { in: 'bentSoft', in2: 'edge', operator: 'in', result: 'rim' });
+  const m = el('feMerge', {});
+  m.appendChild(set(document.createElementNS(NS, 'feMergeNode'), { in: 'frost' }));
+  m.appendChild(set(document.createElementNS(NS, 'feMergeNode'), { in: 'rim' }));
+  return finish(f, key, id);
+}
+function finish(f: Element, key: string, id: string) {
+  svg!.append(f);
   filters.set(key, { id, uses: 1 });
   return key;
 }
@@ -88,18 +119,31 @@ function release(key: string | undefined) {
   svg?.querySelector(`#${f.id}`)?.remove();
 }
 
+const kindOf = new WeakMap<HTMLElement, { kind: Kind; blur: number }>();
+
 function apply(el: HTMLElement) {
   const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
   const old = tracked.get(el);
-  if (w < 24 || h < 20) { release(old); tracked.set(el, ''); el.style.removeProperty('--lg-refract'); return; }
+  if (w < 16 || h < 16) { release(old); tracked.set(el, ''); el.style.removeProperty('--lg-refract'); return; }
   const r = Math.round(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
-  const key = `${w}x${h}r${r}`;
+  const { kind, blur } = kindOf.get(el) ?? { kind: 'rim' as Kind, blur: 16 };
+  const key = `${kind}${blur}-${w}x${h}r${r}`;
   if (key === old) return;
-  const made = filterFor(w, h, r);
+  const made = filterFor(w, h, r, kind, blur);
   release(old);
   tracked.set(el, made ?? '');
   const f = made ? filters.get(made) : undefined;
   if (f) el.style.setProperty('--lg-refract', `url(#${f.id})`); else el.style.removeProperty('--lg-refract');
+}
+
+/** Glass that must bend at once (the selection pill, which glides as soon as it appears). */
+export function refractNow(el: HTMLElement | null, kind: Kind = 'lens', blur = 0) {
+  if (!el) return;
+  if (!ro) start();
+  if (!ro) return;
+  kindOf.set(el, { kind, blur });
+  if (!tracked.has(el)) { tracked.set(el, ''); ro.observe(el); }
+  apply(el);
 }
 
 function scan() {
@@ -109,7 +153,9 @@ function scan() {
   }
   document.querySelectorAll<HTMLElement>(SURF).forEach((el) => {
     if (tracked.has(el) || el.closest(SKIP)) return;
-    if (el.parentElement?.closest(SURF)) return; // glass inside glass is flat: no refraction
+    if (el.parentElement?.closest('.glass, .home-card, .h-tile')) return; // glass inside glass is flat: no refraction
+    const k = KINDS.find(([q]) => el.matches(q));
+    kindOf.set(el, { kind: 'rim', blur: k ? k[1] : 16 });
     tracked.set(el, '');
     ro?.observe(el);
   });

@@ -1,10 +1,11 @@
 // Northstar's bridge to Liquid Glass UI (src/components/liquid-glass, MIT, copied verbatim).
 // The kit draws the switches and the slide that confirms a deletion. Panels, bars, buttons and the
 // travelling selection pills are CSS glass (glass.css + glassFx.ts): cheap, and drawn by the GPU.
-import { forwardRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useLayoutEffect, useRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { motion, type Transition } from 'motion/react';
 import { GlassSlideToConfirm, setGlassTempo } from '@/components/liquid-glass';
 import { SPRINGS } from '@/components/liquid-glass/engine';
+import { refractNow } from './glassFx';
 import { Switch as KitSwitch } from '@/components/liquid-glass/controls/Switch';
 import type { MotionPref } from '@/app/theme';
 
@@ -54,12 +55,20 @@ export const GlassBtn = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLB
 );
 
 /** The selected option's highlight. All pills of one row share a `group`, so when the selection
- *  changes the pill glides (and stretches) from the old option to the new one instead of jumping. */
+ *  changes the pill glides (and stretches) from the old option to the new one instead of jumping.
+ *  With Liquid glass it is a clear lens over the label: it magnifies and bends what it passes. */
 export function GlassPill({ group, className, radius = 999 }: { group: string; className: string; radius?: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const glass = useBackdrop();
+  useLayoutEffect(() => { if (glass) refractNow(ref.current, 'lens'); }, [glass]);
   const t: Transition = document.documentElement.getAttribute('data-motion') === 'off' ? { duration: 0 }
     : appMotion === 'quick' ? { type: 'spring', stiffness: 520, damping: 34 }
     : { type: 'spring', stiffness: 260, damping: 30, mass: 0.9 };
-  return <motion.span layoutId={`pill-${group}`} className={className} style={{ borderRadius: radius }} transition={t} aria-hidden />;
+  // While it travels it rises above the labels and magnifies them (the lens); at rest it sits
+  // behind the label, so the text stays sharp.
+  const moving = (on: boolean) => { if (ref.current) { if (on) ref.current.dataset.moving = ''; else delete ref.current.dataset.moving; } };
+  return <motion.span ref={ref} layoutId={`pill-${group}`} className={className} style={{ borderRadius: radius }} transition={t} aria-hidden
+    onLayoutAnimationStart={() => moving(true)} onLayoutAnimationComplete={() => moving(false)} />;
 }
 
 /** An on/off setting. The kit's switch wants a real colour, not a CSS variable, so we read the accent. */
@@ -85,6 +94,10 @@ export function SlideToConfirm({ children, onConfirm, successLabel = 'Done' }: {
 const BACKDROP_KEY = 'aufwind.ui.pref.backdrop';
 const WALL_KEY = 'aufwind.ui.pref.wallpaper';
 export const WALLPAPERS = [
+  { id: 'waves', label: 'Waves' },
+  { id: 'ribbons', label: 'Ribbons' },
+  { id: 'bubbles', label: 'Bubbles' },
+  { id: 'blocks', label: 'Blocks' },
   { id: 'aurora', label: 'Aurora' },
   { id: 'peach', label: 'Peach' },
   { id: 'lagoon', label: 'Lagoon' },
@@ -94,7 +107,7 @@ export const WALLPAPERS = [
 export type Wallpaper = (typeof WALLPAPERS)[number]['id'];
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 let backdropOn = read(BACKDROP_KEY) !== '"plain"';
-let wallpaper: Wallpaper = (WALLPAPERS.find((w) => `"${w.id}"` === read(WALL_KEY))?.id) ?? 'aurora';
+let wallpaper: Wallpaper = (WALLPAPERS.find((w) => `"${w.id}"` === read(WALL_KEY))?.id) ?? 'waves';
 const backdropSubs = new Set<() => void>();
 const mark = () => {
   if (typeof document === 'undefined') return;
@@ -117,7 +130,7 @@ export function setWallpaper(w: Wallpaper) {
 }
 /** True while the liquid glass background is on. */
 export const useBackdrop = (): boolean => useSyncExternalStore(sub, () => backdropOn, () => false);
-export const useWallpaper = (): Wallpaper => useSyncExternalStore(sub, () => wallpaper, () => 'aurora');
+export const useWallpaper = (): Wallpaper => useSyncExternalStore(sub, () => wallpaper, () => 'waves');
 
 /** The wallpaper behind everything (its colours live in glass.css, per wallpaper and theme). */
 export function GlassBackdrop() {
