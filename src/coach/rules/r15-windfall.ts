@@ -9,10 +9,10 @@ export const R15 = rule({
   defaults: { multiple: 1.5, lookbackDays: 21 }, labels: { multiple: '× normal extra income', lookbackDays: 'Look back (days)' },
   evaluate(ctx, p) {
     const prior = [1, 2, 3, 4, 5, 6].map((k) => shiftMonth(ctx.month, -k));
-    const extraByMonth = prior.map((mk) => ctx.past.filter((t) => t.kind === 'income' && t.date.startsWith(mk) && !ctx.isSalaryCategory(ctx.cat.get(t.categoryId))).reduce((s, t) => s + (t.kind === 'income' ? t.amount : 0), 0)).filter((x) => x > 0);
+    const extraByMonth = prior.map((mk) => ctx.past.filter((t) => t.kind === 'income' && !t.tags.includes('refund') && t.date.startsWith(mk) && !ctx.isSalaryCategory(ctx.cat.get(t.categoryId))).reduce((s, t) => s + (t.kind === 'income' ? t.amount : 0), 0)).filter((x) => x > 0);
     const normal = median(extraByMonth);
     const from = addDays(ctx.today, -p.lookbackDays);
-    return ctx.past.filter((t) => t.kind === 'income' && t.date > from && !t.tags.includes('migrated-summary') && !ctx.isSalaryCategory(ctx.cat.get(t.categoryId))).flatMap((t) => {
+    return ctx.past.filter((t) => t.kind === 'income' && t.date > from && !t.tags.includes('migrated-summary') && !t.tags.includes('refund') && !ctx.isSalaryCategory(ctx.cat.get(t.categoryId))).flatMap((t) => {
       if (t.kind !== 'income') return [];
       const named = WINDFALL_RE.test(`${ctx.cat.get(t.categoryId)?.name} ${t.description}`);
       if (!named && t.amount <= normal * p.multiple) return [];
