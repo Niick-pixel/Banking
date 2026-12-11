@@ -259,12 +259,15 @@
   0%, 100% { box-shadow: 0 0 0 1px rgb(var(--need) / .55), 0 0 10px 1px rgb(var(--need) / .32), inset 0 1px 0 rgb(255 255 255 / .6); }
   50% { box-shadow: 0 0 0 1px rgb(var(--need) / .75), 0 0 18px 3px rgb(var(--need) / .45), inset 0 1px 0 rgb(255 255 255 / .6); }
 }
-.qa-need :is(.chipopt:not(.on), .segmented > button:not([aria-checked="true"]), input, .input) {
+/* One glow per question: the rounded tray that holds the options (or the field) lights up as a single pill outline. */
+.qa-need :is(.segmented, input:not([type="checkbox"]), .input) {
   animation: need-glow calc(2.4s * var(--motion, 1)) ease-in-out infinite;
-  border-color: rgb(var(--need) / .6);
+  border-color: rgb(var(--need) / .6) !important;
 }
+.qa-need .segmented .chipopt, .qa-need .segmented > button { animation: none; box-shadow: none; }
+.field.qa-need .segmented { animation: none; box-shadow: none; border-color: var(--glass-stroke) !important; }
 .qa-need .chipgroup-tray, .qa-need.segmented { overflow: visible; }
-[data-motion="off"] .qa-need :is(.chipopt, .segmented > button, input, .input) { animation: none; box-shadow: 0 0 0 1px rgb(var(--need) / .7), 0 0 12px 2px rgb(var(--need) / .38); }
+[data-motion="off"] .qa-need :is(.segmented, input:not([type="checkbox"]), .input) { animation: none; box-shadow: 0 0 0 1px rgb(var(--need) / .7), 0 0 12px 2px rgb(var(--need) / .38); }
 
 /* ── Page and tab changes (View Transitions): the old screen fades away over the new, live one. ── */
 @keyframes vt-out { to { opacity: 0; } }
