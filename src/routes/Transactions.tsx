@@ -168,6 +168,7 @@ export default function Transactions() {
                           </span>
                         </button>
                         {t.tags.includes('tasa-cero') && <Pill tone="debt">Tasa 0</Pill>}
+                        {t.tags.includes('refund') && <Pill tone="income">Refund</Pill>}
                         {old ? <Pill tone="debt" >old debt {formatMoney(old, 'CRC', { decimals: 0 })}</Pill> : null}
                         {t.tags.includes('migrated-summary') && <Pill>summary</Pill>}
                         <span className="tx-amt"><Money amount={amt} tone={tone} signed={t.kind === 'income'} /></span>

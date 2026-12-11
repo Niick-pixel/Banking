@@ -36,7 +36,8 @@ export function activityMonth(txs: Transaction[], ctx: RuleContext, split: Map<s
   for (const t of txs) {
     const type = classify(t, ctx);
     const col = COLUMN[type];
-    const amt = toBase(t);
+    // A refund sits in its category as a minus: it takes back part of what was spent.
+    const amt = type === 'refund' ? -toBase(t) : toBase(t);
     if (col === 'none') { corrections.push(t); continue; }
     if (col === 'income') { income.push({ tx: t, type, amount: amt }); continue; }
     if (col === 'living') {

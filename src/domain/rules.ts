@@ -8,7 +8,8 @@
  *
  *   spent          a purchase (cash, debit or card)                 → Living costs
  *   cost_of_debt   card interest & fees, loan interest              → Living costs ("Cost of debt")
- *   income         salary, refunds, sales                           → Income
+ *   refund         money back for a purchase (to a card or account)  → Living costs, as a minus in its category
+ *   income         salary, sales                                    → Income
  *   card_payment   paying a credit card from your money             → Money moves: covers purchases + old debt paid
  *   loan           paying (or drawing) a bank/financing loan        → Money moves: debt paid down
  *   person         money with someone you owe (your girlfriend)     → Money moves: owed to them ↑/↓
@@ -23,17 +24,17 @@ import { isCardPaymentCategory } from './cards';
 import { legs, type FlowContext } from './ledger';
 import { monthKey, type MonthKey } from '../lib/dates';
 
-export type MoveType = 'spent' | 'cost_of_debt' | 'income' | 'card_payment' | 'loan' | 'person' | 'lent' | 'saved' | 'between' | 'stock' | 'correction';
+export type MoveType = 'spent' | 'refund' | 'cost_of_debt' | 'income' | 'card_payment' | 'loan' | 'person' | 'lent' | 'saved' | 'between' | 'stock' | 'correction';
 export type Column = 'living' | 'income' | 'moves' | 'none';
 
 export const COLUMN: Record<MoveType, Column> = {
-  spent: 'living', cost_of_debt: 'living', income: 'income',
+  spent: 'living', refund: 'living', cost_of_debt: 'living', income: 'income',
   card_payment: 'moves', loan: 'moves', person: 'moves', lent: 'moves', saved: 'moves', between: 'moves', stock: 'moves',
   correction: 'none',
 };
 
 export const TYPE_LABEL: Record<MoveType, string> = {
-  spent: 'Spent', cost_of_debt: 'Cost of debt', income: 'Got paid', card_payment: 'Paid a card', loan: 'Loan',
+  spent: 'Spent', refund: 'Refund', cost_of_debt: 'Cost of debt', income: 'Got paid', card_payment: 'Paid a card', loan: 'Loan',
   person: 'Owed to someone', lent: 'Lent money', saved: 'Saved', between: 'Between my accounts', stock: 'Stock', correction: 'Correction',
 };
 
@@ -43,6 +44,9 @@ export interface RuleContext {
   category?: (id: string) => { name: string } | undefined;
 }
 
+/** Money back for a purchase: it lowers spending in its category (and what you owe, on a card). Never income. */
+export const isRefund = (tx: Transaction) => tx.kind === 'income' && tx.tags.includes('refund');
+
 /** Someone you owe personally (family, your girlfriend): their money is "person", never a bank loan. */
 export const isPersonDebt = (d: Pick<Debt, 'kind'> | undefined) => d?.kind === 'family';
 
@@ -51,7 +55,7 @@ export function classify(tx: Transaction, ctx: RuleContext): MoveType {
   const type = (id: string) => ctx.account(id)?.type;
   switch (tx.kind) {
     case 'income':
-      return 'income';
+      return isRefund(tx) ? 'refund' : 'income';
     case 'expense':
       if (tx.tags.includes('investment')) return 'stock';
       if (tx.tags.includes('card-charge')) return 'cost_of_debt';

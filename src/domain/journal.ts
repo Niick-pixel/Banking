@@ -12,6 +12,7 @@
  *
  * So the questions that kept going wrong have one answer each:
  *   - a purchase on a card       → liability:card  − / expense +   (spending, once)
+ *   - a refund to that card      → liability:card  + / expense −   (spending undone, NOT income)
  *   - paying the card            → asset −  / liability:card +     (debt paid down, NOT spending)
  *   - saving for her (Hers fund) → asset −  / asset(fund) +        (still your asset, set aside)
  *   - paying her back            → asset −  / liability:debt +     (debt paid down, NOT spending;
@@ -53,6 +54,8 @@ export function postingsOf(tx: Transaction, ctx: JournalContext): Posting[] {
   const place = (s: Side, a: number, c: string = cur) => placePosting(s, a, c, ctx);
   switch (tx.kind) {
     case 'income':
+      // A refund puts money back where the purchase came from and takes it off that category's spending.
+      if (tx.tags.includes('refund')) return [place(tx.to, tx.amount), { book: 'expense', key: tx.categoryId ? `cat:${tx.categoryId}` : UNCATEGORIZED, amount: -tx.amount, currency: cur }];
       return [place(tx.to, tx.amount), { book: 'income', key: tx.categoryId ? `cat:${tx.categoryId}` : UNCATEGORIZED, amount: -tx.amount, currency: cur }];
     case 'expense': {
       const out = place(tx.from, -tx.amount);

@@ -153,7 +153,7 @@ export function suggestRecurring(txs: Transaction[], categories: Category[], acc
   // Monthly totals per category over completed months, plus the days they happened on.
   const perCat = new Map<string, { byMonth: Map<string, number>; days: number[]; kind: Transaction['kind']; desc: string }>();
   for (const t of txs) {
-    if (!(t.kind === 'income' || t.kind === 'expense') || !t.categoryId || !months.includes(t.date.slice(0, 7))) continue;
+    if (!(t.kind === 'income' || t.kind === 'expense') || t.tags.includes('refund') || !t.categoryId || !months.includes(t.date.slice(0, 7))) continue;
     const e = perCat.get(t.categoryId) ?? { byMonth: new Map<string, number>(), days: [] as number[], kind: t.kind as Transaction["kind"], desc: t.description };
     e.byMonth.set(t.date.slice(0, 7), (e.byMonth.get(t.date.slice(0, 7)) ?? 0) + t.amount);
     // Migrated monthly summaries sit on month end: their day says nothing about when it's paid.

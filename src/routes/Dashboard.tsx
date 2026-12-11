@@ -106,8 +106,8 @@ export default function Dashboard() {
     const rctx = ruleContextOf(l.flowCtx);
     for (const t of l.transactions) {
       if (t.date > today || t.kind === 'adjustment') continue;
-      const col = COLUMN[classify(t, rctx)];
-      const a = l.flowCtx.toBase?.(t.amount, t) ?? (t.currency === 'CRC' ? t.amount : 0);
+      const ty = classify(t, rctx), col = COLUMN[ty];
+      const a = (ty === 'refund' ? -1 : 1) * (l.flowCtx.toBase?.(t.amount, t) ?? (t.currency === 'CRC' ? t.amount : 0));
       const w = weekStart(t.date);
       if (col === 'income') incomeBy.set(w, (incomeBy.get(w) ?? 0) + a);
       else if (col === 'living') outBy.set(w, (outBy.get(w) ?? 0) + (t.kind === 'debt_payment' ? (l.flowCtx.toBase?.(t.interestPortion, t) ?? t.interestPortion) : a));

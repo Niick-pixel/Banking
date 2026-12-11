@@ -105,7 +105,7 @@ export function repairProposals(inp: RepairInput, ctx: FlowContext): Proposal[] 
     const words = [personName(d), d.creditor].map((w) => w.toLowerCase()).filter((w) => w.length > 2);
     const cat = new Map(inp.categories.map((c) => [c.id, c.name.toLowerCase()]));
     for (const t of inp.transactions) {
-      if (t.kind !== 'income' || t.date < d.startDate || t.productId || t.tags.includes('sale')) continue;
+      if (t.kind !== 'income' || t.date < d.startDate || t.productId || t.tags.includes('sale') || t.tags.includes('refund')) continue;
       const text = `${t.description} ${cat.get(t.categoryId) ?? ''}`.toLowerCase();
       if (!words.some((w) => text.includes(w))) continue;
       push({
