@@ -26,6 +26,13 @@ async function deviceName() {
 }
 
 async function savedBackend(): Promise<VaultBackend | null> {
+  // Browser on a phone: the vault file in OneDrive, through Microsoft Graph.
+  const od = localKV.get('aufwind.vault.onedrive');
+  if (od && !isTauri()) {
+    const { OneDriveBackend, signedInAccount } = await import('./onedrive');
+    try { if (await signedInAccount()) return new OneDriveBackend(JSON.parse(od)); } catch { /* signed out: Settings offers to sign in again */ }
+    return null;
+  }
   if (isTauri()) {
     const dir = localKV.get('aufwind.vault.dir');
     return dir ? new TauriBackend(dir) : null;
@@ -61,6 +68,15 @@ async function startWith(backend: VaultBackend) {
 }
 
 export async function bootSync() {
+  // Back from Microsoft's sign-in page (phone): finish signing in, then continue on the OneDrive step.
+  if (!isTauri() && /[#?&](code|error)=/.test(window.location.href)) {
+    const od = await import('./onedrive');
+    if (od.clientId()) {
+      await od.signedInAccount().catch(() => null);
+      if (!localKV.get('aufwind.vault.onedrive')) { window.location.replace(`${import.meta.env.BASE_URL}settings?c=data`); return; }
+      history.replaceState(null, '', window.location.pathname);
+    }
+  }
   const b = await savedBackend();
   if (b) await startWith(b);
 }
@@ -91,6 +107,21 @@ export async function chooseFolder(preset?: string): Promise<void> {
   const b = await FolderBackend.pick();
   await db.settings.put({ key: 'vaultDirHandle', value: b.dir });
   await startWith(b);
+}
+
+/** Phone: use the vault file in this OneDrive folder from now on. */
+export async function connectOneDrive(spot: import('./onedrive').VaultSpot) {
+  const { OneDriveBackend } = await import('./onedrive');
+  localKV.set('aufwind.vault.onedrive', JSON.stringify(spot));
+  await startWith(new OneDriveBackend(spot));
+}
+
+/** Phone: stop syncing with OneDrive on this device (the data already here stays). */
+export async function leaveOneDrive() {
+  engine?.stop(); setEngine(null);
+  localKV.set('aufwind.vault.onedrive', '');
+  const { signOut } = await import('./onedrive');
+  await signOut().catch(() => undefined);
 }
 
 export async function reconnectFolder() {

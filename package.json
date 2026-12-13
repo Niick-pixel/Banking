@@ -1,7 +1,7 @@
 {
   "name": "aufwind",
   "private": true,
-  "version": "0.36.0",
+  "version": "0.37.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
     "desktop:build": "tauri build"
   },
   "dependencies": {
+    "@azure/msal-browser": "^4.30.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.2.8",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-dialog": "^2.8.4",

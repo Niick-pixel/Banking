@@ -7,7 +7,7 @@
 import { BACKUP_DIR, VAULT_FILE } from './vault';
 
 export interface VaultBackend {
-  kind: 'tauri' | 'folder' | 'memory';
+  kind: 'tauri' | 'folder' | 'memory' | 'onedrive';
   /** Human-readable location, e.g. C:\Users\you\OneDrive\Northstar Economy */
   label: string;
   readMain(): Promise<string | null>;
