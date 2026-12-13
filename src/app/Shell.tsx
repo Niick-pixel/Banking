@@ -1,7 +1,7 @@
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Search, Settings as SettingsIcon, Plus, Sparkles } from 'lucide-react';
+import { Search, Settings as SettingsIcon, Plus, Sparkles, LayoutDashboard, Gauge, ArrowLeftRight, PieChart, Menu } from 'lucide-react';
 import { useSync, chooseFolder, suggestedFolder } from '../sync';
 import { isTauri } from '../sync/backends';
 import { checkForUpdate, type UpdateInfo } from '../sync/updater';
@@ -232,8 +232,12 @@ export default function Shell() {
         </main>
       </div>
       <nav className="glass tabbar" aria-label="Main (mobile)">
-        {SECTIONS.map((s) => { const Icon = s.icon; return <NavLink key={s.id} to={entry(s)} end className={`tab ${current?.id === s.id ? 'active' : ''}`}><Icon size={18} aria-hidden />{s.label.split(' ')[0]}</NavLink>; })}
-        <NavLink to="/settings" className="tab"><SettingsIcon size={18} aria-hidden />Settings</NavLink>
+        {/* The phone keeps five: what you check most, then everything else under More. */}
+        <NavLink to="/" end className="tab"><LayoutDashboard size={18} aria-hidden />Home</NavLink>
+        <NavLink to="/limits" className="tab"><Gauge size={18} aria-hidden />Limits</NavLink>
+        <NavLink to="/transactions" className={`tab ${current?.id === 'activity' ? 'active' : ''}`}><ArrowLeftRight size={18} aria-hidden />Activity</NavLink>
+        <NavLink to="/tracker" className={`tab ${current?.id === 'budget' ? 'active' : ''}`}><PieChart size={18} aria-hidden />Budget</NavLink>
+        <NavLink to="/more" className={`tab ${!['home', 'activity', 'budget'].includes(current?.id ?? '') && loc.pathname !== '/limits' ? 'active' : ''}`}><Menu size={18} aria-hidden />More</NavLink>
       </nav>
       {note && <Toast message={note} onDone={() => setNote(null)} />}
       {update && <Toast message={`Update ${update.version} is ready`} action="Install & restart" onAction={() => void update.install()} onDone={() => setUpdate(null)} />}

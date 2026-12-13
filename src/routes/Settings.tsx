@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Bell, Landmark, Coins, Compass, ArrowUp, ArrowDown, Database, DollarSign, HelpCircle, LayoutDashboard, Palette, PieChart, RefreshCw, Shield, type LucideIcon } from 'lucide-react';
 import { Glass, Pill, Segmented } from '../design/components';
 import { PageHeader } from '../ui/Sheet';
-import { APP_VERSION, chooseFolder, hasSavedFolderNeedingPermission, openDataFolder, reconnectFolder, suggestedFolder, useSync } from '../sync';
+import { APP_VERSION, chooseFolder, leaveOneDrive, connectOneDrive, hasSavedFolderNeedingPermission, openDataFolder, reconnectFolder, suggestedFolder, useSync } from '../sync';
 import { isTauri, supportsFolderAccess } from '../sync/backends';
 import { checkForUpdate, type UpdateInfo } from '../sync/updater';
 import { PALETTES, useTheme, type Appearance } from '../app/theme';
@@ -586,6 +586,58 @@ function DatabasePanel({ run }: { run: (label: string, fn: () => Promise<unknown
   );
 }
 
+/**
+ * Phone (or any browser without folder access): use the same vault file through OneDrive.
+ * 1. the app's Microsoft client ID (built in, or typed once)  2. sign in  3. pick the folder with the vault.
+ */
+function OneDrivePanel({ run, connected }: { run: (label: string, fn: () => Promise<unknown>) => Promise<void>; connected: boolean }) {
+  const [id, setId] = useState<string | null>(null);
+  const [who, setWho] = useState<string | null | undefined>(undefined);
+  const [spots, setSpots] = useState<import('../sync/onedrive').VaultSpot[] | null>(null);
+  const [typed, setTyped] = useState('');
+  const [path, setPath] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    void import('../sync/onedrive').then(async (od) => {
+      setId(od.clientId());
+      try { const a = await od.signedInAccount(); setWho(a ? a.username || a.name || 'you' : null); } catch (e) { setErr((e as Error).message); setWho(null); }
+    });
+  }, []);
+  useEffect(() => {
+    if (!who || connected) return;
+    void import('../sync/onedrive').then((od) => od.findVaults()).then(setSpots).catch((e) => setErr((e as Error).message));
+  }, [who, connected]);
+  if (connected) return null;
+  return (
+    <Section title="OneDrive (phone)" sub={<>Use the app on your phone with the same data: it reads and writes the vault file the PC keeps in OneDrive. The file is encrypted on your devices with your data password, so Microsoft only stores scrambled data. Step-by-step setup: <a href="https://github.com/Niick-pixel/Banking/blob/main/docs/PHONE.md" target="_blank" rel="noreferrer">docs/PHONE.md</a>.</>}>
+      {err && <Pill tone="expense">{err}</Pill>}
+      {!id ? (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <span className="small muted">1 · Paste the Application (client) ID of your Microsoft app registration.</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input className="input" style={{ flex: '1 1 260px' }} placeholder="00000000-0000-0000-0000-000000000000" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <GlassBtn className="btn btn-primary" disabled={!/^[0-9a-f-]{36}$/i.test(typed.trim())} onClick={() => void import('../sync/onedrive').then((od) => { od.setClientId(typed); setId(typed.trim()); setWho(null); })}>Save</GlassBtn>
+          </div>
+        </div>
+      ) : who === undefined ? <span className="small muted">Checking sign-in…</span>
+        : !who ? <GlassBtn className="btn btn-primary" onClick={() => void run('Opening Microsoft sign-in', () => import('../sync/onedrive').then((od) => od.signIn()))}>Sign in with Microsoft</GlassBtn>
+        : (
+          <div style={{ display: 'grid', gap: 10 }}>
+            <span className="small">Signed in as <b>{who}</b>. Pick the folder that holds your data:</span>
+            {spots === null ? <span className="small muted">Looking for <code>aufwind-data.aufwind</code> in your OneDrive…</span>
+              : spots.length ? spots.map((sp) => (
+                <GlassBtn key={sp.folderId} className="btn btn-primary" onClick={() => void run('Connected to OneDrive', () => connectOneDrive(sp))}>Use OneDrive{sp.folderPath}{sp.modified ? ` · saved ${sp.modified.slice(0, 10)}` : ''}</GlassBtn>
+              )) : <span className="small muted">Not found by search yet (new files can take a few minutes to be indexed). Type the folder instead:</span>}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input className="input" style={{ flex: '1 1 220px' }} placeholder="Folder in OneDrive, e.g. Northstar Economy" value={path} onChange={(e) => setPath(e.target.value)} />
+              <GlassBtn className="btn" disabled={!path.trim()} onClick={() => void run('Connected to OneDrive', async () => { const od = await import('../sync/onedrive'); const sp = await od.spotByPath(path); if (!sp) throw new Error(`No folder "${path}" in your OneDrive.`); await connectOneDrive(sp); })}>Use this folder</GlassBtn>
+            </div>
+          </div>
+        )}
+    </Section>
+  );
+}
+
 function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) => Promise<void> }) {
   const { engine, status } = useSync();
   const [backups, setBackups] = useState<string[]>([]);
@@ -606,7 +658,7 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
               {suggest && <GlassBtn className="btn btn-primary" onClick={() => void run('Data folder set', () => chooseFolder(suggest))}>Use {suggest}</GlassBtn>}
               <GlassBtn className={`btn ${suggest ? '' : 'btn-primary'}`} onClick={() => void run('Data folder set', () => chooseFolder())}>Choose folder…</GlassBtn>
             </div>
-          ) : <Pill tone="debt">This browser can't save to a folder. Use the Windows app, or Chrome/Edge.</Pill>
+          ) : <Pill tone="debt">This browser can't open a folder: connect OneDrive below instead.</Pill>
         )}
         {needsPerm && <GlassBtn className="btn btn-primary" onClick={() => void run('Reconnected', reconnectFolder)}>Reconnect data folder</GlassBtn>}
         {engine && status && (
@@ -617,6 +669,7 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
               <span>{status.phase === 'locked' ? <Pill tone="debt">Encrypted: enter the password in Security</Pill> : status.phase === 'error' ? <Pill tone="expense">{status.message}</Pill> : status.phase === 'syncing' ? 'Saving…' : status.dirty ? 'Changes waiting to save' : <Pill tone="income">✓ Saved {ago(status.lastSyncedAt)}</Pill>}</span>
               <span className="muted">Revision</span><span>{status.revision ?? '—'}{status.lastRemoteDevice && <span className="muted"> · last change from {status.lastRemoteDevice}</span>}</span>
             </div>
+            {status.location?.startsWith('OneDrive') && status.encrypted === false && <Pill tone="debt">This vault isn't encrypted. On the PC, set a data password (Settings → Security) so OneDrive only stores scrambled data.</Pill>}
             {status.conflicts.length > 0 && <Pill tone="debt">{status.conflicts.length} record(s) were edited on two devices. The newer edit was kept, and the vault before the merge is in backups.</Pill>}
             {status.conflictedCopies.map((c) => (
               <div key={c} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -627,11 +680,14 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <GlassBtn className="btn" onClick={() => void run('Saved', () => engine.syncNow())}>Save now</GlassBtn>
               {isTauri() && <GlassBtn className="btn" onClick={() => void openDataFolder()}>Open folder</GlassBtn>}
-              <button className="btn btn-ghost" onClick={() => void run('Data folder changed', () => chooseFolder())}>Change folder…</button>
+              {status.location?.startsWith('OneDrive') ? <button className="btn btn-ghost" onClick={() => { if (confirm('Stop syncing this device with OneDrive? The data on this device stays.')) void run('OneDrive disconnected', leaveOneDrive); }}>Disconnect OneDrive</button>
+                : <button className="btn btn-ghost" onClick={() => void run('Data folder changed', () => chooseFolder())}>Change folder…</button>}
             </div>
           </>
         )}
       </Section>
+
+      {!isTauri() && !(engine && !status?.location?.startsWith('OneDrive')) && <OneDrivePanel run={run} connected={!!engine} />}
 
       {engine && (
         <Section title="Backups" sub="Kept: the last 30 days, the first of each month for a year, and the last 20 safety copies (before imports, updates, restores). Restoring makes that backup the data on every device; the current data is backed up first.">

@@ -1,0 +1,60 @@
+/* ── Phone (iPhone in Safari / added to the Home Screen). Loaded last so it wins over desktop rules. ── */
+
+/* Limits page (also fine on desktop). */
+.limits { display: grid; gap: 14px; max-width: 640px; margin: 0 auto; width: 100%; }
+.lim-hero { display: grid; gap: 6px; padding: 22px; border-radius: 26px; }
+.lim-k { font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint); }
+.lim-big { font-size: 40px; font-weight: 750; letter-spacing: -.03em; line-height: 1.05; }
+.lim-big.neg { color: var(--expense); }
+.lim-sub { font-size: 13px; color: var(--text-2); }
+.lim-add { margin-top: 10px; height: 52px; font-size: 16px; border-radius: 18px; display: flex; gap: 8px; justify-content: center; align-items: center; }
+.lim-card { padding: 16px 18px; border-radius: 22px; display: grid; gap: 8px; }
+.lim-card header { display: flex; justify-content: space-between; align-items: baseline; }
+.lim-card h2 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
+.lim-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.lim-row { display: grid; gap: 5px; }
+.lim-line { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.lim-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lim-line b { font-size: 16px; }
+.lim-row.over .lim-line b { color: var(--expense); }
+.lim-row.warn .lim-line b { color: rgb(var(--amber)); }
+.lim-bar { position: relative; height: 8px; border-radius: 4px; background: rgb(var(--shadow-rgb) / .08); overflow: visible; }
+.lim-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--income); }
+.lim-row.warn .lim-bar > span { background: rgb(var(--amber)); }
+.lim-row.over .lim-bar > span { background: var(--expense); }
+.lim-bar > i { position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--text-faint); opacity: .6; }
+.lim-foot { display: flex; justify-content: space-between; gap: 8px; }
+.lim-total { margin: 4px 0 0; }
+.more-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.more-links .btn { flex: 1 1 140px; justify-content: center; min-height: 44px; }
+
+@media (max-width: 860px) {
+  /* The top bar keeps only the name, the bell and Settings; sections live in the bottom bar. */
+  .topnav { display: flex !important; justify-content: space-between; align-items: center; gap: 8px; }
+  .topnav .top-sections, .topbar-tools .ask-coach, .topbar-tools .btn-ink, .topbar-tools .fx-btn { display: none !important; }
+  .topnav .topbar-tools { margin-left: auto; }
+  .search-pill, .section-tabs .key-hint { display: none !important; }
+  .tabbar { gap: 2px; }
+  .tab { flex: 1 1 0; min-width: 0; padding: 6px 2px; }
+  .tab.active { background: var(--glass-tint-strong); }
+
+  /* Add a movement: one column, a full-height sheet, big touch targets. */
+  .qa-grid { grid-template-columns: minmax(0, 1fr) !important; height: auto !important; gap: 12px; }
+  .sheet.sheet-wide { max-height: calc(100dvh - env(safe-area-inset-top) - 8px); height: calc(100dvh - env(safe-area-inset-top) - 8px); }
+  .sheet-wide .sheet-body { height: auto; overflow-y: auto; padding: 4px 14px 16px; }
+  .qa-strip { flex-wrap: wrap; }
+  .qa-strip .qa-date { width: 100%; }
+  .sheet .chipopt, .sheet .segmented > button { min-height: 40px; }
+  .sheet input, .sheet .input, .sheet select, .sheet textarea { font-size: 16px; } /* 16px+ stops iPhone zooming into fields */
+  .key-hint { display: none !important; }
+  .fab-mobile { display: grid; bottom: calc(96px + env(safe-area-inset-bottom)) !important; right: 18px !important; }
+  .limits ~ .fab-mobile, body:has(.limits) .fab-mobile { display: none; } /* Limits has its own big Add button */
+
+  /* Settings: categories become a sideways strip on top, the panel takes the full width below. */
+  .settings-layout.fill { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: auto auto; align-items: start; }
+  .settings-cats { position: static !important; display: flex !important; flex-direction: row; overflow-x: auto; gap: 6px; padding: 6px !important; scrollbar-width: none; }
+  .settings-cats::-webkit-scrollbar { display: none; }
+  .settings-cat { flex: none; white-space: nowrap; }
+  .settings-cat small { display: none; }
+  .settings-layout.fill > .scroll-box { height: auto !important; overflow: visible; }
+}

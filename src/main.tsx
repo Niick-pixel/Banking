@@ -8,6 +8,7 @@ import '@fontsource-variable/plus-jakarta-sans';
 import './design/studio.css';
 import './design/animations.css';
 import './design/glass.css';
+import './design/phone.css';
 import { ThemeProvider } from './app/theme';
 import { viewTransition } from './design/motion';
 import Shell from './app/Shell';
@@ -40,6 +41,8 @@ const Review = lazy(() => import('./routes/Review'));
 const Inventory = lazy(() => import('./routes/Inventory'));
 const WeakSpots = lazy(() => import('./routes/WeakSpots'));
 const BigBuys = lazy(() => import('./routes/BigBuys'));
+const Limits = lazy(() => import('./routes/Limits'));
+const More = lazy(() => import('./routes/Limits').then((m) => ({ default: m.More })));
 const WealthHub = lazy(() => import('./routes/WealthHub'));
 const Repair = lazy(() => import('./routes/Repair'));
 const People = lazy(() => import('./routes/People'));
@@ -62,6 +65,8 @@ const router = createBrowserRouter([
       { path: '/inventory/investment', element: lazyEl(<Inventory view="invest" />) },
       { path: '/weak-spots', element: page(WeakSpots) },
       { path: '/big-buys', element: page(BigBuys) },
+      { path: '/limits', element: page(Limits) },
+      { path: '/more', element: page(More) },
       { path: '/reports/card', element: <Navigate to="/reports" replace /> },
       { path: '/reports/history', element: <Navigate to="/reports" replace /> },
       { path: '/coach', element: page(Coach) },
