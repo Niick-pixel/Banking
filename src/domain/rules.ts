@@ -47,6 +47,12 @@ export interface RuleContext {
 /** Money back for a purchase: it lowers spending in its category (and what you owe, on a card). Never income. */
 export const isRefund = (tx: Transaction) => tx.kind === 'income' && tx.tags.includes('refund');
 
+/**
+ * A loan settled against a debt: the person owes me less and I owe them less, in one movement paid from
+ * "Money I lent". No money moves, so it's never spending and never touches free cash.
+ */
+export const isSettlement = (tx: Transaction) => tx.kind === 'debt_payment' && tx.tags.includes('settled');
+
 /** Someone you owe personally (family, your girlfriend): their money is "person", never a bank loan. */
 export const isPersonDebt = (d: Pick<Debt, 'kind'> | undefined) => d?.kind === 'family';
 

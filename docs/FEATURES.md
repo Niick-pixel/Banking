@@ -1,0 +1,186 @@
+# Northstar Economy: every section, every scenario
+
+This is the checklist each section is held to. Each line is something a person needs in a real situation.
+
+Status marks:
+
+- ✅ the app does it
+- 🆕 added in v0.38
+- ⏭ next, not built yet
+
+One rule covers the whole app: **no page scrolls sideways, and the big pages (Home, Inventory, Funds, Debts) don't scroll at all**. Content fits the window; long lists page or live in their own box.
+
+---
+
+## 0. Rules that hold everywhere
+
+| Scenario | What must happen | Status |
+|---|---|---|
+| I typed a wrong amount, date, account or category | Every movement opens from anywhere it's listed and can be edited or deleted | ✅ |
+| A number on a card looks wrong | Each headline number says what it counts (tooltip or "Show the math") | ✅ most · ⏭ every KPI |
+| Something's pending (badge, dot, alert) | A badge says what's waiting when you hover it, and the page it opens shows that thing first, with its action | 🆕 Activity badge |
+| A button promises an action | It does that action in place: a form prefilled with what the app knows, or the change itself plus a "done" line. Navigation only for buttons labelled "Open / See" | 🆕 Coach |
+| Two names for the same thing (Technology / Tecnologia) | Rename or merge in one step, with every row moved over | 🆕 Inventory categories · ✅ budget categories (Settings → Categories) |
+| Phone (390 px) and desktop (1600 px) | Same actions on both; nothing cut off; no sideways scroll | 🆕 fixed: v0.37 squeezed every page into a 200 px column on the phone |
+| Offline, or the other device changed something | The vault merges revisions and keeps backups; nothing is lost | ✅ |
+| Undo | Deleting a movement can be undone from the toast; archiving never deletes | ✅ movements · ⏭ undo for bulk actions |
+
+---
+
+## 1. Home (Dashboard)
+
+| Scenario | Must have | Status |
+|---|---|---|
+| "How much can I spend today?" | Safe-to-spend, after bills, savings and her money | ✅ |
+| "Where did this month go?" | Spending by group and top categories, each opening its movements | ✅ |
+| "Am I on pace?" | Pace vs budget for the month, today marker | ✅ |
+| Money that isn't mine sits in my account | Her money shown apart; never counted as spendable | ✅ |
+| Something needs me | The top Coach card plus bills to confirm, each with its own button | ✅ Coach · 🆕 bills to confirm, through the Activity strip |
+| Window too small | Cards reflow; no scroll | ✅ |
+
+## 2. Coach
+
+Every card has a primary action that **does** the thing. It also has "Show the math", snooze, "not useful" and "Got it".
+
+| Rule | Situation | Primary action (what it does now) | Status |
+|---|---|---|---|
+| R1 overspend pace | A category spends faster than its budget | Set a daily cap, or see the movements | ✅ |
+| R2 budget threshold | 80% / 100% of a budget used | Opens that category's movements | ✅ |
+| R3 unusual movement | A purchase far above normal | Opens the movement to check or recategorize | ✅ |
+| R4 impulse cluster | Several small buys at one store | Turns on cooling-off for that store | ✅ |
+| R5 payday splurge | Spending spikes after payday | Shows safe-to-spend | ✅ |
+| R6 safe-to-spend negative | Balance too old, or not enough left | Type today's balance in the card | ✅ |
+| R7 cash-flow dip | The forecast goes below zero | Jumps to the forecast | ✅ |
+| R8 missing bill (rule) | A recurring bill wasn't logged | **Confirm (with the real amount) or Skip, inside the card** | 🆕 |
+| R8 missing bill (inferred) | A monthly fixed bill is missing this month | **Opens Add with the category and the usual amount filled in** | 🆕 |
+| R9 savings at risk | The month's savings won't happen | Moves the money now | ✅ |
+| R10 her fund used | Money left her fund | Asks why and logs it as borrowing | ✅ |
+| R11 payoff slipping | The debt's end date moved later | **Raises that debt's monthly plan by the amount, in place** | 🆕 |
+| R12 debt-service ratio | Debt payments take too much of income | Opens debt scenarios | ✅ (navigation) |
+| R13 subscription found | Same charge 2+ months running | **Opens a new recurring bill with name, amount, category, account and day filled in; Save creates it** | 🆕 |
+| R13 price rise | A subscription went up | Shows the movement | ✅ |
+| R14 lifestyle creep | Groups grew month over month | Opens Reports | ✅ |
+| R15 windfall | Big income landed | Previews and applies the split | ✅ |
+| R16 emergency fund | Cushion below target | **Opens a monthly savings rule for the top-up, filled in** | 🆕 |
+| R17 duplicates | Two identical movements | Compares them side by side, delete one | ✅ |
+| R18 uncategorized | Movements without a category | Opens them filtered | ✅ |
+| R20 sinking funds | Goals behind schedule | Opens Goals | ✅ |
+| R22 / R23 weak spots | Spending you marked unneeded | Opens Weak spots | ✅ |
+| A1 balance nudge | An account wasn't checked in a while | Type the balance in the card | ✅ |
+| A2 pay yourself first | Payday, nothing saved yet | Moves it now | ✅ |
+| A3 month-end sweep | Money left at month end | Sweeps it to savings | ✅ |
+
+⏭ Next: R12 "Open debt scenarios" should open the scenario panel of the costliest debt, already expanded.
+
+## 3. Activity
+
+### 3.1 Transactions
+
+| Scenario | Must have | Status |
+|---|---|---|
+| Log anything | Add: expense, income, refund, transfer, card payment, savings, debt payment, her money, sale, stock, lend | ✅ |
+| Find one movement | Search, filter by month, category, group, account, kind | ✅ |
+| **The tab shows a number** | **"Bills to confirm" strip at the top: amount box, Confirm, Skip, Edit bill; the badge explains itself on hover** | 🆕 |
+| Fix many at once | Multi-select: recategorize, delete | ✅ |
+| A refund to a credit card | Refund kind lowers spending and what the card owes | ✅ v0.36 |
+| Dollars | Entered in USD with the day's BCCR rate or my own | ✅ |
+
+### 3.2 Calendar / bills
+
+| Scenario | Must have | Status |
+|---|---|---|
+| What's due this month | Month grid, left to pay, in / out / saved | ✅ |
+| A bill that reminds instead of posting | To-confirm list with the real amount | ✅ |
+| The app noticed a repeating charge | Suggestions, one tap to add | ✅ |
+| A bill changed price or ended | Edit the rule, end date, pause | ✅ |
+
+### 3.3 Tasa Cero / big buys
+
+Installment plans and their monthly charges, and big-purchase savings pots that really take the money from the chosen account. ✅
+
+## 4. Budget
+
+| Scenario | Must have | Status |
+|---|---|---|
+| Set a month's budget | Per category, copy last month | ✅ |
+| Overspent one category | Move budget from another category | ✅ |
+| Spending I regret | Weak spots, "didn't need it" items | ✅ |
+| Save for something big | Big buys with its own money pot | ✅ |
+| Phone check | Limits page: what's left per category and per card | ✅ v0.37 |
+
+## 5. Reports
+
+Summary by month and year, income vs living vs moves, and a calendar view. No empty corner. ✅
+
+⏭ Next: export a month as a PDF.
+
+## 6. Debts & lending
+
+### 6.1 Money I owe
+
+| Scenario | Must have | Status |
+|---|---|---|
+| **"How much do I really still owe?"** | **The big number is still to pay (owed − money already set aside). The subline shows the full owed and the set-aside amount** | 🆕 |
+| A loan with interest | Rate, plan, payoff date, scenarios with extra payments | ✅ |
+| The bank's statement says a different balance | Confirm the balance; the gap is shown and can be fixed | ✅ |
+| Part of a debt was forgiven or added | Adjustments (no money moves) | ✅ |
+| **I owe her, and she owes me** | **Settle the two against each other (see 6.2)** | 🆕 |
+| A debt is finished | Mark it paid; it moves to history | ✅ |
+
+### 6.2 Money I lent
+
+| Scenario | Must have | Status |
+|---|---|---|
+| I lend money | From an account, or "before I used the app" | ✅ |
+| They pay me back, in parts | Repayments into any account; the loan closes when it reaches zero | ✅ |
+| They won't pay it back | Forgive: it stops counting as mine | ✅ |
+| **They pay me by owing me less, or I pay them by lowering what I owe** | **"Settle against what I owe": it lowers the debt to that person by the loan amount, in one movement, with no cash moved; the loan closes as "Settled"** | 🆕 |
+| **I already lowered the debt by hand** | **"I already took it off the debt": it closes the loan without touching the debt again (no double count)** | 🆕 |
+| Only part settles | Any amount up to what's owed; the rest stays open | 🆕 |
+| I settled by mistake | Reopen; the settle movement is in Activity, where it can be deleted | ✅ |
+| Overdue | Due date and an overdue pill | ✅ |
+
+### 6.3 Funds
+
+| Scenario | Must have | Status |
+|---|---|---|
+| **"How much is in her fund each month?"** | **The chart shows what each fund held at the end of each month. The tooltip and table show what went in and what came out** | 🆕 (was net change, so Dec showed ₡0 for a fund holding ₡90,000) |
+| Move money between funds | Move between funds | ✅ |
+| Pay her back from her fund | Pay from fund, per debt | ✅ |
+| Money for a debt that didn't count | Stray-payment fixer | ✅ |
+
+### 6.4 Balance check-in
+
+Type today's real balances; the app shows the gap and what explains it. ✅
+
+## 7. Wealth
+
+| Scenario | Must have | Status |
+|---|---|---|
+| Net worth now and over time | Assets − debts, by month | ✅ |
+| Goals | Target, date, monthly needed | ✅ |
+| "What if" | Calculators: loan, savings, compound interest | ✅ |
+| Money lent counts as mine | Yes, until repaid or forgiven; a settled loan swaps for less debt | ✅ / 🆕 |
+
+## 8. Inventory
+
+| Scenario | Must have | Status |
+|---|---|---|
+| **Wide table** | **Never scrolls sideways: each column has a minimum width; in a narrower window the least-needed columns step aside (notes first) with a note saying so. Icon actions, long text cut with "…" (full text on hover). Phone: product, price, %, qty** | 🆕 |
+| **Long list** | **Doesn't scroll: pages of rows that fit the panel, with ‹ › and a count** | 🆕 |
+| **A product needs its own margin** | **Per-product min–max margin (e.g. "20-35"), blank = store default. Its price range and its margin colour use it** | 🆕 |
+| **Duplicate categories** | **Rename a category; picking an existing name merges them** | 🆕 |
+| Edit like Excel | Click a cell, Enter saves, Esc cancels | ✅ |
+| Sell, restock, archive | Per row | ✅ |
+| Import my Excel | Merge by code and name | ✅ |
+| Sales report / investment per SKU | ✅ | ✅ |
+
+## 9. Settings
+
+Data folder or OneDrive, password, wallpapers, categories, Coach thresholds, payroll, backups. ✅
+
+⏭ Next: "Export everything" as Excel.
+
+## 10. Phone (Limits / More)
+
+Safe to spend, budget left per category, card room, quick Add, every page reachable from More. ✅ v0.37

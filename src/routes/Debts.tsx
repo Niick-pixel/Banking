@@ -45,6 +45,7 @@ export default function Debts() {
   const active = l.debts.filter((d) => d.status !== 'paid');
   const status = new Map(l.debts.map((d) => [d.id, debtStatus(d, l.transactions)]));
   const totalOwed = active.reduce((s, d) => s + Math.max(0, status.get(d.id)!.balance), 0);
+  const setAsideAll = people.filter((p) => p.debt.status !== 'paid').reduce((s0, p) => s0 + p.setAside, 0);
   const [y, m] = today.split('-').map(Number) as [number, number];
   const cuotas = commitmentForMonth(l.installments, y, m);
   const planned = active.reduce((s, d) => s + (status.get(d.id)!.balance > 0 ? d.plannedMonthlyPayment ?? 0 : 0), 0);
@@ -89,8 +90,8 @@ export default function Debts() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
             <div>
               <h2 className="card-h" style={{ margin: 0 }}>Money I owe <InfoTip text="Loans and people you owe. Edit one to change its amount, rate or monthly payment; delete one you added by mistake; mark it paid off when it ends." /></h2>
-              <div className="money" style={{ fontSize: 30, fontWeight: 780, color: 'var(--debt)' }}>{formatMoney(totalOwed, 'CRC')}</div>
-              <div className="small muted">owed on {active.length} debt{active.length === 1 ? '' : 's'}{people.some((p) => p.setAside > 0) ? ` · ${formatMoney(people.reduce((s0, p) => s0 + p.setAside, 0), 'CRC')} already set aside` : ''}</div>
+              <div className="money" style={{ fontSize: 30, fontWeight: 780, color: 'var(--debt)' }} title="Still to pay: what you owe minus the money already set aside for it">{formatMoney(Math.max(0, totalOwed - setAsideAll), 'CRC')}</div>
+              <div className="small muted">{setAsideAll > 0 ? <>still to pay · {formatMoney(totalOwed, 'CRC')} owed on {active.length} debt{active.length === 1 ? '' : 's'} − {formatMoney(setAsideAll, 'CRC')} already set aside</> : <>owed on {active.length} debt{active.length === 1 ? '' : 's'}</>}</div>
             </div>
             <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               {planned > 0 && <Pill tone="debt">Plan: {formatMoney(planned, 'CRC')} a month{debtFreeBy ? ` · done ${formatDateCR(debtFreeBy).slice(3)}` : ''}</Pill>}

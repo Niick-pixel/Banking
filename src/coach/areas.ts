@@ -60,6 +60,8 @@ export interface Trend {
 export function trendFor(i: Insight, flows: Map<string, MonthFlow>, today: string, catId?: string, catName?: string): Trend | null {
   const area = areaOf(i);
   if (area === 'data' || area === 'wins') return null;
+  // A bill is one charge: the whole month's spending says nothing about it. Show its category, or nothing.
+  if (area === 'bills' && !catId && !i.series) return null;
   const cur = today.slice(0, 7);
   const keys: string[] = [];
   for (let k = 5; k >= 0; k--) {
@@ -68,7 +70,7 @@ export function trendFor(i: Insight, flows: Map<string, MonthFlow>, today: strin
     keys.push(`${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}`);
   }
   let pick: (f: MonthFlow) => number, label: string, upIsBad = true, running = true;
-  if (catId) { pick = (f) => f.byCategory.get(catId) ?? 0; label = `${catName ?? 'This category'} per month`; }
+  if (catId) { pick = (f) => f.byCategory.get(catId) ?? 0; label = `${catName ?? 'This category'} per month`; running = area !== 'bills'; }
   else if (area === 'debts') { pick = (f) => f.debtService; label = 'Paid on debts per month'; }
   else if (area === 'savings') { pick = (f) => f.saved; label = 'Saved per month'; upIsBad = false; }
   else if (area === 'income') { pick = (f) => f.income; label = 'Income per month'; upIsBad = false; running = false; }

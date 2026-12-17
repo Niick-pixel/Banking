@@ -73,6 +73,9 @@ function SectionTabs() {
 }
 
 /** Top-bar layout: the sections as one row of pills in the middle of the top bar. */
+/** What a section's number counts, said on hover. */
+const badgeWhy = (id: string, n: number) => id === 'activity' ? `${n} bill${n === 1 ? '' : 's'} waiting for you to confirm (top of Activity)` : id === 'coach' ? `${n} Coach alert${n === 1 ? '' : 's'} worth a look` : `${n} need attention`;
+
 function TopSections({ currentId, badges, entry }: { currentId?: string; badges: Record<string, number>; entry: (s: (typeof SECTIONS)[number]) => string }) {
   return (
     <nav className="top-sections lens-row" role="tablist" aria-label="Main" data-tour="sidebar">
@@ -83,7 +86,7 @@ function TopSections({ currentId, badges, entry }: { currentId?: string; badges:
           <NavLink key={s.id} to={entry(s)} end role="tab" aria-selected={active} title={s.blurb} className={`top-section ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} data-tour={`nav-${s.id}`}>
             {active && <GlassPill group="top-sections" className="section-tab-pill" />}
             <span className="lens-label">{s.label}</span>
-            {n > 0 && <span className="nav-badge" aria-label={`${n} need attention`}>{n}</span>}
+            {n > 0 && <span className="nav-badge" title={badgeWhy(s.id, n)} aria-label={badgeWhy(s.id, n)}>{n}</span>}
           </NavLink>
         );
       })}
@@ -182,7 +185,7 @@ export default function Shell() {
                     {active && <GlassPill group="nav" className="nav-pill" radius={12} />}
                     <Icon size={17} strokeWidth={1.9} aria-hidden style={{ position: 'relative' }} />
                     <span style={{ position: 'relative', display: 'grid' }}>{s.label}<small className="nav-blurb">{s.blurb}</small></span>
-                    {n > 0 && <span className="nav-badge" aria-label={`${n} need attention`}>{n}</span>}
+                    {n > 0 && <span className="nav-badge" title={badgeWhy(s.id, n)} aria-label={badgeWhy(s.id, n)}>{n}</span>}
                   </NavLink>
                 </li>
               );

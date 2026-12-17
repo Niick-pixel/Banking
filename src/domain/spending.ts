@@ -16,7 +16,7 @@ export function dailySpending(txs: Transaction[], from: string, to: string): { b
   const byDay = new Map<string, number>();
   let estimated = 0;
   for (const t of txs) {
-    if (t.kind !== 'expense' && t.kind !== 'debt_payment') continue;
+    if ((t.kind !== 'expense' && t.kind !== 'debt_payment') || (t.kind === 'debt_payment' && t.tags.includes('settled'))) continue;
     if (t.currency !== 'CRC' || t.date < from || t.date > to) continue;
     if (t.dateEstimated) { estimated++; continue; }
     byDay.set(t.date, (byDay.get(t.date) ?? 0) + t.amount);
