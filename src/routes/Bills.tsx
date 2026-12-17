@@ -216,7 +216,7 @@ function EventList({ events, showDate, onEdit }: { events: CalendarEvent[]; show
   );
 }
 
-function PendingRow({ p }: { p: { rule: RecurringRule; date: string } }) {
+export function PendingRow({ p }: { p: { rule: RecurringRule; date: string } }) {
   const [raw, setRaw] = useState(String(templateAmount(p.rule) / 100));
   const amount = parseAmountInput(raw, 'CRC');
   return (
@@ -250,22 +250,26 @@ function SuggestionRow({ s }: { s: ReturnType<typeof suggestRecurring>[number] }
 
 type FormKind = 'expense' | 'income' | 'savings' | 'transfer' | 'debt_payment' | 'adjustment';
 
-function RecurringForm({ rule, onDone }: { rule?: RecurringRule; onDone: () => void }) {
+/** What a new bill starts with when the Coach (or another page) already knows it. Places are account ids, or `account|pot`. */
+export interface RecurringDraft { name?: string; kind?: FormKind; amount?: number; categoryId?: string; from?: string; to?: string; debtId?: string; day?: number; mode?: RecurringRule['mode'] }
+
+export function RecurringForm({ rule, draft, onDone }: { rule?: RecurringRule; draft?: RecurringDraft; onDone: () => void }) {
   const l = useLedger();
   const plc = places(l);
   const t = (rule?.template ?? {}) as Record<string, unknown> & { from?: { accountId: string; potId?: string }; to?: { accountId: string; potId?: string }; side?: { accountId: string } };
   const key = (s?: { accountId: string; potId?: string }) => (s ? `${s.accountId}|${s.potId ?? ''}` : '');
   const side = (k: string) => { const [accountId, potId] = k.split('|'); return potId ? { accountId: accountId!, potId } : { accountId: accountId! }; };
   const spending = plc.find((p) => !p.savings)?.key ?? '';
-  const [name, setName] = useState(rule?.name ?? '');
-  const [kind, setKind] = useState<FormKind>((t.kind as FormKind) ?? 'expense');
-  const [raw, setRaw] = useState(rule ? String(templateAmount(rule) / 100) : '');
-  const [categoryId, setCategoryId] = useState((t.categoryId as string) ?? '');
-  const [from, setFrom] = useState(key(t.from) || (kind === 'adjustment' ? key(t.side) : '') || spending);
-  const [to, setTo] = useState(key(t.to) || plc.find((p) => p.savings)?.key || '');
-  const [debtId, setDebtId] = useState((t.debtId as string) ?? '');
-  const [sched, setSched] = useState<Schedule>(rule?.schedule ?? { type: 'monthly', day: 1 });
-  const [mode, setMode] = useState<RecurringRule['mode']>(rule?.mode ?? 'remind');
+  const known = (k?: string) => (k && plc.some((p) => p.key === k) ? k : k && plc.some((p) => p.key === `${k}|`) ? `${k}|` : '');
+  const [name, setName] = useState(rule?.name ?? draft?.name ?? '');
+  const [kind, setKind] = useState<FormKind>((t.kind as FormKind) ?? draft?.kind ?? 'expense');
+  const [raw, setRaw] = useState(rule ? String(templateAmount(rule) / 100) : draft?.amount ? String(draft.amount / 100) : '');
+  const [categoryId, setCategoryId] = useState((t.categoryId as string) ?? draft?.categoryId ?? '');
+  const [from, setFrom] = useState(key(t.from) || (kind === 'adjustment' ? key(t.side) : '') || known(draft?.from) || spending);
+  const [to, setTo] = useState(key(t.to) || known(draft?.to) || plc.find((p) => p.savings)?.key || '');
+  const [debtId, setDebtId] = useState((t.debtId as string) ?? draft?.debtId ?? '');
+  const [sched, setSched] = useState<Schedule>(rule?.schedule ?? { type: 'monthly', day: draft?.day ?? 1 });
+  const [mode, setMode] = useState<RecurringRule['mode']>(rule?.mode ?? draft?.mode ?? 'remind');
   const [startDate, setStart] = useState(rule?.startDate ?? addDays(todayISO(), 1));
   const [endDate, setEnd] = useState(rule?.endDate ?? '');
   const [err, setErr] = useState('');

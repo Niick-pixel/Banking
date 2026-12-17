@@ -386,6 +386,9 @@ export const ProductSchema = z.object({
   stockOut: z.number().int().nonnegative().default(0),
   notes: z.string().default(''),
   archived: z.boolean().default(false),
+  /** This product's own margin range (0–1). Missing = the store's margins from Inventory. */
+  marginMin: z.number().min(0).lt(1).optional(),
+  marginMax: z.number().min(0).lt(1).optional(),
   /** Each shipment you received: how many, and what each unit cost then. */
   restocks: z.array(z.object({ date: ISODateSchema, qty: z.number().int().positive(), unitCost: z.number().int().nonnegative(), shipping: z.number().int().nonnegative() })).default([]),
   ...Timestamps,

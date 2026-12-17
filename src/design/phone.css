@@ -29,6 +29,8 @@
 .more-links .btn { flex: 1 1 140px; justify-content: center; min-height: 44px; }
 
 @media (max-width: 860px) {
+  /* The desktop sidebar column must go with the sidebar: one full-width column (later sheets set 240px). */
+  .shell, .shell[data-layout] { grid-template-columns: minmax(0, 1fr) !important; }
   /* The top bar keeps only the name, the bell and Settings; sections live in the bottom bar. */
   .topnav { display: flex !important; justify-content: space-between; align-items: center; gap: 8px; }
   .topnav .top-sections, .topbar-tools .ask-coach, .topbar-tools .btn-ink, .topbar-tools .fx-btn { display: none !important; }

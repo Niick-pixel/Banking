@@ -35,7 +35,8 @@ async function salesCategory(categories: Category[]): Promise<Category> {
 export type Kind = 'expense' | 'refund' | 'income' | 'sale' | 'investment' | 'transfer' | 'savings' | 'debt_payment' | 'card_payment' | 'tasa_cero' | 'person';
 /** Sale of something that isn't in the inventory (a one-off thing you sold). */
 const OTHER = 'other';
-export interface Preset { personDir?: 'gave' | 'paid'; debtId?: string }
+/** What a new movement starts with when the caller already knows it (e.g. a Coach card: the bill's category and usual amount). */
+export interface Preset { personDir?: 'gave' | 'paid'; debtId?: string; categoryId?: string; amount?: number; description?: string }
 interface Ctx { open: (tx?: Transaction, kind?: Kind, productId?: string, preset?: Preset) => void }
 const QuickAddCtx = createContext<Ctx>({ open: () => {} });
 export const useQuickAdd = () => useContext(QuickAddCtx);
@@ -99,9 +100,9 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
     const parts = [...f.querySelectorAll<HTMLElement>('.qa-col > :not(.qa-kind)'), ...(f.closest('.sheet, [role=dialog]')?.querySelectorAll<HTMLElement>('.qa-strip') ?? [])];
     for (const el of parts) el.inert = !kindSet;
   });
-  const [amountRaw, setAmountRaw] = useState(edit && 'amount' in edit ? String(edit.amount / 100) : '');
-  const [description, setDescription] = useState(edit?.description ?? '');
-  const [categoryId, setCategoryId] = useState(edit && 'categoryId' in edit ? edit.categoryId ?? (edit.kind === 'expense' ? edit.splits?.find((x) => !x.note && !x.unneeded)?.categoryId ?? edit.splits?.[0]?.categoryId ?? '' : '') : '');
+  const [amountRaw, setAmountRaw] = useState(edit && 'amount' in edit ? String(edit.amount / 100) : preset?.amount ? String(preset.amount / 100) : '');
+  const [description, setDescription] = useState(edit?.description ?? preset?.description ?? '');
+  const [categoryId, setCategoryId] = useState(!edit && preset?.categoryId ? preset.categoryId : edit && 'categoryId' in edit ? edit.categoryId ?? (edit.kind === 'expense' ? edit.splits?.find((x) => !x.note && !x.unneeded)?.categoryId ?? edit.splits?.[0]?.categoryId ?? '' : '') : '');
   const [date, setDate] = useState(edit?.date ?? '');
   const [direction, setDirection] = useState<'deposit' | 'withdrawal'>(edit?.kind === 'savings' ? edit.direction : 'deposit');
   const [from, setFrom] = useState(edit && 'from' in edit ? sideKey(edit.from) : '');

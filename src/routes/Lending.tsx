@@ -14,11 +14,14 @@ import { newId, saveAccount, saveLending, saveTransaction } from '../db/repo';
 import { byPerson, lendingStatus, lentAccount, LENT_ACCOUNT_NAME, type LendingStatus } from '../domain/lending';
 import { TransactionSchema, type Account, type Lending } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
+import { debtStatus } from '../domain/ledger';
+import { debtCategory } from '../domain/fundmoves';
+import { isPersonDebt } from '../domain/rules';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { GlassBtn } from '../design/liquid';
 
 const crc = (n: number) => formatMoney(n, 'CRC');
-type SheetState = { kind: 'lend'; person?: string } | { kind: 'repay'; s: LendingStatus } | { kind: 'edit'; s: LendingStatus } | null;
+type SheetState = { kind: 'lend'; person?: string } | { kind: 'repay'; s: LendingStatus } | { kind: 'settle'; s: LendingStatus } | { kind: 'edit'; s: LendingStatus } | null;
 
 export async function ensureLentAccount(accounts: Account[]): Promise<Account> {
   const found = lentAccount(accounts);
@@ -40,6 +43,7 @@ export function LendingPanel({ compact }: { compact?: boolean } = {}) {
   const people = byPerson(rows);
   const total = open.reduce((s, r) => s + r.owed, 0);
   const overdue = open.filter((r) => r.overdue);
+  const canSettle = l.debts.some((d) => d.status !== 'paid');
 
   return (
     <Glass strong pad={compact ? 12 : 16} className={`lend-panel${compact ? ' compact' : ''}`} role="region" aria-label="Money I lent">
@@ -69,35 +73,40 @@ export function LendingPanel({ compact }: { compact?: boolean } = {}) {
       )}
       <div className={`scroll-box fill${compact ? ' lend-rows-compact' : ''}`} tabIndex={0} aria-label="Loans" style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
         {open.length === 0 && <p className="small muted" style={{ margin: 0 }}>Nobody owes you anything. Use "Lend money" when you lend someone money.</p>}
-        {open.map((r) => <LendingRow key={r.lending.id} r={r} onRepay={() => setSheet({ kind: 'repay', s: r })} onEdit={() => setSheet({ kind: 'edit', s: r })} />)}
+        {open.map((r) => <LendingRow key={r.lending.id} r={r} onRepay={() => setSheet({ kind: 'repay', s: r })} onSettle={canSettle ? () => setSheet({ kind: 'settle', s: r }) : undefined} onEdit={() => setSheet({ kind: 'edit', s: r })} />)}
         {closed.length > 0 && <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }} onClick={() => setShowClosed((x) => !x)}>{showClosed ? 'Hide' : 'Show'} paid back / forgiven ({closed.length})</button>}
         {showClosed && closed.map((r) => <LendingRow key={r.lending.id} r={r} onEdit={() => setSheet({ kind: 'edit', s: r })} />)}
       </div>
-      <Sheet open={!!sheet} onClose={() => setSheet(null)} title={!sheet ? '' : sheet.kind === 'lend' ? 'Lend money' : sheet.kind === 'repay' ? `${sheet.s.lending.person} paid me back` : `Loan to ${sheet.s.lending.person}`}>
+      <Sheet open={!!sheet} onClose={() => setSheet(null)} title={!sheet ? '' : sheet.kind === 'lend' ? 'Lend money' : sheet.kind === 'repay' ? `${sheet.s.lending.person} paid me back` : sheet.kind === 'settle' ? `Settle ${sheet.s.lending.person}'s loan against what I owe` : `Loan to ${sheet.s.lending.person}`}>
         {sheet?.kind === 'lend' && <LendForm person={sheet.person} onDone={() => setSheet(null)} />}
         {sheet?.kind === 'repay' && <RepayForm s={sheet.s} onDone={() => setSheet(null)} />}
+        {sheet?.kind === 'settle' && <SettleForm s={sheet.s} onDone={() => setSheet(null)} />}
         {sheet?.kind === 'edit' && <EditForm s={sheet.s} onDone={() => setSheet(null)} />}
       </Sheet>
     </Glass>
   );
 }
 
-function LendingRow({ r, onRepay, onEdit }: { r: LendingStatus; onRepay?: () => void; onEdit: () => void }) {
+function LendingRow({ r, onRepay, onSettle, onEdit }: { r: LendingStatus; onRepay?: () => void; onSettle?: () => void; onEdit: () => void }) {
   const x = r.lending;
+  const settled = r.movements.some((t) => t.tags.includes('settled'));
   const pct = r.lent ? Math.min(1, r.repaid / r.lent) : 0;
   return (
     <div className={`lend-row ${x.status !== 'open' ? 'closed' : ''}`}>
       <div className="lend-row-top">
         <button type="button" className="inv-name" onClick={onEdit}><b>{x.person}</b><span className="small faint">{x.description || 'Loan'} · {formatDateCR(x.lentOn)}{x.dueDate ? ` · due ${formatDateCR(x.dueDate)}` : ''}</span></button>
         <span style={{ marginLeft: 'auto', textAlign: 'right' }}>
-          {x.status === 'repaid' ? <Pill tone="income">Paid back</Pill> : x.status === 'forgiven' ? <Pill>Forgiven</Pill> : <b className="money">{crc(r.owed)}</b>}
+          {x.status === 'repaid' ? <Pill tone="income">{settled ? 'Settled vs debt' : 'Paid back'}</Pill> : x.status === 'forgiven' ? <Pill>Forgiven</Pill> : <b className="money">{crc(r.owed)}</b>}
           {r.overdue && <><br /><Pill tone="expense">Overdue</Pill></>}
         </span>
       </div>
       <div className="bar" style={{ height: 6 }} role="img" aria-label={`${Math.round(pct * 100)}% paid back`}><span style={{ width: `${pct * 100}%`, background: 'var(--income)' }} /></div>
       <div className="small faint" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <span>Lent {crc(r.lent)} · paid back {crc(r.repaid)}{r.lastRepaid ? ` (last ${formatDateCR(r.lastRepaid).slice(0, 5)})` : ''}</span>
-        {onRepay && <GlassBtn className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={onRepay}>Paid me back</GlassBtn>}
+        {(onRepay || onSettle) && <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+          {onSettle && <GlassBtn className="btn btn-sm" title="They pay you by you owing them less: take this loan off a debt" onClick={onSettle}>Settle vs debt</GlassBtn>}
+          {onRepay && <GlassBtn className="btn btn-sm" onClick={onRepay}>Paid me back</GlassBtn>}
+        </span>}
       </div>
     </div>
   );
@@ -181,6 +190,64 @@ function RepayForm({ s, onDone }: { s: LendingStatus; onDone: () => void }) {
       <ChipGroup<string> size="sm" label="Into" value={into} onChange={(v) => v && setInto(v)} options={accs.map((a) => ({ value: a.id, label: a.name.replace(/\s*\((checking|savings)\)$/i, '') }))} />
       {err && <p className="small" role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Save</GlassBtn></div>
+    </form>
+  );
+}
+
+/**
+ * They owe me, I owe them: settle one against the other. "Lower the debt now" writes one debt payment paid
+ * from "Money I lent" (the loan and the debt go down together, no cash moves, never spending). "I already
+ * took it off" only closes the loan, for when the debt's amount was already lowered by hand.
+ */
+function SettleForm({ s, onDone }: { s: LendingStatus; onDone: () => void }) {
+  const l = useLedger();
+  const who = s.lending.person.trim().toLowerCase();
+  const debts = l.debts.filter((d) => d.status !== 'paid')
+    .map((d) => ({ d, balance: Math.max(0, debtStatus(d, l.transactions).balance) }))
+    .sort((a, b) => Number(b.d.creditor.toLowerCase().includes(who)) - Number(a.d.creditor.toLowerCase().includes(who)) || Number(isPersonDebt(b.d)) - Number(isPersonDebt(a.d)));
+  const [debtId, setDebtId] = useState(debts[0]?.d.id ?? '');
+  const pick = debts.find((x) => x.d.id === debtId);
+  const [mode, setMode] = useState<'now' | 'done'>('now');
+  const [raw, setRaw] = useState(String(Math.min(s.owed, pick?.balance || s.owed) / 100));
+  const [date, setDate] = useState(todayISO());
+  const [err, setErr] = useState('');
+  const amount = parseAmountInput(raw, 'CRC') ?? 0;
+  async function save() {
+    if (!amount) return setErr('How much to settle?');
+    if (amount > s.owed) return setErr(`${s.lending.person} only owes you ${crc(s.owed)}`);
+    if (mode === 'now' && !pick) return setErr('Pick the debt it comes off');
+    if (mode === 'now' && pick && amount > pick.balance) return setErr(`You only owe ${crc(pick.balance)} on ${pick.d.creditor}`);
+    const rec = await ensureLentAccount(l.accounts);
+    const now = Date.now();
+    const base = { id: newId(), date, dateEstimated: false, currency: 'CRC' as const, tags: ['lending', 'settled'], notes: '', lendingId: s.lending.id, createdAt: now, updatedAt: now };
+    if (mode === 'now') {
+      const d = pick!.d;
+      const cat = debtCategory(d, l.categories) ?? l.categories.find((c) => c.group === 'Debt Service' && !c.archived);
+      if (!cat) return setErr('Add a Debt Service category first (Settings → Categories)');
+      await saveTransaction(TransactionSchema.parse({ ...base, kind: 'debt_payment', description: `Settled: ${s.lending.person}'s loan off ${d.creditor}`, from: { accountId: rec.id }, amount, debtId: d.id, categoryId: cat.id, interestPortion: 0 }));
+    } else {
+      await saveTransaction(TransactionSchema.parse({ ...base, kind: 'adjustment', description: `Settled: ${s.lending.person}'s loan (debt lowered by hand)`, side: { accountId: rec.id }, signedAmount: -amount, reason: 'Loan settled against a debt that was already lowered' }));
+    }
+    if (amount === s.owed) await saveLending({ ...s.lending, status: 'repaid' });
+    onDone();
+  }
+  return (
+    <form style={{ display: 'grid', gap: 12 }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <p className="small muted" style={{ margin: 0 }}>{s.lending.person} owes you <b className="money">{crc(s.owed)}</b>. Instead of paying you, it comes off what you owe. No money moves, nothing counts as spending.</p>
+      <ChipGroup<'now' | 'done'> size="sm" label="The debt" value={mode} onChange={(v) => v && setMode(v)}
+        info="'Lower it now' takes the amount off the debt for you. Pick 'I already lowered it' if you edited the debt's amount yourself: then only the loan closes, so it isn't counted twice."
+        options={[{ value: 'now', label: 'Lower it now' }, { value: 'done', label: 'I already lowered it by hand' }]} />
+      {mode === 'now' && (debts.length ? (
+        <div className="field"><label htmlFor="st-d">Comes off</label>
+          <select id="st-d" className="input" value={debtId} onChange={(e) => setDebtId(e.target.value)}>{debts.map(({ d, balance }) => <option key={d.id} value={d.id}>{d.creditor} · owe {crc(balance)}</option>)}</select></div>
+      ) : <p className="small" style={{ margin: 0, color: 'var(--expense)' }}>No open debt to settle against.</p>)}
+      <div className="grid2">
+        <div className="field"><label htmlFor="st-a">Amount</label><input id="st-a" data-autofocus className="input input-amount" inputMode="decimal" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
+        <div className="field"><label htmlFor="st-dt">Date</label><input id="st-dt" className="input" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></div>
+      </div>
+      {amount > 0 && <p className="small" style={{ margin: 0 }}>After: {s.lending.person} owes you <b className="money">{crc(Math.max(0, s.owed - amount))}</b>{mode === 'now' && pick ? <> · you owe {pick.d.creditor} <b className="money">{crc(Math.max(0, pick.balance - amount))}</b></> : null}.</p>}
+      {err && <p className="small" role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Settle</GlassBtn></div>
     </form>
   );
 }

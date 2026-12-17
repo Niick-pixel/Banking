@@ -231,17 +231,27 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .inv-tools .chipgroup-tray .chipopt { flex: 0 0 auto; }
 .inv-tools .chipopt-label { white-space: nowrap; overflow: visible; text-overflow: clip; }
 
-/* Inventory: actions column pinned to the right edge so Sell / Restock / Archive never scroll away */
-.inv-table th.inv-actions-cell, .inv-table td.inv-actions-cell {
-  position: sticky; right: 0; z-index: 1;
-  background: var(--bg-raised, var(--solid-surface));
-  box-shadow: -10px 0 12px -10px rgb(var(--shadow-rgb) / .25);
-  padding-left: 10px;
-}
-.inv-table thead th.inv-actions-cell { z-index: 2; }
-.inv-table tr.inv-out td.inv-actions-cell { background: var(--bg-raised, var(--solid-surface)); }
-/* long notes no longer push the table wider than the screen */
-.inv-table td.inv-notes-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+/* Inventory: no scrolling either way. Fixed columns share the panel's width; rows come in pages that fit. */
+.inv-table-box { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.inv-table { table-layout: fixed; width: 100%; }
+.inv-table th, .inv-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 5px; }
+.inv-table thead tr { height: 34px; }
+.inv-table tbody tr { height: 40px; }
+.inv-th { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; }
+.inv-table .inv-cell-btn { min-width: 0; max-width: 100%; padding: 4px; }
+.inv-table .inv-cell { width: 100%; min-width: 0; }
+.inv-table .inv-stock { gap: 2px; max-width: 100%; }
+.inv-table .inv-stock .btn { width: 22px; height: 24px; flex: none; }
+.inv-table .inv-stock .inv-cell-btn { padding: 4px 2px; text-align: center; }
+.inv-table td.inv-actions-cell { text-align: right; }
+.inv-actions { display: inline-flex; gap: 4px; justify-content: flex-end; }
+.btn.icon-only { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; flex: none; }
+.inv-pager { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; flex: none; }
+.inv-pages { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.inv-cats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: none; }
+.inv-rename { display: inline-flex; gap: 6px; align-items: center; }
+.inv-rename .input { height: 32px; width: 180px; }
+@media (max-width: 1100px) { .inv-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 30%); overflow: hidden !important; } }
 
 /* Debts: money meant for a debt that didn't count, and the debt's full history */
 .stray { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--r-group); border: 1px solid rgb(var(--amber) / .55); background: rgb(var(--amber) / .08); }
@@ -658,3 +668,38 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .bb-how ol { margin: 8px 0 0; padding-left: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 28px; color: var(--text-2); }
 .bb-how li { padding-left: 4px; line-height: 1.45; }
 .bb-how li::marker { color: var(--savings); font-weight: 800; }
+
+/* Funds: month-end tooltip (held, in, out per owner) */
+.funds-tip { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--solid-surface); border: 1px solid var(--glass-border); box-shadow: 0 8px 24px rgb(var(--shadow-rgb) / .18); font-size: 13px; min-width: 230px; }
+.funds-tip-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+.funds-tip-row .small { grid-column: 1 / -1; }
+.funds-table td.num .small { font-weight: 400; }
+
+/* Activity: bills waiting for confirmation (the number on the Activity tab) */
+.bills-confirm { display: grid; gap: 8px; flex: none; border-color: rgb(var(--amber) / .55) !important; margin-bottom: 12px; }
+.bills-confirm-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.bills-confirm-head .small { flex: 1 1 320px; }
+.bills-confirm-row { display: flex; gap: 8px; align-items: center; }
+.bills-confirm-row > :first-child { flex: 1; min-width: 0; }
+.coach-bill { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--glass-stroke); }
+.inv-cats .chipgroup-tray .chipopt { flex: 0 0 auto; }
+.inv-cats .chipopt-label { white-space: nowrap; overflow: visible; text-overflow: clip; }
+
+/* Narrow windows: Money I lent stacks (title, total, then the loans), never loans above the title */
+@media (max-width: 1000px) {
+  .lend-panel.compact { grid-template-columns: minmax(0, 1fr); }
+  .lend-panel.compact > .lend-rows-compact { grid-column: 1; grid-row: auto; }
+}
+/* Phone: the page itself scrolls (like every phone page); the product table shows its page of rows in full */
+.inv-margins { flex-wrap: wrap; }
+@media (max-width: 860px) {
+  .inv-grid { grid-template-rows: none; overflow: visible !important; }
+  .inv-list { min-height: 0; }
+  .inv-table-box { flex: none; overflow: visible; }
+  .inv-grid.fill, .inv-table-box.fill, .inv-list { flex: none !important; height: auto !important; }
+  .inv-table .inv-stock .btn { display: none; }
+  .inv-actions { gap: 2px; }
+  .inv-actions .btn.icon-only { width: 26px; height: 26px; }
+  .inv-actions .btn-ghost.icon-only { display: none; } /* archive lives on the desktop table */
+  .inv-table th, .inv-table td { padding: 4px 3px; }
+}

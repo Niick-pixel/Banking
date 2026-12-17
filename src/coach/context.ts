@@ -77,7 +77,7 @@ export function spendOf(t: Transaction): { categoryId?: string; amount: number }
   if (t.currency !== 'CRC') return null;
   // Stock bought to resell is an investment, not spending (rule book type "stock").
   if (t.kind === 'expense') return t.tags.includes('investment') ? null : { categoryId: t.categoryId, amount: t.amount };
-  if (t.kind === 'debt_payment') return { categoryId: t.categoryId, amount: t.amount };
+  if (t.kind === 'debt_payment') return t.tags.includes('settled') ? null : { categoryId: t.categoryId, amount: t.amount };
   return null;
 }
 

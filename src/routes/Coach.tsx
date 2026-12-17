@@ -10,7 +10,7 @@ import { useCssVar, useTheme } from '../app/theme';
 import { Glass, Pill } from '../design/components';
 import { fmt, fmtShort } from '../design/components/charts';
 import { InfoTip } from '../design/components/InfoTip';
-import { Empty, PageHeader } from '../ui/Sheet';
+import { Empty, PageHeader, Sheet } from '../ui/Sheet';
 import { formatMoney, parseAmountInput, type Minor } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { ChipGroup } from '../design/components/ChipGroup';
@@ -19,6 +19,8 @@ import type { Insight, Severity } from '../coach/types';
 import type { SplitLine } from '../coach/windfall';
 import { usePersisted } from '../app/persist';
 import { DuplicateReview } from './DuplicateReview';
+import { PendingRow, RecurringForm, type RecurringDraft } from './Bills';
+import { saveDebt } from '../db/repo';
 import { legs as legsOf } from '../domain/ledger';
 import { plainFor } from '../coach/plain';
 import { AREAS, AREA_ORDER, areaOf, categoryOf, trendFor, type AreaId, type Trend } from '../coach/areas';
@@ -102,6 +104,8 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
   const [split, setSplit] = useState(false);
   const [done, setDone] = useState('');
   const [dup, setDup] = useState(false);
+  const [recur, setRecur] = useState<RecurringDraft | null>(null);
+  const [confirmBill, setConfirmBill] = useState(false);
   const sev = SEVERITY[i.severity];
   const p = (i.action?.payload ?? {}) as Record<string, unknown>;
 
@@ -112,6 +116,7 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
   const cat = catId ? l.category.get(catId) : undefined;
   const trend = compact ? null : trendFor(i, l.flows, todayISO(), cat?.id, cat?.name);
   const tx = p.transactionId ? l.transactions.find((t) => t.id === p.transactionId) : undefined;
+  const billRule = i.ruleId === 'R8' && typeof p.ruleId === 'string' ? l.recurring.find((r) => r.id === p.ruleId) : undefined;
   const primaryTo = typeof p.to === 'string' ? p.to.split(/[?#]/)[0] : '';
   // More ways to act on it, picked from what the alert is about. The primary action stays first.
   const extras: { label: string; run: () => void }[] = [];
@@ -129,6 +134,22 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
     switch (i.action.kind) {
       case 'open': case 'recategorize': {
         if (i.ruleId === 'R17' && Array.isArray(p.ids)) { setDup(true); return; }
+        // A bill the Coach found (R13) or a savings plan (R16): the new recurring item, already filled in.
+        const draft = p.recurring as RecurringDraft | undefined;
+        if (draft && (draft.amount ?? 0) > 0) { setRecur(draft); return; }
+        // A missing bill (R8): confirm it with the real amount, or skip it, right here.
+        if (i.ruleId === 'R8' && billRule) { setConfirmBill((x) => !x); return; }
+        // A fixed bill that's usually there (R8, inferred): Add, with its category and usual amount.
+        const quick = p.quickAdd as { categoryId?: string; amount?: number } | undefined;
+        if (quick) { qa.open(undefined, 'expense', undefined, { categoryId: quick.categoryId, amount: quick.amount }); return; }
+        // Payoff slipping (R11): raise the debt's monthly plan by what keeps the old date.
+        const debt = typeof p.debtId === 'string' ? l.debts.find((d) => d.id === p.debtId) : undefined;
+        if (debt && Number(p.extra) > 0) {
+          const plan = (debt.plannedMonthlyPayment ?? 0) + Number(p.extra);
+          await saveDebt({ ...debt, plannedMonthlyPayment: plan, updatedAt: Date.now() });
+          setDone(`${debt.creditor}: monthly plan is now ${crc(plan)}. Change it any time in Debts.`);
+          return;
+        }
         const tx = p.transactionId ? l.transactions.find((t) => t.id === p.transactionId) : undefined;
         if (tx && i.action.kind === 'recategorize') qa.open(tx);
         else if (p.to) { nav(String(p.to)); const h = String(p.to).split('#')[1]; if (h) jump(h); }
@@ -187,6 +208,15 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
         {!i.requiresReason && <GlassBtn className="btn btn-sm" style={{ marginLeft: 'auto' }} title="Mark as seen: it leaves the inbox until something changes" onClick={() => void coach.dismiss(i)}>✓ Got it</GlassBtn>}
       </div>
       {i.ruleId === 'R17' && Array.isArray(p.ids) && <DuplicateReview open={dup} ids={p.ids as string[]} onClose={() => setDup(false)} />}
+      {confirmBill && billRule && typeof p.date === 'string' && (
+        <div className="coach-inline coach-bill">
+          <PendingRow p={{ rule: billRule, date: p.date }} />
+          <p className="small muted" style={{ margin: 0 }}>Confirm logs it with this amount; Skip marks this date as not paid, so the alert goes away.</p>
+        </div>
+      )}
+      <Sheet open={!!recur} onClose={() => setRecur(null)} title={recur?.kind === 'savings' ? 'New monthly savings' : 'New recurring bill'}>
+        {recur && <RecurringForm draft={recur} onDone={() => { setRecur(null); setDone(`${recur.name ?? 'It'} is now recurring: it shows in the calendar and the forecast.`); void coach.dismiss(i); }} />}
+      </Sheet>
       {done && <p className="small" role="status" style={{ margin: 0, color: 'var(--income)' }}>✓ {done}</p>}
 
       <AnimatePresence initial={false}>

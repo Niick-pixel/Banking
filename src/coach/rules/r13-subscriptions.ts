@@ -13,6 +13,8 @@ export const R13 = rule({
     const months = [ctx.month, shiftMonth(ctx.month, -1), shiftMonth(ctx.month, -2)];
     const by = new Map<string, Map<string, number>>(); // key → month → amount
     const names = new Map<string, string>();
+    const last = new Map<string, { date: string; categoryId?: string; accountId: string }>(); // the latest charge: where it's paid from, which day
+
     for (const t of ctx.past) {
       const s = spendOf(t);
       if (!s || t.kind !== 'expense' || !t.description || t.tags.includes('migrated-summary')) continue;
@@ -23,6 +25,7 @@ export const R13 = rule({
       const m = by.get(k) ?? new Map<string, number>();
       if (m.has(mk)) { m.set(mk, -1); } else m.set(mk, s.amount); // two in one month → not a subscription
       by.set(k, m); names.set(k, t.description);
+      if ((last.get(k)?.date ?? '') <= t.date) last.set(k, { date: t.date, categoryId: s.categoryId, accountId: t.from.accountId });
     }
     const known = ctx.recurring.map((r) => key(r.name));
     for (const [k, m] of by) {
@@ -36,7 +39,7 @@ export const R13 = rule({
           body: ctx.say('Track it as recurring so it shows in your bills and the forecast. Not needed any more? Cancel it.', 'Adding it as a recurring bill means you never have to log it by hand.'),
           why: { formula: 'same description, amount within ±5%, consecutive months', inputs: { [prevMonth]: crc(prev), latest: crc(cur) }, threshold: `±${pct(p.tolerance)}` },
           impactCRC: cur * 12, actWithinDays: 30, confidence: 0.7,
-          action: { label: 'Add as recurring', kind: 'open', payload: { to: '/bills', name: names.get(k), amount: cur } },
+          action: { label: 'Add as recurring', kind: 'open', payload: { to: '/calendar', categoryId: last.get(k)?.categoryId, recurring: { name: names.get(k), kind: 'expense', amount: cur, categoryId: last.get(k)?.categoryId, from: last.get(k)?.accountId, day: Number(last.get(k)?.date.slice(8, 10) ?? 1) } } },
           dedupeKey: `R13:sub:${k}`,
         }));
       } else if (change > p.rise && change < 1) {

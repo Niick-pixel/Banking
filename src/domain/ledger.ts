@@ -17,7 +17,7 @@
  */
 import type { Account, Debt, Side, Transaction } from './schemas';
 import { postingsOf } from './journal';
-import { cardDebtSplit, classify, ruleContextOf } from './rules';
+import { cardDebtSplit, classify, isSettlement, ruleContextOf } from './rules';
 import { monthKey, type ISODate, type MonthKey } from '../lib/dates';
 import { MoneyError } from '../lib/money';
 
@@ -192,7 +192,11 @@ export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey
         if (tx.kind === 'debt_payment') { f.interestPaid += a; f.debtService += a; f.costOfDebt += a; }
         else if (type === 'cost_of_debt') f.costOfDebt += a;
       } else if (p.key === 'inventory') { f.invested += a; if (tx.kind === 'expense') addCat(f, tx.categoryId, a); }
-      else if (p.key.startsWith('debt:') && tx.kind === 'debt_payment') {
+      else if (p.key.startsWith('debt:') && tx.kind === 'debt_payment' && isSettlement(tx)) {
+        // Settled against money they owed me: the debt and "Money I lent" both go down, no cash moved.
+        f.loanPaid += a; f.lentNet -= a;
+        if (person) f.peoplePaid += a;
+      } else if (p.key.startsWith('debt:') && tx.kind === 'debt_payment') {
         f.loanPaid += a; f.debtService += a; addCat(f, tx.categoryId, a);
         if (person) f.peoplePaid += a;
       } else if (p.key.startsWith('debt:') && tx.kind === 'debt_draw') {
@@ -273,25 +277,36 @@ export function debtStatus(debt: Debt, txs: Transaction[]): DebtStatus {
   return { debtId: debt.id, drawn, adjusted, principalPaid, interestPaid, balance, gapVsConfirmed: gap };
 }
 
-export interface PotMonth { month: string; byOwner: Record<'mine' | 'hers' | 'shared', number>; net: number; endBalance: number }
+type Owner = 'mine' | 'hers' | 'shared';
+const owners = (): Record<Owner, number> => ({ mine: 0, hers: 0, shared: 0 });
+/**
+ * One month of the funds, per owner: the change (`byOwner`), what went in (`added`), what came out
+ * (`taken`, positive) and what the funds held at the end of the month (`held`). `net` / `endBalance` are the
+ * same for all funds together.
+ */
+export interface PotMonth { month: string; byOwner: Record<Owner, number>; added: Record<Owner, number>; taken: Record<Owner, number>; held: Record<Owner, number>; net: number; endBalance: number }
 
-/** Month-by-month change per pot owner for a year, with the running total of all pots. */
-export function potsByMonth(pots: { id: string; owner: 'mine' | 'hers' | 'shared' }[], txs: Transaction[], year: number): PotMonth[] {
+/** Month-by-month funds for a year: in, out and the balance each owner's funds ended the month with. */
+export function potsByMonth(pots: { id: string; owner: Owner }[], txs: Transaction[], year: number): PotMonth[] {
   const owner = new Map(pots.map((p) => [p.id, p.owner]));
-  const months: PotMonth[] = Array.from({ length: 12 }, (_, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, byOwner: { mine: 0, hers: 0, shared: 0 }, net: 0, endBalance: 0 }));
-  let opening = 0;
+  const months: PotMonth[] = Array.from({ length: 12 }, (_, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, byOwner: owners(), added: owners(), taken: owners(), held: owners(), net: 0, endBalance: 0 }));
+  const opening = owners();
   for (const tx of txs) {
     for (const leg of legs(tx)) {
       const o = leg.potId ? owner.get(leg.potId) : undefined;
       if (!o) continue;
       const y = Number(tx.date.slice(0, 4));
-      if (y < year) { opening += leg.amount; continue; }
+      if (y < year) { opening[o] += leg.amount; continue; }
       if (y > year) continue;
       const m = months[Number(tx.date.slice(5, 7)) - 1]!;
       m.byOwner[o] += leg.amount; m.net += leg.amount;
+      if (leg.amount > 0) m.added[o] += leg.amount; else m.taken[o] -= leg.amount;
     }
   }
-  let run = opening;
-  for (const m of months) { run += m.net; m.endBalance = run; }
+  const run = { ...opening };
+  for (const m of months) {
+    for (const o of ['mine', 'hers', 'shared'] as const) { run[o] += m.byOwner[o]; m.held[o] = run[o]; }
+    m.endBalance = run.mine + run.hers + run.shared;
+  }
   return months;
 }

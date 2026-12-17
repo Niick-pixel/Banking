@@ -5,6 +5,7 @@ import { useQuickAdd } from '../app/QuickAdd';
 import { Collapse, Money, Pill } from '../design/components';
 import { Empty, PageHeader, Sheet, Toast } from '../ui/Sheet';
 import { TasaCeroStrip } from './TasaCeroStrip';
+import { BillsToConfirm } from './BillsToConfirm';
 import { BigBuysStrip } from './BigBuys';
 import { BankInbox } from '../app/bankalerts';
 import { formatDateCR, monthKey } from '../lib/dates';
@@ -182,6 +183,7 @@ export default function Transactions() {
       <PageHeader title="Transactions" sub={`${filtered.length} of ${l.transactions.length} movements`}>
         <GlassBtn className="btn btn-primary" onClick={() => qa.open()}>+ Add <kbd className="small" style={{ opacity: .7 }}>N</kbd></GlassBtn>
       </PageHeader>
+      <BillsToConfirm />
       <BankInbox />
       <TasaCeroStrip />
       <BigBuysStrip />

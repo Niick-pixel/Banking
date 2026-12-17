@@ -24,7 +24,22 @@ export interface ProductMath {
   totalCost: number; margin: number; marginPct: number; minPrice: number; maxPrice: number;
 }
 /** Same formulas as the workbook: total cost = cost + shipping; min/max price give the chosen margins. */
-export function productMath(p: Pick<Product, 'unitCost' | 'shipping' | 'price'>, m: MarginPrefs = DEFAULT_MARGINS): ProductMath {
+/** The margins a product is held to: its own when set, else the store's. */
+export function marginsOf(p: Pick<Product, 'marginMin' | 'marginMax'>, m: MarginPrefs = DEFAULT_MARGINS): MarginPrefs {
+  return { min: p.marginMin ?? m.min, max: p.marginMax ?? m.max };
+}
+
+/** "20-35", "20–35%", "25" (one number = min and max) → a range in 0–1; "" → undefined (use the store's). */
+export function parseMarginRange(raw: string): MarginPrefs | undefined | 'invalid' {
+  const nums = raw.replace(/,/g, '.').match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  if (!raw.trim() || !nums.length) return undefined;
+  const [a, b = a] = nums as [number, number?] as [number, number];
+  const min = Math.min(a, b) / 100, max = Math.max(a, b) / 100;
+  return min >= 0 && max < 1 ? { min, max } : 'invalid';
+}
+
+export function productMath(p: Pick<Product, 'unitCost' | 'shipping' | 'price'> & Partial<Pick<Product, 'marginMin' | 'marginMax'>>, store: MarginPrefs = DEFAULT_MARGINS): ProductMath {
+  const m = marginsOf(p, store);
   const totalCost = p.unitCost + p.shipping;
   const margin = p.price - totalCost;
   return {

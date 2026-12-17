@@ -4,7 +4,7 @@ import { useLedger } from '../app/data';
 import { useCssVar } from '../app/theme';
 import { Glass, Money, Pill, Segmented } from '../design/components';
 import { PageHeader, Sheet } from '../ui/Sheet';
-import { potsByMonth, balancesNow } from '../domain/ledger';
+import { potsByMonth, balancesNow, type PotMonth } from '../domain/ledger';
 import { newId, saveTransaction } from '../db/repo';
 import type { Debt, Pot } from '../domain/schemas';
 import { formatMoney, parseAmountInput } from '../lib/money';
@@ -37,7 +37,11 @@ export default function Pots() {
   const months = useMemo(() => potsByMonth(l.pots, l.transactions, year), [l.pots, l.transactions, year]);
   const hasShared = l.pots.some((p) => p.owner === 'shared');
   const funded = l.debts.filter((d) => d.fundPotId && d.status !== 'paid');
-  const data = months.map((m, i) => ({ month: M[i], Hers: m.byOwner.hers, Mine: m.byOwner.mine }));
+  // What each owner's funds held at the end of every month (not the change: a month with ₡100k in and ₡100k out still held money).
+  const thisMonth = today.slice(0, 7);
+  const shown = months.filter((m) => m.month <= thisMonth);
+  const data = shown.map((m) => ({ month: M[Number(m.month.slice(5, 7)) - 1], Hers: m.held.hers, Mine: m.held.mine, ...(hasShared ? { Shared: m.held.shared } : {}), m }));
+  const owners = (['hers', 'mine', ...(hasShared ? ['shared'] as const : [])] as const);
   const fmtShort = (v: number) => `₡${Math.round(v / 100_000)}k`;
 
   if (!l.pots.length) {
@@ -93,28 +97,47 @@ export default function Pots() {
           </div>
         </div>
         {view === 'chart' ? (
-          <div className="funds-month-body" role="img" aria-label="Money added to funds each month, Hers and Mine stacked. Switch to Table for exact values.">
+          <div className="funds-month-body" role="img" aria-label="What each fund held at the end of each month, Hers and Mine stacked. Switch to Table for what went in and out.">
             <ResponsiveContainer>
               <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} stackOffset="sign">
                 <CartesianGrid vertical={false} stroke={grid} />
                 <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 12 }} />
                 <YAxis tickFormatter={fmtShort} tickLine={false} axisLine={false} width={52} tick={{ fill: axis, fontSize: 12 }} />
                 <ReferenceLine y={0} stroke={axis} />
-                <Tooltip formatter={(v: number) => formatMoney(v, 'CRC')} contentStyle={{ background: 'var(--solid-surface)', border: '1px solid var(--glass-border)', borderRadius: 12 }} cursor={{ fill: 'var(--accent-soft)' }} />
+                <Tooltip cursor={{ fill: 'var(--accent-soft)' }} content={({ active, payload }) => {
+                  const m = active ? (payload?.[0]?.payload as { m?: PotMonth } | undefined)?.m : undefined;
+                  if (!m) return null;
+                  return (
+                    <div className="funds-tip">
+                      <b>{M[Number(m.month.slice(5, 7)) - 1]} {m.month.slice(0, 4)} · end of month</b>
+                      {owners.map((o) => (
+                        <div key={o} className="funds-tip-row">
+                          <span style={{ color: `var(--${o})` }}>● {OWNER_LABEL[o]}</span>
+                          <b className="money">{formatMoney(m.held[o], 'CRC')}</b>
+                          <span className="small faint">{m.added[o] ? `+${formatMoney(m.added[o], 'CRC')} in` : 'nothing in'} · {m.taken[o] ? `−${formatMoney(m.taken[o], 'CRC')} out` : 'nothing out'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }} />
                 <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 13 }} />
                 <Bar dataKey="Mine" stackId="a" fill={mineC} stroke="var(--solid-surface)" strokeWidth={1} />
+                {hasShared && <Bar dataKey="Shared" stackId="a" fill="var(--shared, var(--accent))" stroke="var(--solid-surface)" strokeWidth={1} />}
                 <Bar dataKey="Hers" stackId="a" fill={hersC} stroke="var(--solid-surface)" strokeWidth={1} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         ) : (
           <div className="funds-month-body scroll-box" tabIndex={0}>
-            <table className="table">
-              <thead><tr><th>Month</th><th className="num">Hers</th><th className="num">Mine</th>{hasShared && <th className="num">Shared</th>}<th className="num">Total</th><th className="num">Balance</th></tr></thead>
-              <tbody>{months.map((m, i) => (
-                <tr key={m.month}><td>{M[i]}</td><td className="num">{m.byOwner.hers ? formatMoney(m.byOwner.hers, 'CRC', { parens: true }) : '—'}</td><td className="num">{m.byOwner.mine ? formatMoney(m.byOwner.mine, 'CRC', { parens: true }) : '—'}</td>
-                  {hasShared && <td className="num">{m.byOwner.shared ? formatMoney(m.byOwner.shared, 'CRC', { parens: true }) : '—'}</td>}
-                  <td className="num">{m.net ? formatMoney(m.net, 'CRC', { parens: true }) : '—'}</td><td className="num">{formatMoney(m.endBalance, 'CRC')}</td></tr>))}</tbody>
+            <table className="table funds-table">
+              <thead><tr><th>Month</th>{owners.map((o) => <th key={o} className="num">{OWNER_LABEL[o]}</th>)}<th className="num">All funds</th></tr></thead>
+              <tbody>{shown.map((m) => (
+                <tr key={m.month}><td>{M[Number(m.month.slice(5, 7)) - 1]}</td>
+                  {owners.map((o) => (
+                    <td key={o} className="num"><b className="money">{formatMoney(m.held[o], 'CRC')}</b>
+                      {(m.added[o] > 0 || m.taken[o] > 0) && <div className="small faint">{m.added[o] ? `+${formatMoney(m.added[o], 'CRC')}` : ''}{m.added[o] && m.taken[o] ? ' · ' : ''}{m.taken[o] ? `−${formatMoney(m.taken[o], 'CRC')}` : ''}</div>}</td>
+                  ))}
+                  <td className="num"><b className="money">{formatMoney(m.endBalance, 'CRC')}</b>{m.net ? <div className="small faint">{formatMoney(m.net, 'CRC', { parens: true })}</div> : null}</td></tr>))}</tbody>
             </table>
           </div>
         )}

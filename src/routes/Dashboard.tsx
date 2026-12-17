@@ -236,8 +236,10 @@ export default function Dashboard() {
               {attn.map((i, k) => {
                 const ic = ICON[i.severity];
                 const p = (i.action?.payload ?? {}) as Record<string, unknown>;
-                const to = i.action?.kind === 'open' && typeof p.to === 'string' ? p.to : `/coach`;
-                const label = i.action?.kind === 'open' ? i.action.label : 'Review';
+                // Cards whose button does something (add a bill, confirm it, raise a plan) are worked on in the Coach, not on a bare page.
+                const acts = !!(p.recurring || p.quickAdd || p.extra || p.ruleId || p.ids);
+                const to = i.action?.kind === 'open' && !acts && typeof p.to === 'string' ? p.to : `/coach`;
+                const label = i.action?.kind === 'open' && !acts ? i.action.label : 'Review';
                 return (
                   <li key={i.dedupeKey}>
                     <span className={`ico ${ic.tone}`}><ic.Icon size={16} aria-hidden /></span>
