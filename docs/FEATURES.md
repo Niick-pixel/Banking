@@ -104,7 +104,7 @@ All new rules have on/off and thresholds in Settings → Coach → Rules, plain-
 | **"Help me change one habit"** | **Coach → Challenges: skip a category, weekly limit, no-spend days, no small buys, weekend limit. Counted from your movements (nothing to tick), with streak, pace and days left. Ideas come from your last 90 days. A won challenge credits what you didn't spend vs your usual to Money not wasted** | 🆕 v0.42 |
 | **"Does the Coach actually help?"** | **Coach → Journal: every alert shown and what happened (acted on, dismissed, snoozed, not useful, fixed on its own), and a per-rule table of how often each one helps** | 🆕 v0.42 |
 
-⏭ Next: R12 "Open debt scenarios" should open the scenario panel of the costliest debt, already expanded. R36 (review queue) arrives with Phase 5.
+⏭ Next: R12 "Open debt scenarios" should open the scenario panel of the costliest debt, already expanded. R36 (To review piling up) arrived in v0.43.
 
 ## 3. Activity
 
@@ -118,6 +118,18 @@ All new rules have on/off and thresholds in Settings → Coach → Rules, plain-
 | Fix many at once | Multi-select: recategorize, delete | ✅ |
 | A refund to a credit card | Refund kind lowers spending and what the card owes | ✅ v0.36 |
 | Dollars | Entered in USD with the day's BCCR rate or my own | ✅ |
+
+### 3.2 Data quality and automation (v0.43)
+
+| Need | What it does | Status |
+|---|---|---|
+| **"What came in on its own?"** | **Activity → To review: movements from statement imports, bank alerts and anything uncategorized, oldest first. Change the category, mark it right, or delete a double (with Undo). Fixing one offers “Make a rule”, which also fixes the twins waiting** | 🆕 v0.43 |
+| **"Do this every time"** | **Rules (from To review): triggers on description (has the word / contains / starts / ends / is / pattern), notes, amount, account, type, weekday, category, tag; all or any; actions set category, add tag, rename, add note, “didn't need it”, split by %, mark reviewed. Run top to bottom, a rule can stop the rest, running twice equals running once. Live preview, then apply to past movements with a tick list** | 🆕 v0.43 |
+| **"Import my bank's file"** | **Import a statement: CSV from any bank (separator, header row, columns, date order, decimals detected and editable; save the mapping, picked by file name next time) or OFX/QFX. Same file twice adds nothing; rows you typed in by hand are matched (same amount, within 3 days); card payments are left out. Rules run on the new rows; everything waits in To review; one Undo per import** | 🆕 v0.43 |
+| **"Which bills happened since I last looked?"** | **Since last time: every recurring item since your last visit and the next 7 days — waiting, posted for you, skipped. Post with the real amount, post on another day, skip, take back, or post all** | 🆕 v0.43 |
+| **"Does the app match my statement?"** | **Reconcile (from Balance check-in): tick the lines on the statement; it can only finish when the cleared balance equals the statement. Then those lines are cleared, the account is confirmed through that date (earlier lines lock in), and the statement balance is kept** | 🆕 v0.43 |
+| **Find and fix many** | **Activity → Find & edit: text, dates, amount range, accounts, categories, tags, type and flags (to review, not cleared, no category, didn't need it, imported); save a search by name; bulk set category, add tag, mark reviewed, “didn't need it”, delete** | 🆕 v0.43 |
+| Bank alerts | Logged alerts go through your rules and wait in To review | 🆕 v0.43 |
 
 ### 3.2 Calendar / bills
 
@@ -171,7 +183,7 @@ Every report below shares one period picker (this month, last 3/6/12 months, yea
 | **"Monthly check-in"** | **Review: 8 steps (money in & out, plan vs actual, where it went, trend, wins, debts & net worth, coming up, one commitment). Stop anytime and resume on any device; finished months get a ✓** | 🆕 |
 | "How was my year?" | Year in review: totals, best and hardest month, biggest costs vs last year, top places, income sources, net worth change, one goal for next year | 🆕 |
 
-⏭ Planning (targets, rollover, Age of Money, payoff plan, crossover) shipped in v0.41: see Budget, Debts and Wealth. Coach 2.0 (26 new rules, checkup, challenges, journal) shipped in v0.42. Next (Phase 5): data quality and automation.
+⏭ Planning (targets, rollover, Age of Money, payoff plan, crossover) shipped in v0.41: see Budget, Debts and Wealth. Coach 2.0 (26 new rules, checkup, challenges, journal) shipped in v0.42. Data quality and automation (rules, To review, statement import, reconcile, since last time, find & edit) shipped in v0.43: see Activity.
 
 ## 6. Debts & lending
 

@@ -4,6 +4,9 @@ import type { Dashboard, ReportSpec } from './savedReports';
 import type { PlanKind, Target } from './planning';
 import type { Challenge } from '../coach/challenges';
 import type { CheckupRecord } from '../coach/checkup';
+import type { UserRule } from './userRules';
+import type { ImportPreset } from '../import/statement';
+import type { SavedFilter } from './finder';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -55,6 +58,14 @@ export const PREF_DEFAULTS = {
   challenges: [] as Challenge[],
   /** Checkup results, one per quarter (Coach → Checkup). */
   checkups: [] as CheckupRecord[],
+  /** Your own rules (Activity → Rules), run top to bottom. */
+  userRules: [] as UserRule[],
+  /** Column mappings for bank statement files, by name (Activity → Import). */
+  importPresets: [] as ImportPreset[],
+  /** Saved searches (Activity → Find & edit). */
+  savedFilters: [] as SavedFilter[],
+  /** The last day you went through "Since last time" for recurring items. */
+  sinceLastRun: '' as string,
 };
 
 export interface ReviewProgress { step: number; doneAt?: number; commitment?: string }

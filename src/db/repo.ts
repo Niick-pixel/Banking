@@ -12,7 +12,7 @@ import {
 } from '../domain/schemas';
 import type { ImportPlan } from '../import/workbook';
 import { dueCuotaTransactions } from '../domain/installments';
-import { buildOccurrence, dueOccurrences } from '../domain/recurring';
+import { buildOccurrence, dueOccurrences, recurringTxId } from '../domain/recurring';
 import { todayISO } from '../lib/dates';
 
 export const newId = () => crypto.randomUUID();
@@ -371,4 +371,63 @@ export async function undoRepair(d = db): Promise<number> {
     await d.settings.delete(REPAIR_KEY);
   });
   return rec.befores.length;
+}
+
+// ── Data quality (v0.43) ──────────────────────────────────────────────────
+/** Save many edited movements at once (bulk edit, rules applied to the past, review). Each change is audited. */
+export async function saveTransactions(txs: Transaction[], d = db): Promise<number> {
+  if (!txs.length) return 0;
+  const now = Date.now();
+  await d.transaction('rw', d.transactions, d.audit, async () => { for (const t of txs) await audited(d, 'transactions', { ...t, updatedAt: now }); });
+  return txs.length;
+}
+
+/** Delete many movements (bulk edit). Each deletion is audited. */
+export async function deleteTransactions(ids: string[], d = db): Promise<number> {
+  for (const id of ids) await deleteTransaction(id, d);
+  return ids.length;
+}
+
+/**
+ * Finish a reconcile: the ticked movements become cleared, the account is confirmed up to the
+ * statement date, and the statement balance is kept as a snapshot. Refuses if the numbers don't match.
+ */
+export async function finishReconcile(acc: Account, tickedIds: string[], statementDate: string, statementBalance: number, clearedBalance: number, d = db) {
+  if (clearedBalance !== statementBalance) throw new Error('The cleared balance must equal the statement before it can be finished.');
+  const now = Date.now();
+  await d.transaction('rw', [d.transactions, d.accounts, d.snapshots, d.audit], async () => {
+    for (const id of tickedIds) {
+      const t = await d.transactions.get(id);
+      if (t && !t.cleared) await audited(d, 'transactions', { ...t, cleared: true, updatedAt: now });
+    }
+    await audited(d, 'accounts', { ...acc, reconciledThrough: statementDate, updatedAt: now });
+  });
+  await saveSnapshot(acc.id, statementDate, statementBalance, d);
+}
+
+/** Bank statement import: the new movements (and the statement's closing balance) as one batch you can undo. */
+export async function commitStatement(fileName: string, txs: Transaction[], balance: { accountId: string; date: string; amount: number } | undefined, d = db): Promise<ImportBatch> {
+  const batchId = newId();
+  const now = Date.now();
+  const tagged = txs.map((t) => TransactionSchema.parse({ ...t, importBatchId: batchId }));
+  const snaps: BalanceSnapshot[] = balance ? [{ id: newId(), accountId: balance.accountId, date: balance.date, balance: balance.amount, source: 'import', importBatchId: batchId, createdAt: now, updatedAt: now }] : [];
+  const created = { transactions: tagged.map((t) => t.id), snapshots: snaps.map((s) => s.id) };
+  const batch: ImportBatch = { id: batchId, fileName, kind: 'statement', importedAt: now, status: 'committed', created, counts: { transactions: tagged.length, snapshots: snaps.length }, createdAt: now, updatedAt: now };
+  await d.transaction('rw', [d.transactions, d.snapshots, d.importBatches], async () => {
+    await d.transactions.bulkAdd(tagged);
+    if (snaps.length) await d.snapshots.bulkAdd(snaps);
+    await d.importBatches.add(batch);
+  });
+  return batch;
+}
+
+/** Post a recurring occurrence on another day (postpone or bring forward). It still counts as that occurrence. */
+export async function postOccurrenceOn(r: RecurringRule, date: string, on: string, amount?: number, d = db) {
+  return saveTransaction({ ...buildOccurrence(r, date, Date.now(), amount), date: on }, d);
+}
+
+/** Take back a posted occurrence: delete it and remember it as skipped, so it isn't posted again. */
+export async function unpostOccurrence(r: RecurringRule, date: string, d = db) {
+  await deleteTransaction(recurringTxId(r.id, date), d);
+  await skipOccurrence(r, date, d);
 }
