@@ -144,7 +144,9 @@ All new rules have on/off and thresholds in Settings → Coach → Rules, plain-
 
 Installment plans and their monthly charges, and big-purchase savings pots that really take the money from the chosen account. ✅
 
-## 4. Budget
+## 4. Budget (Plan tab)
+
+The Plan tab holds Budget, Targets, Weak spots, Big buys and Savings & goals. The bills calendar lives under Activity.
 
 | Scenario | Must have | Status |
 |---|---|---|
