@@ -981,3 +981,8 @@ a.num-link:hover { border-bottom-color: var(--accent); }
   .fit:has(.dq-page) > .page-head .page-actions { justify-content: flex-start; }
   .dq-meta { white-space: normal; flex-wrap: wrap; }
 }
+
+/* Up to 5 pages stay on one row on desktop: the search pill gives up width first (it keeps its icon and shortcut). */
+@media (min-width: 1180px) {
+  .section-tabs:not(:has(> :nth-child(6))) { flex-wrap: nowrap; flex-shrink: 0; }
+}
