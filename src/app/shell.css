@@ -948,3 +948,12 @@ h2 { font-size: 15px; }
 .qa-breakdown .tot { border-top: 1px solid var(--glass-stroke); padding-top: 3px; }
 .qa-breakdown .tot dt { color: var(--text); font-weight: 650; }
 .qa-breakdown .bad dt, .qa-breakdown .bad dd { color: var(--expense); }
+
+/* Update reminder (v0.39): pinned above every page until you update. */
+.update-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-radius: var(--r-card); border: 1px solid var(--focus); position: sticky; top: 0; z-index: 30; }
+.update-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--focus); color: var(--on-accent); flex: none; }
+.update-txt { flex: 1; min-width: 200px; display: grid; gap: 2px; }
+.update-act { display: flex; gap: 6px; align-items: center; }
+.update-bar { height: 4px; border-radius: 2px; background: var(--accent-soft); overflow: hidden; margin-top: 4px; }
+.update-bar i { display: block; height: 100%; background: var(--focus); transition: width .2s; }
+@media (prefers-reduced-motion: reduce) { .update-bar i { transition: none; } }

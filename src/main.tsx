@@ -35,6 +35,10 @@ const CheckIn = lazy(() => import('./routes/CheckIn'));
 const Goals = lazy(() => import('./routes/Goals'));
 const Calculators = lazy(() => import('./routes/Calculators'));
 const ReportsSummary = lazy(() => import('./routes/ReportsSummary'));
+const CashFlowReport = lazy(() => import('./routes/reports/CashFlow'));
+const SpendingReport = lazy(() => import('./routes/reports/Spending'));
+const IncomeReport = lazy(() => import('./routes/reports/Income'));
+const NetWorthReport = lazy(() => import('./routes/reports/NetWorthReport'));
 const Bills = lazy(() => import('./routes/Bills'));
 const Coach = lazy(() => import('./routes/Coach'));
 const Review = lazy(() => import('./routes/Review'));
@@ -55,6 +59,10 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <Dashboard /> },
       { path: '/reports', element: page(ReportsSummary) },
+      { path: '/reports/cash-flow', element: page(CashFlowReport) },
+      { path: '/reports/spending', element: page(SpendingReport) },
+      { path: '/reports/income', element: page(IncomeReport) },
+      { path: '/reports/net-worth', element: page(NetWorthReport) },
       { path: '/review', element: page(Review) },
       { path: '/repair', element: page(Repair) },
       { path: '/people', element: page(People) },
