@@ -76,7 +76,15 @@ export async function saveBudget(categoryId: string, month: string, amount: numb
     const existing = await d.budgets.where('[categoryId+month]').equals([categoryId, month]).first();
     const now = Date.now();
     if (existing) { await d.budgets.put({ ...existing, amount, updatedAt: now }); return; }
-    await d.budgets.add({ id: newId(), categoryId, month, amount, currency: 'CRC', rollover: false, createdAt: now, updatedAt: now });
+    const rollover = (await d.budgets.where('categoryId').equals(categoryId).toArray()).some((b) => b.rollover);
+    await d.budgets.add({ id: newId(), categoryId, month, amount, currency: 'CRC', rollover, createdAt: now, updatedAt: now });
+  });
+}
+/** Turn rollover on or off for every budget of a category (the default and each month). */
+export async function setRollover(categoryId: string, rollover: boolean, d = db) {
+  return d.transaction('rw', d.budgets, async () => {
+    const now = Date.now();
+    await d.budgets.where('categoryId').equals(categoryId).modify((b) => { b.rollover = rollover; b.updatedAt = now; });
   });
 }
 export async function saveDebt(x: Debt, d = db) {
