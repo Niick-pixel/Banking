@@ -125,7 +125,15 @@ Every report below shares one period picker (this month, last 3/6/12 months, yea
 | "How steady is my income?" | Income by source per month; steadiness (MAD ÷ median) per source | 🆕 |
 | **"Why did my net worth move?"** | **Net worth trend or stacked by account; each month split into earned − spent vs other changes** | 🆕 |
 
-⏭ Next (Phase 2): build your own report, a dashboard of saved reports, balance sheet and income statement, monthly review.
+| **"Am I actually richer than last month?"** | **Statements: income statement and cash-flow statement (period vs the one before), balance sheet (start vs end of the period, grouped and expandable)** | 🆕 |
+| "Do my books add up?" | Trial balance: every account, category and debt as debit/credit per currency; a ✓ when debits = credits | 🆕 |
+| **"Which budgets do I keep breaking?"** | **Budget vs actual grid: each budgeted category month by month, green / amber / red, months within plan and average overrun, worst first** | 🆕 |
+| **"I want my own report"** | **My reports: pick measure, split, totals or month by month, chart (bars, line, area, donut, table), period (moving or fixed), top N, legend, labels and filters (category, group, place, account, tag, description, amount). Live preview, CSV, saved and synced** | 🆕 |
+| "One screen with what I care about" | Dashboards: as many as you like, cards in three sizes, reorder, copy a built-in report to edit it | 🆕 |
+| **"Monthly check-in"** | **Review: 8 steps (money in & out, plan vs actual, where it went, trend, wins, debts & net worth, coming up, one commitment). Stop anytime and resume on any device; finished months get a ✓** | 🆕 |
+| "How was my year?" | Year in review: totals, best and hardest month, biggest costs vs last year, top places, income sources, net worth change, one goal for next year | 🆕 |
+
+⏭ Next (Phase 3): planning — targets and rollover, age of money, debt payoff plan, crossover point.
 
 ## 6. Debts & lending
 
