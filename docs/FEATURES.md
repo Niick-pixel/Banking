@@ -112,7 +112,20 @@ Installment plans and their monthly charges, and big-purchase savings pots that 
 
 Summary by month and year, income vs living vs moves, and a calendar view. No empty corner. ✅
 
-⏭ Next: export a month as a PDF.
+Every report below shares one period picker (this month, last 3/6/12 months, year to date, last year, all time, or custom months, remembered) and has CSV and Print / PDF. They all read the same rows as Home and Budget, so totals agree to the colón.
+
+| Scenario | Must have | Status |
+|---|---|---|
+| **"Where did my money go this month?"** | **Cash flow: a Sankey from income sources to living groups, saved, debt paid, lent and left over; both sides add up; click a box to see its movements. On a phone it becomes two lists** | 🆕 |
+| "Am I living within my means?" | Income vs living costs per month with the savings rate line | 🆕 |
+| **"What do I spend on?"** | **Spending breakdown: donut and ranked list, click down group → category → place → movements, with change vs the period before** | 🆕 |
+| "Which categories are growing?" | Trends: stacked by category or group with a 3-month average | 🆕 |
+| "Where do I spend most often?" | Places: visits, total, average ticket, last visit | 🆕 |
+| "Which days are expensive?" | Spending calendar (heatmap of 26 weeks) with no-spend days | 🆕 |
+| "How steady is my income?" | Income by source per month; steadiness (MAD ÷ median) per source | 🆕 |
+| **"Why did my net worth move?"** | **Net worth trend or stacked by account; each month split into earned − spent vs other changes** | 🆕 |
+
+⏭ Next (Phase 2): build your own report, a dashboard of saved reports, balance sheet and income statement, monthly review.
 
 ## 6. Debts & lending
 

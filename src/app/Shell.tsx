@@ -5,6 +5,7 @@ import { Search, Settings as SettingsIcon, Plus, Sparkles, LayoutDashboard, Gaug
 import { useSync, chooseFolder, suggestedFolder } from '../sync';
 import { isTauri } from '../sync/backends';
 import { checkForUpdate, type UpdateInfo } from '../sync/updater';
+import { UpdateBanner } from './UpdateBanner';
 import { Toast } from '../ui/Sheet';
 import { ago } from '../routes/Settings';
 import { useCalendar, usePendingReminders } from './useRecurring';
@@ -134,8 +135,11 @@ export default function Shell() {
     if (!isTauri()) return;
     const run = () => void checkForUpdate().then(setUpdate).catch(() => {});
     const first = setTimeout(run, 8000);
-    const every = setInterval(run, 6 * 3600_000);
-    return () => { clearTimeout(first); clearInterval(every); };
+    // Hourly, and whenever the window comes back, so a release shows up the same day it ships.
+    const every = setInterval(run, 3600_000);
+    const onFocus = () => { if (!document.hidden) run(); };
+    document.addEventListener('visibilitychange', onFocus);
+    return () => { clearTimeout(first); clearInterval(every); document.removeEventListener('visibilitychange', onFocus); };
   }, []);
   const coach = useCoach();
   const badges: Record<string, number> = { coach: coach?.run?.dispatch.inbox.filter((i) => i.severity === 'warning' || i.severity === 'critical').length ?? 0, activity: pending.length };
@@ -224,6 +228,7 @@ export default function Shell() {
               </Link>
             </header>
           )}
+          <UpdateBanner update={update} />
           <div className="topbar">
             <button className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
               <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
@@ -243,7 +248,6 @@ export default function Shell() {
         <NavLink to="/more" className={`tab ${!['home', 'activity', 'budget'].includes(current?.id ?? '') && loc.pathname !== '/limits' ? 'active' : ''}`}><Menu size={18} aria-hidden />More</NavLink>
       </nav>
       {note && <Toast message={note} onDone={() => setNote(null)} />}
-      {update && <Toast message={`Update ${update.version} is ready`} action="Install & restart" onAction={() => void update.install()} onDone={() => setUpdate(null)} />}
       <CommandPalette pages={ALL_PAGES} />
       <GuidedTour />
       <button className="fab fab-mobile" aria-label="Quick add (shortcut N)" onClick={() => qa.open()}><Plus size={28} strokeWidth={2.2} /></button>
