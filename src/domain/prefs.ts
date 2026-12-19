@@ -1,5 +1,6 @@
 import { COACH_DEFAULTS, EMPTY_STATE } from '../coach/prefs';
 import type { CoachPrefs, CoachState } from '../coach/types';
+import type { Dashboard, ReportSpec } from './savedReports';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -35,7 +36,15 @@ export const PREF_DEFAULTS = {
   spendAreas: [] as { id: string; label: string; nature: 'essential' | 'flexible' | 'treat' }[],
   /** Data health checks you dismissed: "id|title", so a check comes back when its numbers change. */
   healthDismissed: [] as string[],
+  /** Reports you built (Reports → My reports). */
+  savedReports: [] as ReportSpec[],
+  /** Dashboards of saved reports. Empty = the built-in dashboard. */
+  dashboards: [] as Dashboard[],
+  /** Monthly / year review progress, by "2026-11" or "Y2026": the step you're on, when you finished, your commitment. */
+  reviews: {} as Record<string, ReviewProgress>,
 };
+
+export interface ReviewProgress { step: number; doneAt?: number; commitment?: string }
 
 export interface FxPrefs {
   /** auto = BCCR when a token is set, then the free market rate; manual = always type it. */

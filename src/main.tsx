@@ -39,6 +39,9 @@ const CashFlowReport = lazy(() => import('./routes/reports/CashFlow'));
 const SpendingReport = lazy(() => import('./routes/reports/Spending'));
 const IncomeReport = lazy(() => import('./routes/reports/Income'));
 const NetWorthReport = lazy(() => import('./routes/reports/NetWorthReport'));
+const StatementsReport = lazy(() => import('./routes/reports/Statements'));
+const MyReports = lazy(() => import('./routes/reports/MyReports'));
+const MonthlyReview = lazy(() => import('./routes/reports/MonthlyReview'));
 const Bills = lazy(() => import('./routes/Bills'));
 const Coach = lazy(() => import('./routes/Coach'));
 const Review = lazy(() => import('./routes/Review'));
@@ -63,6 +66,9 @@ const router = createBrowserRouter([
       { path: '/reports/spending', element: page(SpendingReport) },
       { path: '/reports/income', element: page(IncomeReport) },
       { path: '/reports/net-worth', element: page(NetWorthReport) },
+      { path: '/reports/statements', element: page(StatementsReport) },
+      { path: '/reports/custom', element: page(MyReports) },
+      { path: '/reports/review', element: page(MonthlyReview) },
       { path: '/review', element: page(Review) },
       { path: '/repair', element: page(Repair) },
       { path: '/people', element: page(People) },
