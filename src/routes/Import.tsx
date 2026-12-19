@@ -53,7 +53,7 @@ export default function Import() {
 
   return (
     <>
-      <PageHeader title="Import" sub="Bring in your Excel workbook. Every import is one batch you can undo." />
+      <PageHeader title="Import" sub={<>Bring in your Excel workbook. Every import is one batch you can undo. For a bank statement (CSV or OFX), use <Link to="/import/statement">Activity → Import</Link>.</>} />
       <ol className="steps" aria-label="Import steps">
         {['Pick file', 'Review & map', 'Done'].map((s, i) => <li key={s} aria-current={['pick', 'review', 'done'][i] === step ? 'step' : undefined}>{s}</li>)}
       </ol>

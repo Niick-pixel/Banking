@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { saveAccount, saveTransaction } from '../db/repo';
+import { applyRules, type UserRule } from '../domain/userRules';
 import { planAlert, merchantName, type AlertPlan, type BankAlert } from '../domain/bankalerts';
 import type { Account, Transaction } from '../domain/schemas';
 import { isTauri } from '../sync/backends';
@@ -49,11 +50,13 @@ export async function processBankAlerts(): Promise<{ logged: number; duplicates:
   const alerts = await listAlerts('new').catch(() => [] as BankAlert[]);
   if (!alerts.length) return { logged: 0, duplicates: 0, waiting: 0 };
   const [accounts, txs, categories] = await Promise.all([db.accounts.toArray(), db.transactions.toArray(), db.categories.toArray()]);
+  // Your rules (Activity → Rules) run on logged alerts too; each logged alert waits in To review.
+  const rules = (((await db.prefs.get('userRules'))?.value as UserRule[] | undefined) ?? []);
   let logged = 0, duplicates = 0, waiting = 0;
   // Oldest first, so the history that teaches categories grows in order.
   for (const a of [...alerts].reverse()) {
     const p = planAlert(a, accounts, txs, categories);
-    if (p.action === 'log') { const t = await saveTransaction(p.tx); txs.push(t); await resolve(a.id, 'logged', t.id); logged++; }
+    if (p.action === 'log') { const t = await saveTransaction(applyRules({ ...p.tx, reviewed: false }, rules, { onlyImport: true }).tx); txs.push(t); await resolve(a.id, 'logged', t.id); logged++; }
     else if (p.action === 'duplicate') { await resolve(a.id, 'duplicate', p.existing.id); duplicates++; }
     else waiting++;
   }

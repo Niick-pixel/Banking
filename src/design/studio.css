@@ -888,3 +888,96 @@ a.num-link:hover { border-bottom-color: var(--accent); }
   .ck-grid { grid-template-columns: 1fr; gap: 10px; }
   .ck-foot > .small { -webkit-line-clamp: 3; }
 }
+
+/* ── Data quality (v0.43): To review, Find & edit, Rules, Since last time, Import, Reconcile ── */
+.btn-link { border: 0; background: none; padding: 0; color: rgb(var(--accent)); font: inherit; cursor: pointer; }
+.btn-link:hover { text-decoration: underline; }
+.dq-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dq-head-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.dq-list { display: flex; flex-direction: column; }
+.dq-line { display: grid; grid-template-columns: auto 64px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid rgb(var(--shadow-rgb) / .06); min-height: 44px; }
+.dq-line:last-child { border-bottom: 0; }
+.dq-line > input[type="checkbox"], .dq-box { width: 16px; height: 16px; margin: 0; }
+.dq-line:not(:has(> input[type="checkbox"], > .dq-box)) { grid-template-columns: 64px minmax(0, 1fr) auto auto; }
+.dq-line.dim { opacity: .55; }
+.dq-main { display: flex; flex-direction: column; min-width: 0; }
+.dq-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.dq-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.dq-amt { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+.dq-ctl { display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.dq-ctl select.input { width: 170px; }
+.dq-ctl input[type="date"] { width: 150px; }
+.dq-list.compact .dq-line { min-height: 0; padding: 5px 0; }
+.dq-foot, .dq-recon-act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.dq-recon-act .btn { display: inline-flex; gap: 6px; align-items: center; }
+.dq-amt-in { width: 110px; text-align: right; }
+
+.dq-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dq-rules li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: rgb(var(--shadow-rgb) / .035); }
+.dq-rules li.off { opacity: .6; }
+.dq-num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .8rem; background: rgb(var(--accent) / .12); color: rgb(var(--accent)); }
+.dq-rule-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dq-rule-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dq-rule-ctl { display: flex; align-items: center; gap: 2px; }
+.dq-rule-ctl .icon-btn:disabled { opacity: .3; cursor: default; }
+.dq-switch input { width: 16px; height: 16px; margin: 0 6px; }
+
+.dq-editor { display: flex; flex-direction: column; gap: 14px; }
+.dq-editor .field { display: flex; flex-direction: column; gap: 4px; }
+.dq-block { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: rgb(var(--shadow-rgb) / .035); }
+.dq-block > .btn { align-self: flex-start; display: inline-flex; gap: 6px; align-items: center; }
+.dq-block-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dq-cond { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dq-cond > select.input, .dq-cond > input.input { flex: 1 1 140px; min-width: 0; }
+.dq-cond > select.input:first-child { flex: 0 0 170px; }
+.dq-cond > .icon-btn { margin-left: auto; }
+.dq-days, .dq-saved { display: flex; flex-wrap: wrap; gap: 6px; }
+.dq-split { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; }
+.dq-split-line { display: flex; gap: 6px; align-items: center; }
+.dq-split-line input.input { width: 72px; flex: none; }
+.dq-split-line select.input { flex: 1; min-width: 0; }
+.dq-opts { display: flex; flex-direction: column; gap: 6px; }
+.dq-opts label { display: flex; gap: 8px; align-items: center; }
+
+.dq-recon-form, .dq-map, .dq-filter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+.dq-map { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dq-filter { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dq-recon-form .field, .dq-map .field, .dq-filter .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dq-q { grid-column: span 2; }
+.dq-file { display: inline-flex; gap: 8px; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dq-chip { display: inline-flex; align-items: center; gap: 0; }
+.dq-saved .rq-step { display: inline-flex; gap: 4px; align-items: center; }
+.dq-name { max-width: 240px; }
+.dq-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: rgb(var(--accent) / .08); position: sticky; top: 0; z-index: 2; backdrop-filter: blur(12px); }
+.dq-bulk select.input { width: 180px; }
+.dq-bulk .btn { display: inline-flex; gap: 6px; align-items: center; }
+.dq-tagin { display: inline-flex; gap: 6px; }
+.dq-tagin input.input { width: 120px; }
+.dq-danger { color: var(--expense); }
+.dq-all { display: flex; gap: 8px; align-items: center; padding: 4px 0 8px; border-bottom: 1px solid rgb(var(--shadow-rgb) / .06); }
+
+@media (max-width: 900px) {
+  .dq-map, .dq-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dq-recon-form { grid-template-columns: 1fr 1fr; }
+  .dq-recon-form .field:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .dq-line, .dq-line:not(:has(> input[type="checkbox"], > .dq-box)) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .dq-line:not(:has(> input[type="checkbox"], > .dq-box)) { grid-template-columns: minmax(0, 1fr) auto; }
+  .dq-date { grid-column: 1 / -1; order: -1; margin-bottom: -6px; }
+  .dq-line > input[type="checkbox"], .dq-box { grid-row: 2; }
+  .dq-ctl { grid-column: 1 / -1; justify-content: flex-start; }
+  .dq-ctl select.input { flex: 1 1 160px; width: auto; }
+  .dq-recon-form, .dq-map, .dq-filter { grid-template-columns: 1fr; }
+  .dq-q { grid-column: auto; }
+  .dq-rules li { grid-template-columns: 26px minmax(0, 1fr); }
+  .dq-rule-ctl { grid-column: 1 / -1; justify-content: flex-end; }
+  .dq-cond > select.input:first-child { flex: 1 1 100%; }
+  .dq-bulk select.input { flex: 1 1 100%; width: auto; }
+}
+@media (max-width: 640px) {
+  /* Data pages: title on its own line, the buttons under it, so neither gets squeezed. */
+  .fit:has(.dq-page) > .page-head { flex-direction: column; align-items: stretch; }
+  .fit:has(.dq-page) > .page-head .page-actions { justify-content: flex-start; }
+  .dq-meta { white-space: normal; flex-wrap: wrap; }
+}

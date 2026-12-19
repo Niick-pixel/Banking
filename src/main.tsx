@@ -50,6 +50,12 @@ const Coach = lazy(() => import('./routes/Coach'));
 const Checkup = lazy(() => import('./routes/coach/Checkup'));
 const Challenges = lazy(() => import('./routes/coach/Challenges'));
 const CoachJournal = lazy(() => import('./routes/coach/Journal'));
+const ReviewQueue = lazy(() => import('./routes/data/ReviewQueue'));
+const Finder = lazy(() => import('./routes/data/Finder'));
+const UserRules = lazy(() => import('./routes/data/Rules'));
+const SinceLastRun = lazy(() => import('./routes/data/SinceLastRun'));
+const ImportStatement = lazy(() => import('./routes/data/ImportStatement'));
+const Reconcile = lazy(() => import('./routes/data/Reconcile'));
 const Review = lazy(() => import('./routes/Review'));
 const Inventory = lazy(() => import('./routes/Inventory'));
 const WeakSpots = lazy(() => import('./routes/WeakSpots'));
@@ -94,6 +100,12 @@ const router = createBrowserRouter([
       { path: '/coach/challenges', element: page(Challenges) },
       { path: '/coach/journal', element: page(CoachJournal) },
       { path: '/coach/:page', element: <Navigate to="/coach" replace /> },
+      { path: '/review-queue', element: page(ReviewQueue) },
+      { path: '/find', element: page(Finder) },
+      { path: '/rules', element: page(UserRules) },
+      { path: '/since-last-time', element: page(SinceLastRun) },
+      { path: '/import/statement', element: page(ImportStatement) },
+      { path: '/reconcile', element: page(Reconcile) },
       { path: '/design', element: page(DesignPage) },
       { path: '/transactions', element: page(Transactions) },
       { path: '/accounts', element: lazyEl(<WealthHub initial="accounts" />) },

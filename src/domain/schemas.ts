@@ -133,6 +133,12 @@ const TxBase = {
   costEach: z.number().int().nonnegative().optional(),
   /** Money lent to someone (or repaid by them): the lending it belongs to. */
   lendingId: Id.optional(),
+  /** False when it still needs a look (imported, auto-posted, or a bank alert). Missing = you entered it yourself. */
+  reviewed: z.boolean().optional(),
+  /** Seen on a bank statement (set by Reconcile). */
+  cleared: z.boolean().optional(),
+  /** Bank reference from a CSV/OFX import (FITID or a stable hash), so the same file never imports twice. */
+  importRef: z.string().optional(),
   ...Timestamps,
 };
 

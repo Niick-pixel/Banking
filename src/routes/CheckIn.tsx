@@ -107,6 +107,7 @@ export default function CheckIn() {
   return (
     <>
       <PageHeader title="Balance check-in" sub={`Every quincena, type what your bank shows. ${due ? `${due} to check this quincena (since ${formatDateCR(quincenaStart(today))}).` : 'All checked this quincena.'}`}>
+        <Link className="btn" to="/reconcile">Reconcile a statement</Link>
         <GlassBtn className="btn" onClick={() => setAddCard(true)}>+ Add a card</GlassBtn>
       </PageHeader>
       {!rows.some((r) => r.account.type === 'credit_card') && (

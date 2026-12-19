@@ -42,6 +42,7 @@ export const PLAIN: Record<string, Plain> = {
   R33: { means: 'A once-a-year bill is coming and the money for it isn’t set aside yet.', matters: 'Yearly bills hurt because we forget them. Spreading it over the months left is painless.' },
   R34: { means: 'A fixed bill is much higher than the same month last year.', matters: 'Could be the season, a rate change, or an error on the bill. Worth checking.' },
   R35: { means: "An account hasn't been compared with the bank in a while.", matters: 'A quick check-in catches missing or doubled movements before they confuse every report.' },
+  R36: { means: 'Movements that came in on their own (a statement, a bank alert, an automatic bill) are waiting for a quick look.', matters: 'A wrong category or a double entry is easy to fix today and hard to spot in three months.' },
   R37: { means: 'A first purchase at a new place, bigger than you usually spend in that category.', matters: 'New big purchases are the ones most often in the wrong category, or not planned.' },
   R38: { means: 'You spend much more on weekend days than on weekdays.', matters: 'Weekends are where the budget leaks. A weekend limit is easier than trimming every day.' },
   R39: { means: 'Many small purchases add up to a big part of your everyday spending.', matters: 'No single one matters, but together they are real money over a year.' },

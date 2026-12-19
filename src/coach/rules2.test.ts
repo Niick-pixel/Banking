@@ -20,7 +20,7 @@ describe('catalog', () => {
     const ids = RULES.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) if (id.startsWith('R')) { expect(PLAIN[id], id).toBeDefined(); expect(areaOf({ ruleId: id, severity: 'info' }), id).toBeDefined(); }
-    expect(ids.filter((x) => /^R(2[4-9]|[34]\d|50)$/.test(x)).length).toBe(26); // R24–R50 without R36 (review queue arrives with phase 5)
+    expect(ids.filter((x) => /^R(2[4-9]|[34]\d|50)$/.test(x)).length).toBe(27); // R24–R50
   });
   it('no rule throws on the plain household', () => {
     const r = evaluateRules(buildContext(input(history(H), '2026-11-20')));
