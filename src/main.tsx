@@ -47,6 +47,9 @@ const DebtPlan = lazy(() => import('./routes/plan/DebtPlan'));
 const Crossover = lazy(() => import('./routes/plan/Crossover'));
 const Bills = lazy(() => import('./routes/Bills'));
 const Coach = lazy(() => import('./routes/Coach'));
+const Checkup = lazy(() => import('./routes/coach/Checkup'));
+const Challenges = lazy(() => import('./routes/coach/Challenges'));
+const CoachJournal = lazy(() => import('./routes/coach/Journal'));
 const Review = lazy(() => import('./routes/Review'));
 const Inventory = lazy(() => import('./routes/Inventory'));
 const WeakSpots = lazy(() => import('./routes/WeakSpots'));
@@ -87,7 +90,9 @@ const router = createBrowserRouter([
       { path: '/reports/card', element: <Navigate to="/reports" replace /> },
       { path: '/reports/history', element: <Navigate to="/reports" replace /> },
       { path: '/coach', element: page(Coach) },
-
+      { path: '/coach/checkup', element: page(Checkup) },
+      { path: '/coach/challenges', element: page(Challenges) },
+      { path: '/coach/journal', element: page(CoachJournal) },
       { path: '/coach/:page', element: <Navigate to="/coach" replace /> },
       { path: '/design', element: page(DesignPage) },
       { path: '/transactions', element: page(Transactions) },

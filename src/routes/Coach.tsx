@@ -131,6 +131,10 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
 
   async function act() {
     if (!i.action) return;
+    void coach.log(i, 'acted', i.action.label);
+    // R38/R39 offer a challenge built from the alert: start it and open Challenges.
+    const ch = p.challenge as Parameters<typeof coach.startChallenge>[0] | undefined;
+    if (ch) { await coach.startChallenge(ch, i); nav('/coach/challenges'); return; }
     switch (i.action.kind) {
       case 'open': case 'recategorize': {
         if (i.ruleId === 'R17' && Array.isArray(p.ids)) { setDup(true); return; }

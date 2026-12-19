@@ -21,10 +21,17 @@ import { R20 } from './r20-sinking-funds';
 import { R21 } from './r21-wins';
 import { R22 } from './r22-weak-spots';
 import { R23 } from './r23-unneeded';
+import { R24, R25, R26, R27, R32 } from './r24-planning';
+import { R28, R29, R30, R31 } from './r28-cards';
+import { R33, R34, R35, R37, R47 } from './r33-bills-data';
+import { R38, R39, R40, R41, R44, R45, R46 } from './r38-habits-income';
+import { R42, R43, R48, R49, R50 } from './r42-goals-people';
 import { A1 } from './a01-balance-nudge';
 import { A2 } from './a02-pay-yourself-first';
 import { A3 } from './a03-month-end-sweep';
 import type { Rule } from './rule';
 
-export const RULES: Rule[] = [R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23, A1, A2, A3];
+export const RULES: Rule[] = [R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23,
+  R24, R25, R26, R27, R28, R29, R30, R31, R32, R33, R34, R35, R37, R38, R39, R40, R41, R42, R43, R44, R45, R46, R47, R48, R49, R50,
+  A1, A2, A3];
 export type { Rule };

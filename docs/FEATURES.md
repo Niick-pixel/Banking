@@ -70,7 +70,41 @@ Every card has a primary action that **does** the thing. It also has "Show the m
 | A2 pay yourself first | Payday, nothing saved yet | Moves it now | ✅ |
 | A3 month-end sweep | Money left at month end | Sweeps it to savings | ✅ |
 
-⏭ Next: R12 "Open debt scenarios" should open the scenario panel of the costliest debt, already expanded.
+| **R24 underfunded target** | A target needs more than this month's budget | Opens Targets | 🆕 v0.42 |
+| **R25 Cost to Be Me** | All targets together need more than your usual income | Opens Targets | 🆕 v0.42 |
+| **R26 Age of Money falling** | Money is spent sooner after it arrives than before | Shows Age of Money | 🆕 v0.42 |
+| **R27 short runway** | Cash covers only a few weeks of essentials | Opens Goals | 🆕 v0.42 |
+| **R28 card use** | A card is past 30 % (warning past 70 %) of its limit | Pays the card | 🆕 v0.42 |
+| **R29 card payment not covered** | The card's payment is larger than the cash on its due date | Shows the forecast | 🆕 v0.42 |
+| **R30 interest charged** | Interest showed up on a card or loan | Shows the charges | 🆕 v0.42 |
+| **R31 Tasa Cero load** | Installments take a large share of income | Opens Tasa Cero | 🆕 v0.42 |
+| **R32 rollover debt** | A rollover category keeps carrying a negative | Opens Targets | 🆕 v0.42 |
+| **R33 / R34 yearly and seasonal bills** | A non-monthly bill is coming, or a bill jumps every year at this time | Sets a target, or opens the calendar | 🆕 v0.42 |
+| **R35 account not checked** | A spending account hasn't had a balance check in weeks | Balance check-in | 🆕 v0.42 |
+| **R37 new big place** | First large spend at a new store | Check it | 🆕 v0.42 |
+| **R38 weekend pattern / R39 small leaks** | Weekends cost far more than weekdays; many small buys add up | **Starts a challenge built from the alert** | 🆕 v0.42 |
+| **R40 lean month / R41 savings sliding** | Next month has more bills than usual; savings rate falls 3 months running | Shows the plan / income vs spending | 🆕 v0.42 |
+| **R42 goal slipping** | At the recent pace, a goal misses its date | Opens Goals | 🆕 v0.42 |
+| **R43 lent money overdue** | Someone is past the date to pay you back | Opens People | 🆕 v0.42 |
+| **R44 dollar exposure** | A large share of what you owe is in dollars | Opens Debts | 🆕 v0.42 |
+| **R45 aguinaldo plan** | December's bonus is coming (or arrived) with no plan | Shows the plan | 🆕 v0.42 |
+| **R46 budget never used** | A budget sat at ₡0 spent for 3 months | Opens Budget | 🆕 v0.42 |
+| **R47 bills bunched up** | Most fixed bills fall in the same week | Opens the calendar | 🆕 v0.42 |
+| **R48 emergency fund not refilled** | The fund was used and nothing has gone back in | Sets a refill plan | 🆕 v0.42 |
+| **R49 low-margin sale** | An inventory sale barely covered its cost | Opens the product | 🆕 v0.42 |
+| **R50 challenge check-in** | A running challenge is behind pace, or was won | Opens Challenges | 🆕 v0.42 |
+
+All new rules have on/off and thresholds in Settings → Coach → Rules, plain-words text, and "Show the math".
+
+### 2.1 Checkup, challenges, journal (v0.42)
+
+| Need | What it does | Status |
+|---|---|---|
+| **"How healthy is my money, really?"** | **Coach → Checkup: ten pillars (cushion, savings rate, debt payments, card use, Age of Money, budgets kept, bills on autopilot, data up to date, goals on track, people money), each 0–10 against a stated bar, with the next step. Total 0–100, saved once per quarter with a trend chart** | 🆕 v0.42 |
+| **"Help me change one habit"** | **Coach → Challenges: skip a category, weekly limit, no-spend days, no small buys, weekend limit. Counted from your movements (nothing to tick), with streak, pace and days left. Ideas come from your last 90 days. A won challenge credits what you didn't spend vs your usual to Money not wasted** | 🆕 v0.42 |
+| **"Does the Coach actually help?"** | **Coach → Journal: every alert shown and what happened (acted on, dismissed, snoozed, not useful, fixed on its own), and a per-rule table of how often each one helps** | 🆕 v0.42 |
+
+⏭ Next: R12 "Open debt scenarios" should open the scenario panel of the costliest debt, already expanded. R36 (review queue) arrives with Phase 5.
 
 ## 3. Activity
 
@@ -137,7 +171,7 @@ Every report below shares one period picker (this month, last 3/6/12 months, yea
 | **"Monthly check-in"** | **Review: 8 steps (money in & out, plan vs actual, where it went, trend, wins, debts & net worth, coming up, one commitment). Stop anytime and resume on any device; finished months get a ✓** | 🆕 |
 | "How was my year?" | Year in review: totals, best and hardest month, biggest costs vs last year, top places, income sources, net worth change, one goal for next year | 🆕 |
 
-⏭ Planning (targets, rollover, Age of Money, payoff plan, crossover) shipped in v0.41: see Budget, Debts and Wealth. Next (Phase 4): Coach 2.0.
+⏭ Planning (targets, rollover, Age of Money, payoff plan, crossover) shipped in v0.41: see Budget, Debts and Wealth. Coach 2.0 (26 new rules, checkup, challenges, journal) shipped in v0.42. Next (Phase 5): data quality and automation.
 
 ## 6. Debts & lending
 

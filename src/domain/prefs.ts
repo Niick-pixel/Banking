@@ -2,6 +2,8 @@ import { COACH_DEFAULTS, EMPTY_STATE } from '../coach/prefs';
 import type { CoachPrefs, CoachState } from '../coach/types';
 import type { Dashboard, ReportSpec } from './savedReports';
 import type { PlanKind, Target } from './planning';
+import type { Challenge } from '../coach/challenges';
+import type { CheckupRecord } from '../coach/checkup';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -49,6 +51,10 @@ export const PREF_DEFAULTS = {
   debtPlan: { kind: 'avalanche' as PlanKind, extra: 0, skip: [] as string[] },
   /** Crossover point: which accounts count as invested (empty = investment + voluntary association), and the assumptions. */
   crossover: { accountIds: [] as string[], returnPct: 6, withdrawalPct: 4, inflationPct: 3, contribution: null as number | null },
+  /** Coach challenges (Coach → Challenges), newest last. */
+  challenges: [] as Challenge[],
+  /** Checkup results, one per quarter (Coach → Checkup). */
+  checkups: [] as CheckupRecord[],
 };
 
 export interface ReviewProgress { step: number; doneAt?: number; commitment?: string }
