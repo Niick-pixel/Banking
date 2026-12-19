@@ -11,7 +11,8 @@ import { runCoach, type CoachRun } from '../coach/engine';
 import { weeklyCheckIn } from '../coach/reports';
 import { inQuietHours } from '../coach/dispatch';
 import type { SplitLine } from '../coach/windfall';
-import type { CoachState, Insight, WantItem } from '../coach/types';
+import type { CoachState, Insight, JournalAction, JournalEntry, WantItem } from '../coach/types';
+import { baselineFor, progressOf, type Challenge } from '../coach/challenges';
 import { TransactionSchema, type Transaction } from '../domain/schemas';
 import { todayISO } from '../lib/dates';
 import { useLedger } from './data';
@@ -34,6 +35,11 @@ export interface CoachApi {
   addWant: (w: Pick<WantItem, 'name' | 'amount' | 'categoryId' | 'store'>) => Promise<void>;
   decideWant: (id: string, d: 'bought' | 'dropped' | 'extend') => Promise<void>;
   patchState: (p: Partial<CoachState>) => Promise<void>;
+  /** Coach journal: note what you did about an alert. */
+  log: (i: Pick<Insight, 'ruleId' | 'dedupeKey' | 'title'>, action: JournalAction, note?: string) => Promise<void>;
+  challenges: Challenge[];
+  startChallenge: (c: Omit<Challenge, 'id' | 'status' | 'start' | 'baseline'> & { start?: string }, from?: Pick<Insight, 'ruleId' | 'dedupeKey'>) => Promise<void>;
+  quitChallenge: (id: string) => Promise<void>;
 }
 
 const Ctx = createContext<CoachApi | null>(null);
@@ -52,6 +58,8 @@ export function CoachProvider({ children }: { children: ReactNode }) {
   const [rateTarget] = usePref('savingsRateTarget');
   const [efTarget] = usePref('efTargetMonths');
   const [payroll] = usePref('payroll');
+  const [targets] = usePref('targets');
+  const [challenges, setChallenges] = usePref('challenges');
   const today = todayISO();
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -62,10 +70,56 @@ export function CoachProvider({ children }: { children: ReactNode }) {
       today, hour: new Date().getHours(), transactions: l.transactions, categories: l.categories, accounts: l.accounts, pots: l.pots,
       budgets: l.budgets, debts: l.debts, recurring: l.recurring, selfLoans: l.selfLoans, goals: l.goals, snapshots, flows: l.flows,
       prefs, state, savingsRateTarget: rateTarget, efTargetMonths: efTarget, payroll,
+      installments: l.installments, lendings: l.lendings, products: l.products, rates: l.rates, targets, challenges,
     });
-  }, [l, snapshots, prefs, state, rateTarget, efTarget, payroll, today]);
+  }, [l, snapshots, prefs, state, rateTarget, efTarget, payroll, today, targets, challenges]);
 
   const patchState = useCallback(async (p: Partial<CoachState>) => { await setState({ ...stateRef.current, ...p }); }, [setState]);
+  const JOURNAL_MAX = 600;
+  const entry = (i: { ruleId: string; dedupeKey: string; title: string }, action: JournalAction, note?: string): JournalEntry => ({ at: new Date().toISOString(), ruleId: i.ruleId, dedupeKey: i.dedupeKey, title: i.title, action, ...(note ? { note } : {}) });
+  const withJournal = useCallback((add: JournalEntry[]) => ({ journal: [...(stateRef.current.journal ?? []), ...add].slice(-JOURNAL_MAX) }), []);
+
+  // Journal: remember each alert the first time it shows, and when one stops firing on its own (resolved).
+  // Waits until the data has been still for a few seconds, so loading, imports and sync don't log flapping alerts.
+  useEffect(() => {
+    if (!run || !l.ready) return;
+    const t = setTimeout(() => {
+    const j = stateRef.current.journal ?? [];
+    const last = new Map<string, JournalAction>();
+    for (const e of j) last.set(e.dedupeKey, e.action);
+    const live = new Set(run.insights.map((i) => i.dedupeKey));
+    const add: JournalEntry[] = [];
+    for (const i of run.dispatch.inbox) if (!last.has(i.dedupeKey)) add.push(entry(i, 'shown'));
+    for (const [key, action] of last) {
+      if (action !== 'shown' && action !== 'acted') continue;
+      if (live.has(key) || key.startsWith('challenge:')) continue;
+      const first = j.find((e) => e.dedupeKey === key)!;
+      if ((prefs.rules as Record<string, { on?: boolean }>)[first.ruleId]?.on === false) continue; // switched off, not solved
+      add.push(entry(first, 'resolved'));
+    }
+    if (add.length) void patchState(withJournal(add));
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [run, l.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Challenges: settle the ones that ended (won → what you didn't spend goes to "Money not wasted").
+  useEffect(() => {
+    if (!challenges.some((c) => c.status === 'active')) return;
+    const cats = new Map(l.categories.map((c) => [c.id, c]));
+    let credit = 0;
+    const add: JournalEntry[] = [];
+    const next = challenges.map((c) => {
+      if (c.status !== 'active') return c;
+      const pr = progressOf(c, l.transactions, cats, today);
+      if (pr.status === 'active') return c;
+      if (pr.status === 'won') credit += pr.saved;
+      add.push(entry({ ruleId: 'R50', dedupeKey: `challenge:${c.id}`, title: c.title }, pr.status === 'won' ? 'challenge_won' : 'challenge_lost', pr.line));
+      return { ...c, status: pr.status, endedAt: today, credited: pr.status === 'won' ? pr.saved : 0 };
+    });
+    if (!add.length) return;
+    void setChallenges(next);
+    void patchState({ ...withJournal(add), moneyNotWasted: stateRef.current.moneyNotWasted + credit });
+  }, [challenges, l.transactions, l.categories, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remember payoff projections (R11 compares against last month's).
   useEffect(() => {
@@ -126,9 +180,20 @@ export function CoachProvider({ children }: { children: ReactNode }) {
     return {
       run, enabled: prefs.enabled, state,
       patchState,
-      dismiss: (i) => patchState({ dismissed: { ...s().dismissed, [i.dedupeKey]: today } }),
-      snooze: (i, days) => patchState({ snoozed: { ...s().snoozed, [i.dedupeKey]: plusDays(today, days) } }),
-      notUseful: (i) => patchState({ notUseful: { ...s().notUseful, [i.ruleId]: (s().notUseful[i.ruleId] ?? 0) + 1 }, dismissed: { ...s().dismissed, [i.dedupeKey]: today } }),
+      dismiss: (i) => patchState({ dismissed: { ...s().dismissed, [i.dedupeKey]: today }, ...withJournal([entry(i, 'dismissed')]) }),
+      snooze: (i, days) => patchState({ snoozed: { ...s().snoozed, [i.dedupeKey]: plusDays(today, days) }, ...withJournal([entry(i, 'snoozed', `${days} days`)]) }),
+      notUseful: (i) => patchState({ notUseful: { ...s().notUseful, [i.ruleId]: (s().notUseful[i.ruleId] ?? 0) + 1 }, dismissed: { ...s().dismissed, [i.dedupeKey]: today }, ...withJournal([entry(i, 'not_useful')]) }),
+      log: (i, action, note) => patchState(withJournal([entry(i, action, note)])),
+      challenges,
+      startChallenge: async (c, from) => {
+        const cats = new Map(l.categories.map((x) => [x.id, x]));
+        const start = c.start ?? today;
+        const id = newId();
+        const full: Challenge = { ...c, id, start, status: 'active', baseline: baselineFor({ ...c, id, start }, l.transactions, cats) };
+        await setChallenges([...challenges, full]);
+        await patchState(withJournal([entry({ ruleId: from?.ruleId ?? 'R50', dedupeKey: from?.dedupeKey ?? `challenge:${id}`, title: c.title }, 'challenge_started')]));
+      },
+      quitChallenge: async (id) => { await setChallenges(challenges.map((c) => (c.id === id ? { ...c, status: 'quit' as const, endedAt: today } : c))); },
       giveReason: async (i, reason) => {
         const p = i.action?.payload as { transactionId?: string; amount?: number } | undefined;
         const tx = l.transactions.find((t) => t.id === p?.transactionId) as Transaction | undefined;
@@ -173,7 +238,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
         });
       },
     };
-  }, [run, prefs, state, patchState, l, today]);
+  }, [run, prefs, state, patchState, l, today, challenges, setChallenges, withJournal]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

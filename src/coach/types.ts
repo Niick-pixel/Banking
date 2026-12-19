@@ -2,7 +2,9 @@
  * Money Coach (spec §10). Deterministic rules over the ledger: every number comes from
  * here, and every insight carries the formula, inputs and threshold that produced it.
  */
-import type { Account, BalanceSnapshot, Budget, Category, Debt, Goal, Pot, RecurringRule, SelfLoan, Transaction } from '../domain/schemas';
+import type { Account, BalanceSnapshot, Budget, Category, Debt, ExchangeRate, Goal, InstallmentPlan, Lending, Pot, Product, RecurringRule, SelfLoan, Transaction } from '../domain/schemas';
+import type { Target } from '../domain/planning';
+import type { Challenge } from './challenges';
 import type { MonthFlow } from '../domain/ledger';
 import type { Payroll } from '../domain/prefs';
 
@@ -80,7 +82,12 @@ export interface CoachState {
   caps: { categoryId: string; month: string; dailyCap: number; setOn: string }[];
   wants: WantItem[];
   moneyNotWasted: number;
+  /** Coach journal (v0.42): what the Coach raised and what you did about it, newest last (capped). */
+  journal?: JournalEntry[];
 }
+
+export type JournalAction = 'shown' | 'acted' | 'dismissed' | 'snoozed' | 'not_useful' | 'resolved' | 'challenge_started' | 'challenge_won' | 'challenge_lost' | 'note';
+export interface JournalEntry { at: string; ruleId: string; dedupeKey: string; title: string; action: JournalAction; note?: string }
 
 export interface WantItem {
   id: string; name: string; amount: number; categoryId?: string; store?: string;
@@ -111,4 +118,11 @@ export interface CoachInput {
   savingsRateTarget: number;
   efTargetMonths: number;
   payroll: Payroll;
+  /** v0.42 inputs (optional so older callers and fixtures keep working). */
+  installments?: InstallmentPlan[];
+  lendings?: Lending[];
+  products?: Product[];
+  rates?: ExchangeRate[];
+  targets?: Record<string, Target>;
+  challenges?: Challenge[];
 }
