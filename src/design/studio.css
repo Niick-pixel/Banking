@@ -800,3 +800,34 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .rq-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgb(var(--accent) / .05); }
 .rq-big { font-size: 28px; font-weight: 780; letter-spacing: -.01em; }
 @media (max-width: 640px) { .page-head:has(.rq-range) { flex-direction: column; align-items: stretch; } .page-head:has(.rq-range) .rq-range { justify-content: flex-start; } }
+/* v0.41 — planning: targets, payoff plan, crossover */
+.pl-table td { vertical-align: middle; }
+.pl-target { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pl-switch { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.pl-switch input:disabled + * , .pl-switch:has(input:disabled) { opacity: .5; cursor: default; }
+.pl-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.pl-add .input { width: auto; min-width: 0; flex: 0 1 260px; }
+.pl-editor { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 150px) minmax(0, 150px) minmax(0, 150px) auto; gap: 6px; align-items: center; padding: 6px 0; }
+.pl-editor-btns { display: inline-flex; gap: 2px; align-items: center; }
+.pl-hint { grid-column: 1 / -1; }
+.pl-under button { white-space: nowrap; }
+.pl-extra { display: grid; gap: 6px; margin-top: 14px; }
+.pl-extra-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pl-extra-row .input { width: 120px; padding-block: 5px; }
+.pl-on td { background: rgb(var(--accent) / .06); }
+.pl-assume { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pl-accts { display: grid; gap: 2px; }
+.pl-accts label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--glass-hairline); cursor: pointer; }
+@media (max-width: 640px) { .pl-editor { grid-template-columns: 1fr 1fr; } .pl-editor > b { grid-column: 1 / -1; } .pl-assume { grid-template-columns: 1fr; } .pl-extra-row .input { font-size: 16px; } }
+@media (max-width: 640px) {
+  .rq-stats > .rq-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .pl-table th:nth-child(n+4):nth-child(-n+6), .pl-table td:nth-child(n+4):nth-child(-n+6) { display: none; }
+  .pl-table td:first-child { max-width: 120px; }
+}
+@media (max-width: 640px) {
+  .pl-table { font-size: 12.5px; }
+  .pl-table th, .pl-table td { padding: 6px 4px; }
+  .pl-table .pl-sw-txt { display: none; }
+  .pl-table th:nth-child(3) { font-size: 0; } /* "Rollover" header → just the checkbox column */
+  .pl-target { white-space: normal; }
+}

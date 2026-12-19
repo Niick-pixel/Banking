@@ -107,6 +107,10 @@ Installment plans and their monthly charges, and big-purchase savings pots that 
 | Spending I regret | Weak spots, "didn't need it" items | ✅ |
 | Save for something big | Big buys with its own money pot | ✅ |
 | Phone check | Limits page: what's left per category and per card | ✅ v0.37 |
+| **"What do I need to put aside this month?"** | **Targets per category: set aside ₡X each week / month / year, refill up to ₡X, or have ₡X by a month. Below-target list with Fund (sets this month's budget to the need) and Fund all** | 🆕 v0.41 |
+| Leftovers should carry over | Rollover per category: what's left carries into next month, overspending carries as a negative | 🆕 v0.41 |
+| "Can my income carry my plans?" | Cost to Be Me: what all targets need this month vs your usual income (median of the last 3 months) | 🆕 v0.41 |
+| "Am I living paycheck to paycheck?" | Age of Money: days a colón rests in cash accounts before it's spent (oldest money first, average of the last 10 outflows), with a 12-month trend; runway in days of essentials | 🆕 v0.41 |
 
 ## 5. Reports
 
@@ -133,7 +137,7 @@ Every report below shares one period picker (this month, last 3/6/12 months, yea
 | **"Monthly check-in"** | **Review: 8 steps (money in & out, plan vs actual, where it went, trend, wins, debts & net worth, coming up, one commitment). Stop anytime and resume on any device; finished months get a ✓** | 🆕 |
 | "How was my year?" | Year in review: totals, best and hardest month, biggest costs vs last year, top places, income sources, net worth change, one goal for next year | 🆕 |
 
-⏭ Next (Phase 3): planning — targets and rollover, age of money, debt payoff plan, crossover point.
+⏭ Planning (targets, rollover, Age of Money, payoff plan, crossover) shipped in v0.41: see Budget, Debts and Wealth. Next (Phase 4): Coach 2.0.
 
 ## 6. Debts & lending
 
@@ -147,6 +151,7 @@ Every report below shares one period picker (this month, last 3/6/12 months, yea
 | Part of a debt was forgiven or added | Adjustments (no money moves) | ✅ |
 | **I owe her, and she owes me** | **Settle the two against each other (see 6.2)** | 🆕 |
 | A debt is finished | Mark it paid; it moves to history | ✅ |
+| **"When will I be debt-free?"** | **Payoff plan: every loan and card in one plan; highest rate first or smallest first, extra per month on top of the minimums; debt-free date, interest, order with payoff dates, balance chart, compared with minimums only** | 🆕 v0.41 |
 
 ### 6.2 Money I lent
 
@@ -181,6 +186,7 @@ Type today's real balances; the app shows the gap and what explains it. ✅
 | Net worth now and over time | Assets − debts, by month | ✅ |
 | Goals | Target, date, monthly needed | ✅ |
 | "What if" | Calculators: loan, savings, compound interest | ✅ |
+| **"When could my investments pay my costs?"** | **Crossover point: living costs (Hampel-filtered median of 12 months, growing with inflation) vs what invested accounts could pay at a withdrawal rate; your number, progress, and what ₡50 000 more a month changes** | 🆕 v0.41 |
 | Money lent counts as mine | Yes, until repaid or forgiven; a settled loan swaps for less debt | ✅ / 🆕 |
 
 ## 8. Inventory

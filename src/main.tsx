@@ -42,6 +42,9 @@ const NetWorthReport = lazy(() => import('./routes/reports/NetWorthReport'));
 const StatementsReport = lazy(() => import('./routes/reports/Statements'));
 const MyReports = lazy(() => import('./routes/reports/MyReports'));
 const MonthlyReview = lazy(() => import('./routes/reports/MonthlyReview'));
+const Targets = lazy(() => import('./routes/plan/Targets'));
+const DebtPlan = lazy(() => import('./routes/plan/DebtPlan'));
+const Crossover = lazy(() => import('./routes/plan/Crossover'));
 const Bills = lazy(() => import('./routes/Bills'));
 const Coach = lazy(() => import('./routes/Coach'));
 const Review = lazy(() => import('./routes/Review'));
@@ -93,6 +96,9 @@ const router = createBrowserRouter([
       { path: '/tasa-cero', element: page(TasaCero) },
       { path: '/settings', element: page(Settings) },
       { path: '/tracker', element: page(Tracker) },
+      { path: '/targets', element: page(Targets) },
+      { path: '/debts/plan', element: page(DebtPlan) },
+      { path: '/crossover', element: page(Crossover) },
       { path: '/debts', element: page(Debts) },
       { path: '/funds', element: page(Pots) },
       { path: '/check-in', element: page(CheckIn) },

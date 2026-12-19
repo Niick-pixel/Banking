@@ -1,6 +1,7 @@
 import { COACH_DEFAULTS, EMPTY_STATE } from '../coach/prefs';
 import type { CoachPrefs, CoachState } from '../coach/types';
 import type { Dashboard, ReportSpec } from './savedReports';
+import type { PlanKind, Target } from './planning';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -42,6 +43,12 @@ export const PREF_DEFAULTS = {
   dashboards: [] as Dashboard[],
   /** Monthly / year review progress, by "2026-11" or "Y2026": the step you're on, when you finished, your commitment. */
   reviews: {} as Record<string, ReviewProgress>,
+  /** Budget targets by category id (Budget → Targets). */
+  targets: {} as Record<string, Target>,
+  /** Debt payoff plan: which order, and how much on top of the minimums each month (céntimos). Cards included unless listed in skip. */
+  debtPlan: { kind: 'avalanche' as PlanKind, extra: 0, skip: [] as string[] },
+  /** Crossover point: which accounts count as invested (empty = investment + voluntary association), and the assumptions. */
+  crossover: { accountIds: [] as string[], returnPct: 6, withdrawalPct: 4, inflationPct: 3, contribution: null as number | null },
 };
 
 export interface ReviewProgress { step: number; doneAt?: number; commitment?: string }
