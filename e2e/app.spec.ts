@@ -65,9 +65,14 @@ test('ten years of history: Transactions draws months as you scroll', async ({ p
   const months = page.locator('.scroll-box > section.glass');
   await expect(months).toHaveCount(6);
   await expect(page.locator('.more-on-scroll button')).toContainText(/Show 6 more months/);
-  await page.locator('.scroll-box').evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  await expect.poll(() => months.count()).toBeGreaterThan(6);
+  const box = page.locator('.scroll-box');
+  // Scroll to the end a few times: each time six more months are drawn.
+  for (let i = 0; i < 4; i++) { await box.evaluate((el) => { el.scrollTop = el.scrollHeight; }); await page.waitForTimeout(400); }
+  await expect.poll(() => months.count()).toBeGreaterThanOrEqual(24);
+  const deep = await months.count();
+  // A new search draws from the newest months again. (Short results may fill the screen, so a few more can be drawn at once.)
   await page.getByRole('searchbox').fill('SHOP 7');
-  await expect.poll(() => months.count()).toBeLessThanOrEqual(6); // a new search starts from the top
+  await expect.poll(() => months.count()).toBeLessThanOrEqual(12);
+  expect(await months.count()).toBeLessThan(deep);
   expect(errors).toEqual([]);
 });

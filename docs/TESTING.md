@@ -31,7 +31,7 @@ These run the real app in Chromium against the dev server, at a fixed date (2026
 - **Every page opens:** each page in the navigation opens with no error.
 - **Quick add:** a purchase entered through the form is saved with the right amount, category, account and date, and the search in Transactions finds it.
 - **Coach:** alerts arrive from the background worker. Switching the Coach off and on updates the page live.
-- **Long history:** Transactions draws 6 months, adds more as you scroll, and a new search starts again from the top.
+- **Long history:** Transactions draws 6 months, adds more as you scroll, and a new search draws from the newest months again.
 
 When a test fails in CI, the run uploads a `playwright-report` artifact with screenshots and a trace. To replay one:
 
