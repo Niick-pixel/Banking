@@ -130,6 +130,9 @@ All new rules have on/off and thresholds in Settings → Coach → Rules, plain-
 | **"Does the app match my statement?"** | **Reconcile (from Balance check-in): tick the lines on the statement; it can only finish when the cleared balance equals the statement. Then those lines are cleared, the account is confirmed through that date (earlier lines lock in), and the statement balance is kept** | 🆕 v0.43 |
 | **Find and fix many** | **Activity → Find & edit: text, dates, amount range, accounts, categories, tags, type and flags (to review, not cleared, no category, didn't need it, imported); save a search by name; bulk set category, add tag, mark reviewed, “didn't need it”, delete** | 🆕 v0.43 |
 | Bank alerts | Logged alerts go through your rules and wait in To review | 🆕 v0.43 |
+| SINPE Móvil money in | The BAC email (amount, memo, reference) becomes a repayment of money you lent, money from someone you owe, or income. It's logged by itself only when the memo names the one person who owes exactly that amount; otherwise one tap on the likeliest answer | 🆕 v0.47 |
+| SINPE-TP (bus and train by card) | Fares are filed as transport; after a few, automatically | 🆕 v0.47 |
+| BAC's new address | Alerts from baccredomatic.cr (used since mid-2026) are read again; the engine had been missing them | 🛠 v0.47 |
 
 ### 3.2 Calendar / bills
 

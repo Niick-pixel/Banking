@@ -1,6 +1,9 @@
 //! BAC Credomatic transaction alerts, read from your Gmail by the engine.
 //!
-//! BAC emails every card movement ("Notificación de transacción …") from notificacion@notificacionesbaccr.com.
+//! BAC emails every card movement ("Notificación de transacción …"): from notificacion@notificacionesbaccr.com
+//! until mid-2026, from NotificacionBAC@baccredomatic.cr since. Money that arrives by SINPE Móvil comes from
+//! notificaciones@baccredomatic.cr as one sentence ("… recibió una transferencia SINPE MOVIL …"), read by
+//! `parse_sinpe`. Bus and train fares paid by card show up as card movements at "SINPE TP".
 //! Every 15 minutes the engine connects to Gmail over IMAP (TLS, imap.gmail.com:993), signed in with
 //! Google (OAuth, `XOAUTH2`; see oauth.rs) or, the older way, with an app password. It looks only at messages from that sender newer than the last one it saw, reads them without
 //! marking them read, and stores each movement in the app database (`bank_alerts`). The app then logs it
@@ -15,7 +18,28 @@ use std::net::TcpStream;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub const SENDER: &str = "notificacionesbaccr.com";
+/// BAC's alert domains: the old one and the one used since mid-2026. Only mail from these is read.
+pub const SENDERS: [&str; 2] = ["notificacionesbaccr.com", "baccredomatic.cr"];
+
+/// The domain of a From header: "Notificación BAC <NotificacionBAC@baccredomatic.cr>" → "baccredomatic.cr".
+fn sender_domain(from: &str) -> Option<String> {
+    let addr = match (from.rfind('<'), from.rfind('>')) {
+        (Some(a), Some(b)) if b > a => &from[a + 1..b],
+        _ => from,
+    };
+    let domain = addr.trim().rsplit_once('@')?.1.trim().trim_end_matches('.').to_ascii_lowercase();
+    (!domain.is_empty()).then_some(domain)
+}
+
+/// From BAC itself: the address's domain is one of BAC's, exactly (or a subdomain). "baccredomatic.cr.example.com" is not.
+pub fn trusted_sender(from: &str) -> bool {
+    sender_domain(from).is_some_and(|d| SENDERS.iter().any(|s| d == *s || d.ends_with(&format!(".{s}"))))
+}
+
+/// IMAP search for mail from any of BAC's domains.
+fn from_any() -> String {
+    format!("OR FROM \"{}\" FROM \"{}\"", SENDERS[0], SENDERS[1])
+}
 pub const IMAP_HOST: &str = "imap.gmail.com";
 pub const KEYRING_SERVICE: &str = "Northstar Economy (Gmail app password)";
 
@@ -33,7 +57,7 @@ pub struct BankAlert {
     pub last4: String,
     pub authorization: String,
     pub reference: String,
-    /// "COMPRA", "RETIRO", "DEVOLUCION"…
+    /// "COMPRA", "RETIRO", "DEVOLUCION"…, or "SINPE MOVIL RECIBIDO" / "SINPE MOVIL ENVIADO".
     pub kind: String,
     pub currency: String,
     /// In minor units (céntimos / cents).
@@ -213,13 +237,74 @@ fn card(text: &str) -> Option<(String, String)> {
     }
     let last4 = after[after.len() - 4..].to_string();
     let before = text[..i].trim_end_matches(|c: char| c == '|' || c.is_whitespace());
-    let brand = before.rsplit(['|', '\n']).next().unwrap_or("").trim().to_string();
+    // "VISA" (until mid-2026) or "VISA:" (since).
+    let brand = before.rsplit(['|', '\n']).next().unwrap_or("").trim().trim_end_matches(':').trim().to_string();
     Some((brand, last4))
+}
+
+/// Text after `label` in `flat`, found without regard to ASCII case (byte offsets stay the same).
+fn after<'a>(flat: &'a str, lower: &str, label: &str) -> Option<&'a str> {
+    lower.find(label).map(|i| &flat[i + label.len()..])
+}
+
+/// A SINPE Móvil notification: one sentence with the reference, your (masked) phone number, the amount, the
+/// memo ("por concepto …") and when it was applied. The sender's name and number are not in it.
+pub fn parse_sinpe(subject: &str, body: &str, message_id: &str) -> Option<BankAlert> {
+    let text = if body.contains('<') && body.contains('>') { html_to_cells(body) } else { body.to_string() };
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let lower = flat.to_ascii_lowercase();
+    if !lower.contains("sinpe movil") && !lower.contains("sinpe m\u{f3}vil") {
+        return None;
+    }
+    let received = lower.contains("recibi\u{f3} una transferencia") || lower.contains("recibio una transferencia");
+    let sent = lower.contains("envi\u{f3} una transferencia") || lower.contains("envio una transferencia") || lower.contains("realiz\u{f3} una transferencia");
+    if !received && !sent {
+        return None;
+    }
+    let reference: String = after(&flat, &lower, "referencia ")?.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let phone = after(&flat, &lower, "tel\u{e9}fono ").or_else(|| after(&flat, &lower, "telefono ")).and_then(|r| r.split_whitespace().next()).unwrap_or("").to_string();
+    let money = after(&flat, &lower, "monto de ")?;
+    let mut words = money.split_whitespace();
+    let number = words.next()?;
+    let unit = words.next().unwrap_or("").to_ascii_lowercase();
+    let (_, amount) = parse_amount(number)?;
+    let currency = if unit.starts_with("d") || unit.starts_with("usd") { "USD" } else { "CRC" };
+    // The memo runs from "por concepto" to ", la cual se aplicó" (it may itself contain commas).
+    let memo = after(&flat, &lower, "por concepto ")
+        .map(|r| {
+            let rl = r.to_ascii_lowercase();
+            let end = rl.rfind(", la cual").or_else(|| rl.rfind(" la cual")).unwrap_or(r.len());
+            r[..end].trim().trim_end_matches(',').trim().to_string()
+        })
+        .unwrap_or_default();
+    let applied = after(&flat, &lower, "correctamente el ").or_else(|| after(&flat, &lower, " el "))?;
+    let mut parts = applied.split_whitespace();
+    let day = parts.next()?;
+    let time = if lower.contains(" a las ") { after(&flat, &lower, " a las ").and_then(|r| r.split_whitespace().next()).map(|t| t.trim_end_matches(['.', ','])).unwrap_or("00:00") } else { "00:00" };
+    let at = parse_when(&format!("{day} {time}"))?;
+    Some(BankAlert {
+        id: if reference.is_empty() { format!("msg:{message_id}") } else { format!("sinpe:{reference}") },
+        merchant: memo,
+        place: phone,
+        at,
+        brand: "SINPE M\u{f3}vil".into(),
+        last4: String::new(),
+        authorization: String::new(),
+        reference,
+        kind: if received { "SINPE MOVIL RECIBIDO" } else { "SINPE MOVIL ENVIADO" }.into(),
+        currency: currency.into(),
+        amount,
+        subject: subject.to_string(),
+    })
 }
 
 /// Read one BAC alert. `body` may be the HTML or the plain-text part.
 pub fn parse_alert(subject: &str, body: &str, message_id: &str) -> Option<BankAlert> {
-    if !subject.to_lowercase().contains("transacci") {
+    let subj = subject.to_lowercase();
+    if subj.contains("sinpe movil") || subj.contains("sinpe m\u{f3}vil") {
+        return parse_sinpe(subject, body, message_id);
+    }
+    if !subj.contains("transacci") {
         return None; // login alerts and the like
     }
     let text = if body.contains('<') && body.contains('>') { html_to_cells(body) } else { body.to_string() };
@@ -272,8 +357,7 @@ fn best_body(m: &ParsedMail) -> Option<String> {
 pub fn parse_raw(raw: &[u8]) -> Option<BankAlert> {
     let m = parse_mail(raw).ok()?;
     let header = |k: &str| m.headers.iter().find(|h| h.get_key().eq_ignore_ascii_case(k)).map(|h| h.get_value()).unwrap_or_default();
-    let from = header("From").to_lowercase();
-    if !from.contains(SENDER) {
+    if !trusted_sender(&header("From")) {
         return None;
     }
     parse_alert(&header("Subject"), &best_body(&m)?, &header("Message-ID"))
@@ -364,13 +448,11 @@ pub fn fetch(user: &str, auth: &Auth, after_uid: u32, uid_validity: u32, first_d
     let mb = s.examine(&folder).map_err(|e| e.to_string())?; // read-only: nothing is marked read
     let validity = mb.uid_validity.unwrap_or(0);
     let fresh = validity != uid_validity || after_uid == 0;
-    let query = if fresh {
-        let since = std::time::SystemTime::now() - Duration::from_secs(first_days as u64 * 86_400);
-        let days = since.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0) as i64;
-        format!("FROM \"{SENDER}\" SINCE {}", imap_date(days))
-    } else {
-        format!("FROM \"{SENDER}\" UID {}:*", after_uid + 1)
-    };
+    // Never further back than `first_days`: after a long gap (BAC changing its address left one of six
+    // months) the catch-up stays as recent as a first run, instead of logging half a year at once.
+    let since = std::time::SystemTime::now() - Duration::from_secs(first_days as u64 * 86_400);
+    let days = since.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0) as i64;
+    let query = if fresh { format!("{} SINCE {}", from_any(), imap_date(days)) } else { format!("{} UID {}:* SINCE {}", from_any(), after_uid + 1, imap_date(days)) };
     let mut uids: Vec<u32> = s.uid_search(&query).map_err(|e| e.to_string())?.into_iter().filter(|u| fresh || *u > after_uid).collect();
     uids.sort_unstable();
     let mut out = FetchResult { alerts: vec![], last_uid: if fresh { 0 } else { after_uid }, uid_validity: validity };
@@ -452,6 +534,46 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_2026_layout() {
+        // Since mid-2026 the card line reads "VISA: | ****…", and bus or train fares are "SINPE TP". Made-up numbers.
+        let text = TEXT.replace("| MASTER | ************9999 |", "| VISA: | ************4321 |").replace("DLC* COMIDA EJEMPLO", "SINPE TP").replace("USD 11.06", "CRC 650.00");
+        let a = parse_alert("Notificación de transacción SINPE TP 18-12-2026 - 07:40", &text, "").unwrap();
+        assert_eq!((a.brand.as_str(), a.last4.as_str(), a.merchant.as_str()), ("VISA", "4321", "SINPE TP"));
+        assert_eq!((a.currency.as_str(), a.amount), ("CRC", 65_000));
+    }
+
+    // Same wording as BAC's SINPE Móvil email; the person, phone, memo and numbers are made up.
+    const SINPE_HTML: &str = r#"<html><head><title>Notificaci&oacute;n de Transferencia SINPE MOVIL</title></head><body><table><tr><td>
+<p>Notificaci&oacute;n de Transferencia SINPE MOVIL</p><p>Hola Estimado Cliente ANA PRUEBA <span style="font-weight:bold;"/span>:</p>
+<p>BAC le comunica que recibi&oacute; una transferencia SINPE MOVIL con el n&uacute;mero de referencia 2026121512345000011112222 a su n&uacute;mero de tel&eacute;fono 8******1 por un monto de 12,500.00 Colones por concepto Sam, cena y taxi, la cual se aplic&oacute;  correctamente el 15/12/2026 a las 09:05.</p>
+<p>Muchas gracias.</p></td></tr></table></body></html>"#;
+
+    #[test]
+    fn reads_a_sinpe_movil_transfer() {
+        let a = parse_alert("Notificacion Transaccion SINPE Movil", SINPE_HTML, "<m@bac>").unwrap();
+        assert_eq!(a.kind, "SINPE MOVIL RECIBIDO");
+        assert_eq!(a.id, "sinpe:2026121512345000011112222");
+        assert_eq!((a.currency.as_str(), a.amount), ("CRC", 1_250_000));
+        assert_eq!(a.merchant, "Sam, cena y taxi"); // a memo with commas is kept whole
+        assert_eq!((a.place.as_str(), a.at.as_str(), a.last4.as_str()), ("8******1", "2026-12-15T09:05", ""));
+        let usd = SINPE_HTML.replace("12,500.00 Colones", "40.00 D&oacute;lares");
+        assert_eq!(parse_alert("Notificacion Transaccion SINPE Movil", &usd, "").map(|a| (a.currency, a.amount)), Some(("USD".into(), 4_000)));
+        let no_memo = SINPE_HTML.replace(" por concepto Sam, cena y taxi", "");
+        assert_eq!(parse_alert("Notificacion Transaccion SINPE Movil", &no_memo, "").unwrap().merchant, "");
+    }
+
+    #[test]
+    fn trusts_only_bac_domains() {
+        assert!(trusted_sender("Notificación BAC <NotificacionBAC@baccredomatic.cr>"));
+        assert!(trusted_sender("notificacion@notificacionesbaccr.com"));
+        assert!(trusted_sender("BAC - SINPE <notificaciones@baccredomatic.cr>"));
+        assert!(!trusted_sender("BAC <alertas@baccredomatic.cr.example.com>"));
+        assert!(!trusted_sender("BAC <baccredomatic.cr@example.com>"));
+        assert!(!trusted_sender("<x@fakebaccredomatic.cr>"));
+        assert_eq!(from_any(), r#"OR FROM "notificacionesbaccr.com" FROM "baccredomatic.cr""#);
+    }
+
+    #[test]
     fn ignores_other_bac_emails() {
         assert!(parse_alert("Alerta de nuevo inicio de sesión", HTML, "").is_none());
     }
@@ -461,6 +583,8 @@ mod tests {
         let raw = format!("From: =?UTF-8?Q?Notificaci=C3=B3n?= <notificacion@notificacionesbaccr.com>\r\nSubject: =?UTF-8?Q?Notificaci=C3=B3n_de_transacci=C3=B3n_SUPER?=\r\nMessage-ID: <abc@bac>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nver HTML\r\n--b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{HTML}\r\n--b--\r\n");
         let a = parse_raw(raw.as_bytes()).unwrap();
         assert_eq!(a.amount, 2_345_050);
+        // BAC's address since mid-2026.
+        assert!(parse_raw(raw.replace("notificacion@notificacionesbaccr.com", "NotificacionBAC@baccredomatic.cr").as_bytes()).is_some());
         // Someone else's email with the same body isn't trusted.
         assert!(parse_raw(raw.replace("notificacionesbaccr.com", "phish.example").as_bytes()).is_none());
     }
@@ -569,7 +693,12 @@ pub fn check<R: Runtime>(app: &AppHandle<R>, user: &str) -> Result<usize, String
         use tauri_plugin_notification::NotificationExt;
         let (title, body) = if fresh.len() == 1 {
             let a = &fresh[0];
-            (format!("BAC: {} at {}", fmt_amount(a), a.merchant), format!("{} ••{} · {}", a.brand, a.last4, a.at.replace('T', " ")))
+            if a.kind.starts_with("SINPE MOVIL") {
+                let what = if a.kind.ends_with("RECIBIDO") { "received" } else { "sent" };
+                (format!("SINPE M\u{f3}vil: {} {what}", fmt_amount(a)), format!("{} · {}", if a.merchant.is_empty() { "No memo" } else { a.merchant.as_str() }, a.at.replace('T', " ")))
+            } else {
+                (format!("BAC: {} at {}", fmt_amount(a), a.merchant), format!("{} ••{} · {}", a.brand, a.last4, a.at.replace('T', " ")))
+            }
         } else {
             (format!("{} new BAC movements", fresh.len()), fresh.iter().take(3).map(|a| format!("{} {}", fmt_amount(a), a.merchant)).collect::<Vec<_>>().join(" · "))
         };
