@@ -95,3 +95,15 @@ export const DASH_CARDS: { id: string; label: string }[] = [
   { id: 'calendar', label: 'Daily spending calendar' },
 ];
 export type PrefKey = keyof typeof PREF_DEFAULTS;
+
+/**
+ * A preference as the app uses it: the stored value laid over its default (objects are merged, so a new field
+ * added in an update gets its default), or the default when nothing is stored. Used by the app and the Coach
+ * worker alike.
+ */
+export function resolvePref<K extends PrefKey>(key: K, stored: unknown): (typeof PREF_DEFAULTS)[K] {
+  const def = PREF_DEFAULTS[key];
+  if (stored === undefined) return def;
+  if (typeof def !== 'object' || def === null || Array.isArray(def)) return stored as (typeof PREF_DEFAULTS)[K];
+  return { ...(def as object), ...(stored as object) } as (typeof PREF_DEFAULTS)[K];
+}

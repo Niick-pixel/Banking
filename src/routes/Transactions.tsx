@@ -4,6 +4,7 @@ import { useLedger } from '../app/data';
 import { useQuickAdd } from '../app/QuickAdd';
 import { Collapse, Money, Pill } from '../design/components';
 import { Empty, PageHeader, Sheet, Toast } from '../ui/Sheet';
+import { MoreOnScroll, useProgressive } from '../ui/Progressive';
 import { TasaCeroStrip } from './TasaCeroStrip';
 import { BillsToConfirm } from './BillsToConfirm';
 import { BigBuysStrip } from './BigBuys';
@@ -79,9 +80,11 @@ export default function Transactions() {
 
   const months = useMemo(() => {
     const m = new Map<string, Transaction[]>();
-    for (const t of filtered) { const k = monthKey(t.date); m.set(k, [...(m.get(k) ?? []), t]); }
+    for (const t of filtered) { const k = monthKey(t.date); const a = m.get(k); if (a) a.push(t); else m.set(k, [t]); }
     return [...m.entries()];
   }, [filtered]);
+  // Draw a few months at a time (more come in as you scroll): ten years of rows at once froze the page.
+  const prog = useProgressive(months.length, { reset: JSON.stringify([q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld]) });
 
   if (l.ready && !l.accounts.length) {
     return (
@@ -232,7 +235,7 @@ export default function Transactions() {
       )}
 
       <div className="scroll-box fill stack" tabIndex={0} aria-label="Movements by month">
-        {months.map(([mk, txs]) => {
+        {months.slice(0, prog.shown).map(([mk, txs]) => {
           const f = l.flows.get(mk);
           const open = !collapsed.has(mk);
           return (
@@ -309,6 +312,7 @@ export default function Transactions() {
             </section>
           );
         })}
+        <MoreOnScroll left={prog.left} more={prog.more} noun={['month', 'months']} />
       </div>
       <Sheet open={!!pick} onClose={() => setPick(null)} title={pick === 'cat' ? `Category for ${selected.size} movement(s)` : `Account for ${selected.size} movement(s)`} caption="Tap one to apply">
         {pick === 'cat' && <div style={{ display: 'grid', gap: 10, maxHeight: '60vh' }} className="scroll-box">

@@ -122,18 +122,10 @@ function release(key: string | undefined) {
 
 const kindOf = new WeakMap<HTMLElement, { kind: Kind; blur: number }>();
 const settle = new WeakMap<HTMLElement, number>();
-/** After a resize the old key is marked stale (~) so apply() rebuilds even at the same size. */
-function applyAfterResize(el: HTMLElement) {
-  const k = tracked.get(el);
-  if (k?.startsWith('~')) { release(k.slice(1)); tracked.set(el, ''); }
-  apply(el);
-}
-
-function apply(el: HTMLElement) {
-  const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+function apply(el: HTMLElement, size?: { w: number; h: number; r: number }) {
+  const { w, h, r } = size ?? measure(el);
   const old = tracked.get(el);
   if (w < 16 || h < 16) { release(old); tracked.set(el, ''); el.style.removeProperty('--lg-refract'); return; }
-  const r = Math.round(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
   const { kind, blur } = kindOf.get(el) ?? { kind: 'rim' as Kind, blur: 16 };
   const key = `${kind}${blur}-${w}x${h}r${r}`;
   if (key === old) return;
@@ -142,6 +134,27 @@ function apply(el: HTMLElement) {
   tracked.set(el, made ?? '');
   const f = made ? filters.get(made) : undefined;
   if (f) el.style.setProperty('--lg-refract', `url(#${f.id})`); else el.style.removeProperty('--lg-refract');
+}
+function measure(el: HTMLElement) {
+  return { w: Math.round(el.offsetWidth), h: Math.round(el.offsetHeight), r: Math.round(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) };
+}
+
+// Panes waiting for their refraction are done together, once per frame: every size is read first, then every
+// style is written. Measuring and writing one pane at a time made the browser lay the page out again for each
+// pane (over a second on a long page).
+const pending = new Set<HTMLElement>();
+let frame = 0;
+function queue(el: HTMLElement) { pending.add(el); if (!frame) frame = requestAnimationFrame(flush); }
+function flush() {
+  frame = 0;
+  const els = [...pending].filter((el) => el.isConnected && tracked.has(el));
+  pending.clear();
+  const sizes = els.map(measure);
+  els.forEach((el, i) => {
+    const k = tracked.get(el);
+    if (k?.startsWith('~')) { release(k.slice(1)); tracked.set(el, ''); }
+    apply(el, sizes[i]);
+  });
 }
 
 /** Glass that must bend at once (the selection pill, which glides as soon as it appears). */
@@ -180,10 +193,10 @@ function start() {
   // gets its refraction for the new size: no new map on every frame.
   ro = new ResizeObserver((es) => es.forEach((e) => {
     const el = e.target as HTMLElement;
-    if (!tracked.get(el)) { apply(el); return; }
+    if (!tracked.get(el)) { queue(el); return; }
     el.style.removeProperty('--lg-refract');
     clearTimeout(settle.get(el));
-    settle.set(el, window.setTimeout(() => { tracked.set(el, tracked.get(el) ? `~${tracked.get(el)}` : ''); applyAfterResize(el); }, 160));
+    settle.set(el, window.setTimeout(() => { const k = tracked.get(el); if (k && !k.startsWith('~')) tracked.set(el, `~${k}`); queue(el); }, 160));
   }));
   mo = new MutationObserver(soon);
   mo.observe(document.body, { childList: true, subtree: true });
@@ -192,6 +205,7 @@ function start() {
 
 function stop() {
   if (scanTimer) { clearTimeout(scanTimer); scanTimer = 0; }
+  if (frame) { cancelAnimationFrame(frame); frame = 0; } pending.clear();
   ro?.disconnect(); mo?.disconnect(); ro = mo = null;
   for (const el of tracked.keys()) el.style.removeProperty('--lg-refract');
   tracked.clear(); filters.clear();

@@ -195,13 +195,36 @@ export function dueDateOf(month: MonthKey, dueDay = 21): string {
  * So each payment splits into the part that paid old debt and the part that paid recent purchases.
  * Amounts are in the card's own currency.
  */
-export function cardDebtSplit(accounts: Pick<Account, 'id' | 'type' | 'openingBalance' | 'openingDate' | 'cardDueDay'>[], txs: Transaction[], today?: string): { byTx: Map<string, CardPaymentSplit>; months: CardMonth[]; now: Map<string, CardNow> } {
+type CardSplitResult = { byTx: Map<string, CardPaymentSplit>; months: CardMonth[]; now: Map<string, CardNow> };
+// The same movements and accounts give the same split: the ledger and the monthly totals both need it, so it is
+// computed once per data version. Keyed on the arrays themselves (they're replaced, never edited, when data changes).
+const splitCache = new WeakMap<object, WeakMap<object, Map<string, CardSplitResult>>>();
+
+export function cardDebtSplit(accounts: Pick<Account, 'id' | 'type' | 'openingBalance' | 'openingDate' | 'cardDueDay'>[], txs: Transaction[], today?: string): CardSplitResult {
+  let byAcc = splitCache.get(txs);
+  if (!byAcc) splitCache.set(txs, (byAcc = new WeakMap()));
+  let byDay = byAcc.get(accounts);
+  if (!byDay) byAcc.set(accounts, (byDay = new Map()));
+  const key = today ?? '';
+  // byTx and months don't depend on today; only `now` does. Without a date, any cached run will do.
+  const hit = byDay.get(key) ?? (today === undefined ? byDay.values().next().value : undefined);
+  if (hit) return today === undefined ? { ...hit, now: new Map() } : hit;
+  const res = computeCardDebtSplit(accounts, txs, today);
+  byDay.set(key, res);
+  return res;
+}
+
+function computeCardDebtSplit(accounts: Pick<Account, 'id' | 'type' | 'openingBalance' | 'openingDate' | 'cardDueDay'>[], txs: Transaction[], today?: string): CardSplitResult {
   const byTx = new Map<string, CardPaymentSplit>();
   const months: CardMonth[] = [];
   const now = new Map<string, CardNow>();
   const cards = accounts.filter((a) => a.type === 'credit_card');
   if (!cards.length) return { byTx, months, now };
-  const sorted = [...txs].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+  // Each movement's postings are worked out once, and only the movements that touch a card are kept.
+  const cardIds = new Set(cards.map((c) => c.id));
+  const touching: { tx: Transaction; legs: ReturnType<typeof legs> }[] = [];
+  for (const tx of txs) { const ls = legs(tx).filter((l) => cardIds.has(l.accountId)); if (ls.length) touching.push({ tx, legs: ls }); }
+  touching.sort((a, b) => a.tx.date.localeCompare(b.tx.date) || a.tx.createdAt - b.tx.createdAt);
   for (const card of cards) {
     const dueDay = card.cardDueDay ?? 21;
     /** Unpaid balances, oldest first. `due` = the day after which it is old debt ('' = old already). */
@@ -231,9 +254,9 @@ export function cardDebtSplit(accounts: Pick<Account, 'id' | 'type' | 'openingBa
       credit += left; // paid more than owed: a credit the next purchases use up
       return { old, preApp, recent: recent + left };
     };
-    for (const tx of sorted) {
+    for (const { tx, legs: cardLegs } of touching) {
       if (tx.date < card.openingDate) continue;
-      const ls = legs(tx).filter((l) => l.accountId === card.id);
+      const ls = cardLegs.filter((l) => l.accountId === card.id);
       if (!ls.length) continue;
       const m = monthKey(tx.date);
       if (!row || row.month !== m) {
