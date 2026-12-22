@@ -24,8 +24,16 @@ import { MoneyError } from '../lib/money';
 export interface Posting { accountId: string; potId?: string; amount: number }
 
 /** What a movement does to your own accounts and funds: the journal's postings on them. */
+// A movement's legs depend only on the movement, and movements are replaced (never edited) when they change,
+// so each one is worked out once. The arrays are frozen so no caller can change a cached answer.
+const legsCache = new WeakMap<Transaction, readonly Posting[]>();
 export function legs(tx: Transaction): Posting[] {
-  return postingsOf(tx, { accountType: () => undefined }).filter((p) => p.accountId).map((p) => ({ accountId: p.accountId!, potId: p.potId, amount: p.amount }));
+  let out = legsCache.get(tx);
+  if (!out) {
+    out = Object.freeze(postingsOf(tx, { accountType: () => undefined }).filter((p) => p.accountId).map((p) => Object.freeze({ accountId: p.accountId!, potId: p.potId, amount: p.amount })));
+    legsCache.set(tx, out);
+  }
+  return out as Posting[];
 }
 
 export const SAVINGS_ACCOUNT_TYPES: ReadonlySet<Account['type']> = new Set([

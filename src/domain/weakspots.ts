@@ -28,7 +28,30 @@ export function areaInfo(id: string, ctx: { categories?: Category[]; customAreas
   return { label: id.replace(/^custom:/, ''), nature: 'flexible' };
 }
 
+// Purchases repeat (the same shops every week), so each description + category is classified once. The cache is
+// tied to the exact keyword, category and custom-area lists in use, so editing any of them starts afresh.
+const NONE = {};
+const classifyCache = new WeakMap<object, WeakMap<object, WeakMap<object, Map<string, Classified>>>>();
+function cacheFor(user: UserKeyword[], ctx: { categories?: Category[]; customAreas?: CustomArea[] }): Map<string, Classified> {
+  const k1 = user.length ? user : NONE, k2 = ctx.categories ?? NONE, k3 = ctx.customAreas ?? NONE;
+  let a = classifyCache.get(k1); if (!a) classifyCache.set(k1, (a = new WeakMap()));
+  let b = a.get(k2); if (!b) a.set(k2, (b = new WeakMap()));
+  let c = b.get(k3); if (!c) b.set(k3, (c = new Map()));
+  if (c.size > 20_000) c.clear();
+  return c;
+}
+
 export function classify(description: string, category: Category | undefined, user: UserKeyword[] = [], ctx: { categories?: Category[]; customAreas?: CustomArea[] } = {}): Classified {
+  const cache = cacheFor(user, ctx);
+  const key = `${description}\u0000${category ? `${category.id}\u0001${category.name}\u0001${category.group}\u0001${category.discretionary ? 1 : 0}` : ''}`;
+  const hitC = cache.get(key);
+  if (hitC) return hitC;
+  const res = classifyUncached(description, category, user, ctx);
+  cache.set(key, res);
+  return res;
+}
+
+function classifyUncached(description: string, category: Category | undefined, user: UserKeyword[], ctx: { categories?: Category[]; customAreas?: CustomArea[] }): Classified {
   const text = normalize(description);
   const pick = (t: string) => {
     let best: { area: Area; kw: string } | null = null;

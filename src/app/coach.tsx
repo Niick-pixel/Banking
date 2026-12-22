@@ -3,11 +3,10 @@
  * dismissed/snoozed/voted, sends the few pushes it's allowed, and performs one-tap actions.
  * Nothing changes your data unless you tap an action.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { newId, saveSelfLoan, saveSnapshot, saveTransaction } from '../db/repo';
 import { runCoach, type CoachRun } from '../coach/engine';
+import { coachInputOf, coachPrefsKey, withContext, type CoachPrefValues, type CoachResult } from '../coach/input';
 import { weeklyCheckIn } from '../coach/reports';
 import { inQuietHours } from '../coach/dispatch';
 import type { SplitLine } from '../coach/windfall';
@@ -15,8 +14,8 @@ import type { CoachState, Insight, JournalAction, JournalEntry, WantItem } from 
 import { baselineFor, progressOf, type Challenge } from '../coach/challenges';
 import { TransactionSchema, type Transaction } from '../domain/schemas';
 import { todayISO } from '../lib/dates';
-import { useLedger } from './data';
-import { usePref } from './prefs';
+import { useLedger, useMinute } from './data';
+import { usePref, usePrefsLoaded } from './prefs';
 import { notificationsAllowed, send } from './reminders';
 
 export interface CoachApi {
@@ -49,11 +48,12 @@ const plusDays = (iso: string, n: number) => { const t = new Date(`${iso}T00:00:
 
 export function CoachProvider({ children }: { children: ReactNode }) {
   const l = useLedger();
-  const snapshots = useLiveQuery(() => db.snapshots.toArray(), [], []);
+  // Some rules care about the time of day (quiet hours, evening nudges): re-run on the hour, not every minute.
+  useMinute();
+  const hour = new Date().getHours();
+  const prefsLoaded = usePrefsLoaded();
   const [rawPrefs] = usePref('coach');
   const [warnPct] = usePref('budgetWarnPct');
-  // Settings → Budgets' alert threshold is R2's threshold unless you tuned R2 itself.
-  const prefs = useMemo(() => ({ ...rawPrefs, rules: { ...rawPrefs.rules, R2: { warnPct, ...rawPrefs.rules.R2 } } }), [rawPrefs, warnPct]);
   const [state, setState] = usePref('coachState');
   const [rateTarget] = usePref('savingsRateTarget');
   const [efTarget] = usePref('efTargetMonths');
@@ -63,16 +63,45 @@ export function CoachProvider({ children }: { children: ReactNode }) {
   const today = todayISO();
   const stateRef = useRef(state);
   stateRef.current = state;
+  const prefs = rawPrefs;
 
-  const run = useMemo(() => {
-    if (!l.ready || !l.accounts.length || !prefs.enabled) return null;
-    return runCoach({
-      today, hour: new Date().getHours(), transactions: l.transactions, categories: l.categories, accounts: l.accounts, pots: l.pots,
-      budgets: l.budgets, debts: l.debts, recurring: l.recurring, selfLoans: l.selfLoans, goals: l.goals, snapshots, flows: l.flows,
-      prefs, state, savingsRateTarget: rateTarget, efTargetMonths: efTarget, payroll,
-      installments: l.installments, lendings: l.lendings, products: l.products, rates: l.rates, targets, challenges,
-    });
-  }, [l, snapshots, prefs, state, rateTarget, efTarget, payroll, today, targets, challenges]);
+  // Everything the rules read, as one value that changes only when an answer could change
+  // (writing to the journal, which every new alert does, doesn't count).
+  const prefValues: CoachPrefValues = { coach: rawPrefs, budgetWarnPct: warnPct, coachState: state, savingsRateTarget: rateTarget, efTargetMonths: efTarget, payroll, targets, challenges };
+  const prefsKey = coachPrefsKey(prefValues);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stablePrefs = useMemo(() => prefValues, [prefsKey]);
+  const active = l.ready && prefsLoaded && l.accounts.length > 0 && prefs.enabled;
+  const input = useMemo(() => (active ? coachInputOf(l, stablePrefs, today, hour) : null), [active, l, stablePrefs, today, hour]);
+
+  // The rules run in a background worker so the window never freezes while they check years of history.
+  // If the worker can't start (or fails), they run here instead, exactly as before.
+  const [worker, setWorker] = useState<Worker | null>(null);
+  const [fromWorker, setFromWorker] = useState<{ result: CoachResult | null; today: string; hour: number } | null>(null);
+  const [workerFailed, setWorkerFailed] = useState(false);
+  useEffect(() => {
+    if (typeof Worker === 'undefined') { setWorkerFailed(true); return; }
+    let w: Worker;
+    try { w = new Worker(new URL('../coach/coach.worker.ts', import.meta.url), { type: 'module' }); }
+    catch (e) { console.error(e); setWorkerFailed(true); return; }
+    w.onmessage = (e: MessageEvent) => {
+      if (e.data?.type === 'run') setFromWorker({ result: e.data.result, today: e.data.today, hour: e.data.hour });
+      else if (e.data?.type === 'error') { console.error('Coach worker:', e.data.message); setWorkerFailed(true); }
+    };
+    w.onerror = (e) => { console.error('Coach worker failed to start', e.message); setWorkerFailed(true); };
+    setWorker(w);
+    return () => w.terminate();
+  }, []);
+  useEffect(() => { worker?.postMessage({ type: 'clock', today, hour }); }, [worker, today, hour]);
+
+  const localRun = useMemo(() => (workerFailed && input ? runCoach(input) : null), [workerFailed, input]);
+  const run: CoachRun | null = useMemo(() => {
+    if (!input) return null;
+    if (workerFailed) return localRun;
+    if (!fromWorker?.result || fromWorker.today !== today) return null;
+    // The worker's answer with a context built here (screens like Checkup read it), on first use only.
+    return withContext(fromWorker.result, input);
+  }, [input, workerFailed, localRun, fromWorker, today]);
 
   const patchState = useCallback(async (p: Partial<CoachState>) => { await setState({ ...stateRef.current, ...p }); }, [setState]);
   const JOURNAL_MAX = 600;
@@ -128,14 +157,20 @@ export function CoachProvider({ children }: { children: ReactNode }) {
   }, [run, state.payoff, patchState]);
 
   // Pushes: only warning/critical, within the daily budget, outside quiet hours, once per cooldown.
+  // Acted on once per Coach answer: `run` also changes when only the data around it does, and that must not
+  // send the same notification again. Anything notified in the last minute is skipped too, belt and braces.
+  const pushedFor = useRef<unknown>(null);
   useEffect(() => {
-    if (!run?.dispatch.push.length) return;
+    if (!run?.dispatch.push.length || pushedFor.current === run.dispatch) return;
+    pushedFor.current = run.dispatch;
+    const fresh = run.dispatch.push.filter((i) => { const at = stateRef.current.pushLog[i.dedupeKey]; return !at || Date.now() - Date.parse(at) > 60_000; });
+    if (!fresh.length) return;
     void (async () => {
       if (!(await notificationsAllowed())) return;
       const now = new Date().toISOString();
       const log = { ...stateRef.current.pushLog };
       let count = stateRef.current.pushDay.date === today ? stateRef.current.pushDay.count : 0;
-      for (const i of run.dispatch.push) { await send(i.title, i.body); log[i.dedupeKey] = now; count++; }
+      for (const i of fresh) { await send(i.title, i.body); log[i.dedupeKey] = now; count++; }
       await patchState({ pushLog: log, pushDay: { date: today, count } });
     })();
   }, [run, today, patchState]);

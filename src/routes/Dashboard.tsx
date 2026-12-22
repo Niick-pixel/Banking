@@ -104,7 +104,10 @@ export default function Dashboard() {
     // By the rule book, like every other screen: money in = income, money out = living costs (dollars converted).
     const outBy = new Map<string, number>();
     const rctx = ruleContextOf(l.flowCtx);
+    // Only the 9 weeks on the chart: movements are newest first, so stop once past the first of them.
+    const from = addDays(thisWeek, -7 * 8);
     for (const t of l.transactions) {
+      if (t.date < from) break;
       if (t.date > today || t.kind === 'adjustment') continue;
       const ty = classify(t, rctx), col = COLUMN[ty];
       const a = (ty === 'refund' ? -1 : 1) * (l.flowCtx.toBase?.(t.amount, t) ?? (t.currency === 'CRC' ? t.amount : 0));

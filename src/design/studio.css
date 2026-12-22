@@ -986,3 +986,6 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 @media (min-width: 1180px) {
   .section-tabs:not(:has(> :nth-child(6))) { flex-wrap: nowrap; flex-shrink: 0; }
 }
+
+/* Lists drawn a part at a time (src/ui/Progressive.tsx): the "show more" row at the end. */
+.more-on-scroll { display: flex; justify-content: center; padding: 10px 0 4px; }

@@ -35,8 +35,15 @@ export function moneyHealth(i: HealthInputs): MoneyHealth {
 }
 
 /** Monday of the week that holds `iso` (UTC dates). */
+const weekStartCache = new Map<string, string>();
 export function weekStart(iso: string): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
+  let w = weekStartCache.get(iso);
+  if (w === undefined) {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    w = d.toISOString().slice(0, 10);
+    if (weekStartCache.size > 50_000) weekStartCache.clear();
+    weekStartCache.set(iso, w);
+  }
+  return w;
 }
