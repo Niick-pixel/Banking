@@ -106,6 +106,7 @@ I'm not recommending native SwiftUI. You live on Windows, and the web version ca
     - **Glass refraction** is measured and written once per frame for all panels (it used to force a page layout per panel).
     - **Smaller start-up file**: libraries split into cached vendor files (`vite.config.ts`); the main file went from 1.7 MB to 0.7 MB. Home's weekly chart reads only its 9 weeks.
     - Tests: `src/domain/speed.test.ts` (caches never return stale answers; the app and worker build identical Coach inputs).
+71. **v0.46 — Tests you can trust.** 48 new unit tests for the modules that had none: calculators (CDP, programmed savings, future value, months to target), goals, card stacking, net worth and the emergency fund, people you owe, the monthly summary, data health and duplicates, saved reports and dashboards, schemas (what can never be saved), preferences and spending areas. Expected values are worked out by hand. Plus click-through tests in a real browser (`e2e/`, Playwright) on every push: every page opens, Quick add saves correctly, the Coach answers from its worker and follows its switch, and ten years of history scrolls correctly. A deliberately planted bug was caught before shipping. See `docs/TESTING.md`.
 12. **Windows desktop**: Tauri installer, signed OTA updates, data vault in a cloud-synced folder. See `DESKTOP_PLAN.md` (D1–D6).
 
 ## Workbook findings & open questions
