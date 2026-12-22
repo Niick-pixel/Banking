@@ -31,6 +31,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: npx vite build # offline.spec.ts tests the production build and its service worker
       - run: npx playwright test --trace retain-on-failure
       - uses: actions/upload-artifact@v4
         if: failure()

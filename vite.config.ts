@@ -2,15 +2,34 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import type { Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
+/** Writes this version and the list of built files into dist/sw.js, so the installed app stores all of itself. */
+function precacheList(): Plugin {
+  let files: string[] = [];
+  let outDir = 'dist';
+  return {
+    name: 'northstar-precache',
+    apply: 'build',
+    configResolved(c) { outDir = c.build.outDir; },
+    generateBundle(_, bundle) { files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !f.endsWith('.html')); },
+    closeBundle() {
+      const sw = `${outDir}/sw.js`;
+      if (!existsSync(sw) || !files.length) return;
+      const list = files.sort().map((f) => JSON.stringify(`./${f}`)).join(', ');
+      writeFileSync(sw, readFileSync(sw, 'utf8').replace('__VERSION__', pkg.version).replace('/*__PRECACHE__*/', list));
+    },
+  };
+}
+
 export default defineConfig({
   // GitHub Pages serves the app under /<repo>/; the desktop app and dev server use /.
   base: process.env.VITE_BASE ?? '/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), precacheList()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(pkg.version) },
   // Tauri expects a fixed port and doesn't want the screen cleared.

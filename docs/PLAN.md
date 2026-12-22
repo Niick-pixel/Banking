@@ -117,6 +117,19 @@ I'm not recommending native SwiftUI. You live on Windows, and the web version ca
     - **SINPE-TP:** BCCR's bus and train card payments. These "SINPE TP" card charges are named "Bus / train fare" and go to transport. A transport category is suggested for the first one; once a few are filed they're automatic.
     - The 2026 card layout ("VISA:") gives a clean brand name.
     - Tests are in `sinpe.test.ts` and the Rust `mail` tests. Every fixture is made up.
+73. **v0.48 — The phone: offline, and Add a movement made for a small screen.**
+    - **Works offline, all of it:** the build writes every built file into `sw.js` (`precacheList` in `vite.config.ts`), so the
+      installed app stores itself whole on first open, in a cache named after the version. Cached files are matched with
+      `ignoreVary` (module scripts are fetched with an Origin header). A stale page after an update reloads once.
+    - **Sync offline queue:** a new `offline` phase, not an error. `pending` counts the changes waiting and is kept across
+      restarts. Saving starts the moment the connection or the app comes back (`online`, `visibilitychange`). A change made
+      while an upload is running is no longer marked as saved by mistake: `seq` sends it in the next pass.
+    - **Add a movement on a phone:** edge to edge (a desktop width rule had left it 32 px short on one side), the bar, the +
+      and the bell hidden underneath, the date chips across the full width, "Still to answer" in full, and equal buttons
+      clear of the home bar. The phone's tab reads Plan, like the desktop.
+    - **Setup guide:** `docs/PHONE.md` gains "No signal" and a 2-minute "Check it's working".
+    - Tests: engine (offline, and a change during an upload, which fails without the fix); e2e `offline.spec.ts` against the
+      production build, every page offline (fails when the file list is empty); e2e `phone.spec.ts` (fails without the width fix).
 12. **Windows desktop**: Tauri installer, signed OTA updates, data vault in a cloud-synced folder. See `DESKTOP_PLAN.md` (D1–D6).
 
 ## Workbook findings & open questions
