@@ -106,3 +106,43 @@ describe('vault sync between two devices', () => {
     expect(pc.e.status.conflictedCopies).toEqual([]);
   });
 });
+
+describe('offline and changes made during a save', () => {
+  it('offline: nothing is tried, changes are counted and kept; back online they are saved', async () => {
+    const cloud = new MemoryBackend(); const clock = { t: 1000 }; let online = true;
+    const db = new AufwindDB(`sync-offline-${++n}`); await db.open();
+    const e = new SyncEngine(db, cloud, { deviceId: 'phone', deviceName: 'phone', appVersion: 'test', kv: memKV(), now: () => clock.t, debounceMs: 60_000, online: () => online });
+    engines.push(e); await e.start();
+    online = false;
+    await db.accounts.add(account('c', 'checking'));
+    await db.transactions.add(expense('t1', crc(1200), 1100));
+    await db.transactions.add(expense('t2', crc(3400), 1200));
+    await e.syncNow();
+    expect(e.status.phase).toBe('offline');
+    expect(e.status.pending).toBe(3);
+    expect(e.status.dirty).toBe(true);
+    expect(e.status.message).toBeUndefined(); // not shown as an error
+    online = true;
+    await e.syncNow();
+    expect(e.status).toMatchObject({ phase: 'idle', pending: 0, dirty: false });
+    const laptop = await device('laptop', cloud, clock);
+    expect((await laptop.db.transactions.toArray()).map((t) => t.id).sort()).toEqual(['t1', 't2']);
+  });
+
+  it('a change made while a save is uploading is saved too, not marked as saved', async () => {
+    const cloud = new MemoryBackend(); const clock = { t: 1000 };
+    const pc = await device('pc', cloud, clock);
+    await pc.db.accounts.add(account('c', 'checking'));
+    await pc.e.syncNow();
+    // Make the next upload slow, and add a movement while it's in flight.
+    const write = cloud.writeMain.bind(cloud);
+    let once = true;
+    cloud.writeMain = async (text: string) => { if (once) { once = false; await pc.db.transactions.add(expense('during', crc(777), 1500)); } return write(text); };
+    await pc.db.transactions.add(expense('before', crc(100), 1400));
+    await pc.e.syncNow();
+    expect(pc.e.status).toMatchObject({ dirty: false, pending: 0 });
+    const laptop = await device('laptop', cloud, clock);
+    expect((await laptop.db.transactions.toArray()).map((t) => t.id).sort()).toEqual(['before', 'during']);
+  });
+});
+

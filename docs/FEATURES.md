@@ -23,6 +23,7 @@ One rule covers the whole app: **no page scrolls sideways, and the big pages (Ho
 | Two names for the same thing (Technology / Tecnologia) | Rename or merge in one step, with every row moved over | 🆕 Inventory categories · ✅ budget categories (Settings → Categories) |
 | Phone (390 px) and desktop (1600 px) | Same actions on both; nothing cut off; no sideways scroll | 🆕 fixed: v0.37 squeezed every page into a 200 px column on the phone |
 | Offline, or the other device changed something | The vault merges revisions and keeps backups; nothing is lost | ✅ |
+| No signal on the phone | Every page opens offline; changes wait on the phone ("Offline · 3 changes waiting") and are saved the moment you're back | ✅ |
 | Undo | Deleting a movement can be undone from the toast; archiving never deletes | ✅ movements · ⏭ undo for bulk actions |
 
 ---

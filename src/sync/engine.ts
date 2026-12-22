@@ -27,7 +27,8 @@ export const localKV: KV = {
 interface SyncState { revision: number; checksum: string; syncedAt: number }
 
 export interface SyncStatus {
-  phase: 'off' | 'idle' | 'syncing' | 'error' | 'locked';
+  /** offline: no connection; changes are kept on this device and sent when it's back. */
+  phase: 'off' | 'idle' | 'syncing' | 'error' | 'locked' | 'offline';
   /** The file in the folder is encrypted (as last read or written). */
   encrypted?: boolean;
   location?: string;
@@ -38,9 +39,17 @@ export interface SyncStatus {
   conflicts: { table: string; id: string; kept: 'local' | 'remote' }[];
   conflictedCopies: string[];
   dirty: boolean;
+  /** Changes made on this device since the last successful save to the folder (kept across restarts). */
+  pending: number;
 }
 
-export interface EngineOptions { deviceId: string; deviceName: string; appVersion: string; kv?: KV; now?: () => number; debounceMs?: number; key?: VaultKey | null; onKeyChange?: (k: VaultKey | null) => void }
+export interface EngineOptions {
+  deviceId: string; deviceName: string; appVersion: string; kv?: KV; now?: () => number; debounceMs?: number; key?: VaultKey | null; onKeyChange?: (k: VaultKey | null) => void;
+  /** Is there a connection? Defaults to the browser's own answer (always yes outside a browser). */
+  online?: () => boolean;
+}
+
+const browserOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
 
 export class SyncEngine {
   private kv: KV;
@@ -53,21 +62,27 @@ export class SyncEngine {
   private unhook: (() => void)[] = [];
   private listeners = new Set<(s: SyncStatus) => void>();
   private key: VaultKey | null;
+  private online: () => boolean;
+  /** Counts local changes in memory, so a change made while a save is running isn't marked as saved. */
+  private seq = 0;
   status: SyncStatus;
 
   constructor(private db: AufwindDB, private backend: VaultBackend, private opts: EngineOptions) {
     this.kv = opts.kv ?? localKV;
     this.now = opts.now ?? Date.now;
     this.key = opts.key ?? null;
-    this.status = { phase: 'idle', location: backend.label, conflicts: [], conflictedCopies: [], dirty: this.dirty };
+    this.online = opts.online ?? browserOnline;
+    this.status = { phase: 'idle', location: backend.label, conflicts: [], conflictedCopies: [], dirty: this.dirty, pending: this.pending };
   }
 
   // ── state ────────────────────────────────────────────────────────────────
   private get state(): SyncState | null { const s = this.kv.get('aufwind.sync.state'); return s ? JSON.parse(s) : null; }
   private set state(s: SyncState | null) { this.kv.set('aufwind.sync.state', JSON.stringify(s)); }
   get dirty() { return this.kv.get('aufwind.sync.dirty') === '1'; }
-  private set dirty(v: boolean) { this.kv.set('aufwind.sync.dirty', v ? '1' : '0'); }
-  private emit(p: Partial<SyncStatus>) { this.status = { ...this.status, ...p, dirty: this.dirty }; this.listeners.forEach((l) => l(this.status)); }
+  private set dirty(v: boolean) { this.kv.set('aufwind.sync.dirty', v ? '1' : '0'); if (!v) this.pending = 0; }
+  get pending() { return Number(this.kv.get('aufwind.sync.pending') ?? '0') || 0; }
+  private set pending(n: number) { this.kv.set('aufwind.sync.pending', String(n)); }
+  private emit(p: Partial<SyncStatus>) { this.status = { ...this.status, ...p, dirty: this.dirty, pending: this.pending }; this.listeners.forEach((l) => l(this.status)); }
   subscribe(fn: (s: SyncStatus) => void) { this.listeners.add(fn); fn(this.status); return () => this.listeners.delete(fn); }
 
   // ── lifecycle ────────────────────────────────────────────────────────────
@@ -76,13 +91,23 @@ export class SyncEngine {
     await this.flushPendingTombs();
     await this.syncNow();
     this.poll = setInterval(() => void this.syncNow(), 60_000);
-    if (typeof window !== 'undefined') window.addEventListener('focus', this.onFocus);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', this.onFocus);
+      // Back online, or back to the app (a Home Screen app on iPhone doesn't always get "focus"): save right away.
+      window.addEventListener('online', this.onFocus);
+      document.addEventListener('visibilitychange', this.onVisible);
+    }
   }
+  private onVisible = () => { if (document.visibilityState === 'visible') void this.syncNow(); };
   stop() {
     this.unhook.forEach((u) => u()); this.unhook = [];
     if (this.poll) clearInterval(this.poll);
     if (this.timer) clearTimeout(this.timer);
-    if (typeof window !== 'undefined') window.removeEventListener('focus', this.onFocus);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.onFocus);
+      window.removeEventListener('online', this.onFocus);
+      document.removeEventListener('visibilitychange', this.onVisible);
+    }
   }
   private onFocus = () => void this.syncNow();
 
@@ -114,6 +139,8 @@ export class SyncEngine {
 
   markDirty() {
     this.dirty = true;
+    this.pending = this.pending + 1;
+    this.seq++;
     this.emit({});
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.syncNow(), this.opts.debounceMs ?? 2000);
@@ -159,7 +186,10 @@ export class SyncEngine {
   }
 
   private async syncOnce() {
+    // No connection: nothing to try. Your changes stay on this device (and are counted) until it's back.
+    if (!this.online()) { this.emit({ phase: 'offline', message: undefined }); return; }
     this.emit({ phase: 'syncing' });
+    const seq = this.seq;
     try {
       const text = await this.backend.readMain();
       const st = this.state;
@@ -186,6 +216,11 @@ export class SyncEngine {
           this.emit({ conflicts: m.conflicts, lastRemoteDevice: remote.deviceName });
         }
       }
+      if (this.seq !== seq) {
+        // Something changed while this pass ran: it may not be in what was just written. Go again.
+        const waiting = this.seq - seq;
+        this.dirty = true; this.pending = waiting; this.again = true;
+      }
       const root = await this.backend.listRoot();
       this.emit({ phase: 'idle', encrypted: !!this.key, message: undefined, revision: this.state?.revision, lastSyncedAt: this.state?.syncedAt, conflictedCopies: root.filter(isConflictedCopy) });
     } catch (e) {
@@ -194,6 +229,7 @@ export class SyncEngine {
         this.emit({ phase: 'locked', encrypted: true, message: e.message });
         return;
       }
+      if (!this.online()) { this.emit({ phase: 'offline', message: undefined }); return; } // the connection dropped mid-save
       const msg = e instanceof VaultError ? e.message : `Couldn't reach the data folder: ${e instanceof Error ? e.message : e}`;
       this.emit({ phase: 'error', message: msg });
     }

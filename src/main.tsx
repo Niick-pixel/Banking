@@ -150,6 +150,14 @@ const ready = bootNative(db).catch(() => {});
 void ready.then(() => bootSync());
 
 // Installed web app (iPhone "Add to Home Screen", Android, desktop Chrome/Edge): work offline.
+// After an update, a page still running the old version may ask for a file the new version replaced:
+// reload once (the new version is already stored) instead of showing a broken page.
+window.addEventListener('vite:preloadError', (e) => {
+  if (sessionStorage.getItem('northstar.reloadedForUpdate')) return;
+  sessionStorage.setItem('northstar.reloadedForUpdate', '1');
+  e.preventDefault();
+  window.location.reload();
+});
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !('__TAURI_INTERNALS__' in window)) {
   window.addEventListener('load', () => void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }));
 }

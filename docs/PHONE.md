@@ -59,6 +59,21 @@ No secret is created; the ID it gives you is public by design.
 - **＋**: Add a movement, the same window as the PC, one column.
 - **More**: every other page.
 
+## No signal (bus, elevator, airplane mode)
+- Once opened one time from the Home Screen, **the whole app is stored on the phone**: every page opens with no
+  connection, including ones you've never visited.
+- Add movements as usual. They're saved on the phone straight away. The status line says
+  **"Offline · 3 changes waiting"** (Settings → Data & sync shows the same).
+- When the connection comes back, or you return to the app, they go to OneDrive within seconds, with no tap needed.
+  A change made while a save is in progress is never marked as saved by mistake; it goes in the next pass.
+- After an update the app reloads itself once if a page from the older version is still open.
+
+## Check it's working (2 minutes)
+1. On the phone, add a test movement (e.g. ₡1 "test"). The status shows *Saved* within a few seconds.
+2. On the PC, open the app (or bring it to the front). The movement appears. Delete it there.
+3. On the phone, bring the app to the front. The movement is gone.
+4. Turn on airplane mode, add another test movement: *Offline · 1 change waiting*. Turn it off: *Saved*.
+
 ## If something goes wrong
 - *"OneDrive is not set up yet"*: step 3 isn't finished (no client ID).
 - Sign-in page says the **redirect URI doesn't match**: the SPA redirect must be exactly

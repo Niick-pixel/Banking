@@ -149,10 +149,10 @@ export default function Shell() {
   useEffect(() => { if (current && current.pages.some((p) => p.to === loc.pathname)) writePersisted(`lastPage.${current.id}`, loc.pathname); }, [current, loc.pathname]);
   const entry = (s: (typeof SECTIONS)[number]) => { const last = readPersisted<string>(`lastPage.${s.id}`, s.pages[0]!.to); return s.pages.some((p) => p.to === last) ? last : s.pages[0]!.to; };
   const inSettings = SETTINGS_PATHS.includes(loc.pathname);
-  const syncDot = !status ? 'var(--text-3)' : status.phase === 'locked' || status.phase === 'syncing' || status.dirty ? 'var(--debt)' : status.phase === 'error' ? 'var(--expense)' : 'var(--income)';
+  const syncDot = !status ? 'var(--text-3)' : status.phase === 'locked' || status.phase === 'syncing' || status.phase === 'offline' || status.dirty ? 'var(--debt)' : status.phase === 'error' ? 'var(--expense)' : 'var(--income)';
   // A dot on Settings only when something needs you: a save problem, a locked file, or no data folder in the desktop app.
   const syncAttention = isTauri() ? (!status || status.phase === 'locked' || status.phase === 'error') : false;
-  const syncText = !status ? 'Not saving to a folder' : status.phase === 'locked' ? 'Data file locked' : status.phase === 'error' ? 'Sync problem' : status.phase === 'syncing' || status.dirty ? 'Saving…' : `Saved ${ago(status.lastSyncedAt)}`;
+  const syncText = !status ? 'Not saving to a folder' : status.phase === 'locked' ? 'Data file locked' : status.phase === 'error' ? 'Sync problem' : status.phase === 'offline' ? (status.pending ? `Offline · ${status.pending} change${status.pending === 1 ? '' : 's'} waiting` : 'Offline · up to date') : status.phase === 'syncing' || status.dirty ? 'Saving…' : `Saved ${ago(status.lastSyncedAt)}`;
 
   const glass = useBackdrop();
   useGlassFx(glass);
@@ -244,7 +244,7 @@ export default function Shell() {
         <NavLink to="/" end className="tab"><LayoutDashboard size={18} aria-hidden />Home</NavLink>
         <NavLink to="/limits" className="tab"><Gauge size={18} aria-hidden />Limits</NavLink>
         <NavLink to="/transactions" className={`tab ${current?.id === 'activity' ? 'active' : ''}`}><ArrowLeftRight size={18} aria-hidden />Activity</NavLink>
-        <NavLink to="/tracker" className={`tab ${current?.id === 'budget' ? 'active' : ''}`}><PieChart size={18} aria-hidden />Budget</NavLink>
+        <NavLink to="/tracker" className={`tab ${current?.id === 'budget' ? 'active' : ''}`}><PieChart size={18} aria-hidden />Plan</NavLink>
         <NavLink to="/more" className={`tab ${!['home', 'activity', 'budget'].includes(current?.id ?? '') && loc.pathname !== '/limits' ? 'active' : ''}`}><Menu size={18} aria-hidden />More</NavLink>
       </nav>
       {note && <Toast message={note} onDone={() => setNote(null)} />}
