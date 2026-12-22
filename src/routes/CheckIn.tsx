@@ -233,7 +233,7 @@ function AddCardForm({ rate: pageRate, onDone }: { rate: number | null; onDone: 
   const [err, setErr] = useState('');
   async function save() {
     const n = name.trim();
-    if (!n) return setErr('Name the card, e.g. "BAC Visa ··2064"');
+    if (!n) return setErr('Name the card, e.g. "BAC Visa ··1234"');
     const owed = owedRaw.trim() ? parseAmountInput(owedRaw, 'CRC') : 0;
     const usdPart = usdRaw.trim() ? parseAmountInput(usdRaw, 'USD') : 0;
     if (owed === null || usdPart === null) return setErr("Can't read an amount");
@@ -249,7 +249,7 @@ function AddCardForm({ rate: pageRate, onDone }: { rate: number | null; onDone: 
   }
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(); }} style={{ display: 'grid', gap: 12 }}>
-      <div className="field"><label htmlFor="ac-n">Card</label><input id="ac-n" data-autofocus className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="BAC Visa ··2064" /></div>
+      <div className="field"><label htmlFor="ac-n">Card</label><input id="ac-n" data-autofocus className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="BAC Visa ··1234" /></div>
       <div className="grid2">
         <div className="field"><label htmlFor="ac-o">Owed in colones today</label><input id="ac-o" className="input" inputMode="decimal" value={owedRaw} onChange={(e) => setOwedRaw(e.target.value)} placeholder="98,198.45" /></div>
         <div className="field"><label htmlFor="ac-u">Owed in dollars</label><input id="ac-u" className="input" inputMode="decimal" value={usdRaw} onChange={(e) => setUsdRaw(e.target.value)} placeholder="275.30" /></div>

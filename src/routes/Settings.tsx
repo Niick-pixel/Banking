@@ -514,7 +514,7 @@ function BankPanel() {
   const viaGoogle = st?.auth === 'google';
   return (
     <>
-      <Section title="BAC alerts from your email" sub="BAC emails you every card movement. The background engine reads those emails (only from notificacionesbaccr.com, without marking them read) every 15 minutes, and each one becomes a movement: logged for you when the card and the place are known, otherwise waiting on Activity for one tap.">
+      <Section title="BAC alerts from your email" sub="BAC emails you every card movement and every SINPE Móvil you receive. The background engine reads those emails (only from BAC: notificacionesbaccr.com and baccredomatic.cr, without marking them read) every 15 minutes, and each one becomes a movement: logged for you when the card and the place are known, otherwise waiting on Activity for one tap.">
         {st?.connected ? (
           <div style={{ display: 'grid', gap: 8 }}>
             <span className="small" role="status">{viaGoogle ? <>Signed in with Google as</> : <>Connected with an app password as</>} <b>{st.user}</b> · last check {st.lastCheck ? new Date(st.lastCheck).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'} · {st.total} alert{st.total === 1 ? '' : 's'} read · {st.waiting} waiting{st.checking ? ' · checking…' : ''}</span>

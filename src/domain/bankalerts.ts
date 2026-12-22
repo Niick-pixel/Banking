@@ -5,9 +5,10 @@
  * hand (same account, same amount, within two days), and pick the category from your own history.
  * When all three are clear the movement is logged for you; otherwise it waits for one tap.
  */
-import type { Account, Category, Transaction } from './schemas';
+import type { Account, Category, Debt, Lending, Transaction } from './schemas';
 import { guessCategory } from '../coach/autocat';
 import { addDays } from '../lib/dates';
+import { FARE_DESCRIPTION, isSinpeMovil, isSinpeTp, planSinpeIn, sinpeAccount, SINPE_IN, transportCategory, type SinpeOption } from './sinpe';
 
 export interface BankAlert {
   id: string; merchant: string; place: string; at: string; brand: string; last4: string;
@@ -18,10 +19,16 @@ export interface BankAlert {
 export type AlertPlan =
   | { action: 'log'; tx: Transaction; account: Account; categoryId: string; why: string }
   | { action: 'duplicate'; existing: Transaction; why: string }
-  | { action: 'review'; account?: Account; categoryId?: string; why: string; draft?: Transaction };
+  | { action: 'review'; account?: Account; categoryId?: string; why: string; draft?: Transaction }
+  /** SINPE Móvil money in: one tap on the likeliest of a few answers (repayment, money from someone you owe, income). */
+  | { action: 'choose'; account: Account; options: SinpeOption[]; suggested?: string; why: string };
 
-/** "DLC* COMIDA EJEMPLO" → "Comida Ejemplo"; "TIENDA DE PRUEBA" → "Tienda De Prueba". */
+/** What the planner needs besides accounts, movements and categories (SINPE Móvil matching). */
+export interface AlertExtras { lendings?: Lending[]; debts?: Debt[]; today?: string }
+
+/** "DLC* COMIDA EJEMPLO" → "Comida Ejemplo"; "TIENDA DE PRUEBA" → "Tienda De Prueba"; "SINPE TP" → "Bus / train fare". */
 export function merchantName(raw: string): string {
+  if (isSinpeTp(raw)) return FARE_DESCRIPTION;
   const cleaned = raw.replace(/^[A-Z]{2,4}\*\s*/, '').replace(/\s+/g, ' ').trim();
   return cleaned.toLowerCase().replace(/(^|[\s\-/&.])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 }
@@ -38,8 +45,16 @@ export function accountForCard(accounts: Account[], last4: string, currency: str
   return mine.find((a) => a.currency === currency) ?? mine[0];
 }
 
-export function planAlert(alert: BankAlert, accounts: Account[], txs: Transaction[], categories: Category[], now = Date.now()): AlertPlan {
+export function planAlert(alert: BankAlert, accounts: Account[], txs: Transaction[], categories: Category[], now = Date.now(), extras: AlertExtras = {}): AlertPlan {
   const date = alert.at.slice(0, 10);
+  if (isSinpeMovil(alert)) {
+    if (alert.kind === SINPE_IN) {
+      const p = planSinpeIn(alert, { accounts, transactions: txs, categories, lendings: extras.lendings ?? [], debts: extras.debts ?? [], today: extras.today ?? date, now });
+      return p.action === 'log' ? { action: 'log', tx: p.tx, account: p.account, categoryId: 'categoryId' in p.tx ? p.tx.categoryId ?? '' : '', why: p.why } : p;
+    }
+    const acc = sinpeAccount(accounts, alert.currency);
+    return { action: 'review', account: acc, why: `Sent by SINPE Móvil${alert.merchant ? ` (“${alert.merchant}”)` : ''}: log who it went to.` };
+  }
   const kind = KIND[alert.kind.trim().toUpperCase()] ?? (alert.kind ? undefined : 'expense');
   const account = alert.last4 ? accountForCard(accounts, alert.last4, alert.currency) : undefined;
   const name = merchantName(alert.merchant);
@@ -57,13 +72,16 @@ export function planAlert(alert: BankAlert, accounts: Account[], txs: Transactio
 
   const guess = guessCategory(txs, name, 'expense') ?? guessCategory(txs, alert.merchant, 'expense');
   const validGuess = guess && categories.some((c) => c.id === guess.categoryId && !c.archived) ? guess : null;
-  const notes = ['From BAC alert', alert.authorization && `Aut. ${alert.authorization}`, alert.reference && `Ref. ${alert.reference}`, alert.place].filter(Boolean).join(' · ');
+  // The first bus or train fare: suggest a transport category until your own choice teaches the guess.
+  const fare = !validGuess && isSinpeTp(alert.merchant) ? transportCategory(categories) : undefined;
+  const notes = [isSinpeTp(alert.merchant) ? 'From BAC alert (SINPE-TP fare)' : 'From BAC alert', alert.authorization && `Aut. ${alert.authorization}`, alert.reference && `Ref. ${alert.reference}`, alert.place].filter(Boolean).join(' · ');
   const draft = {
     id: `bac-${alert.id.replace(/[^\w-]/g, '-')}`.slice(0, 64), kind: 'expense', date, dateEstimated: false, description: name, currency: alert.currency,
     amount: alert.amount, from: { accountId: account.id }, categoryId: validGuess?.categoryId ?? '', tags: ['bank-alert'],
     notes, createdAt: now, updatedAt: now,
   } as unknown as Transaction;
-  if (!validGuess) return { action: 'review', account, draft, why: 'New place: pick a category once and it’ll be automatic next time.' };
+  if (fare) return { action: 'review', account, categoryId: fare.id, draft: { ...draft, categoryId: fare.id } as Transaction, why: `A bus or train fare (SINPE-TP): ${fare.name}?` };
+  if (!validGuess) return { action: 'review', account, draft, why: isSinpeTp(alert.merchant) ? 'A bus or train fare (SINPE-TP): pick its category once.' : 'New place: pick a category once and it’ll be automatic next time.' };
   if (validGuess.mode !== 'auto') return { action: 'review', account, categoryId: validGuess.categoryId, draft, why: `Probably ${categories.find((c) => c.id === validGuess.categoryId)?.name} (${Math.round(validGuess.confidence * 100)}% sure).` };
   return { action: 'log', tx: draft, account, categoryId: validGuess.categoryId, why: `Logged on ${account.name} as ${categories.find((c) => c.id === validGuess.categoryId)?.name}.` };
 }

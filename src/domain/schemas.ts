@@ -54,6 +54,8 @@ export const AccountSchema = z.object({
   cardAnnualRateBps: z.number().int().nonnegative().optional(),
   /** Last 4 digits of the card (or debit card), to match BAC's email alerts to this account. */
   cardLast4: z.string().regex(/^\d{4}$/).optional(),
+  /** Money sent to your SINPE Móvil number lands in this account (BAC alerts don't say which one). */
+  sinpeMovil: z.boolean().optional(),
   ...Timestamps,
 });
 export type Account = z.infer<typeof AccountSchema>;
