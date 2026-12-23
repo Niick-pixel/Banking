@@ -51,8 +51,8 @@
 /* The + is the phone's one tinted glass button, in its own green. */
 .fab.lg-tint.lg { --tint: rgb(var(--accent)); }
 /* The bottom bar adapts to what's under it (adapt(), data-tone on the content). */
-.tabbar.lg.lg[data-on="dark"] { --lg-fill: rgb(12 14 22 / .5); color: #fff; }
-.tabbar.lg.lg[data-on="light"] { --lg-fill: rgb(255 255 255 / .62); }
+.tabbar.lg.lg[data-on="dark"] { --lg-fill: rgb(12 14 22 / .3); color: #fff; } /* v2: 30%, the prompt's ceiling (was .5) */
+.tabbar.lg.lg[data-on="light"] { --lg-fill: rgb(255 255 255 / .3); } /* was .62 */
 .fab.lg-tint.lg.lg[data-on] { color: var(--text-on-accent); }
 /* Over dark content (e.g. Home's tiles in the light theme) the bar's labels turn light with it. */
 .tabbar.lg[data-on="dark"] .tab:not(.active) { color: rgb(255 255 255 / .86); }
@@ -65,3 +65,6 @@
   .topnav-left.lg .search-pill { background: transparent !important; outline: 1px solid #fff; }
   .icon-nav.lg .icon-nav-item:not(.active), .lg-capsule.lg :is(.btn, .bell) { color: #fff !important; }
 }
+/* Glass appears by moving and bending, never by fading its own opacity (rule 6): the toast slides up only. */
+.toast.lg { animation-name: ns-toast-lg; }
+@keyframes ns-toast-lg { from { transform: translate(-50%, 24px) scale(.96); } to { transform: translate(-50%, 0); } }

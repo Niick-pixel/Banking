@@ -3,14 +3,16 @@
 ## Glass rules
 
 The look is "liquid glass" over a soft wallpaper (Settings → Appearance → Background). Real glass is the
-kit in `src/design/lg/` (`glass.js`, `glass.css`, MIT), used through `useGlass()` in `src/design/lg/useGlass.ts`.
+v2 kit in `src/design/lg/` (`glass.js`, `glass.css`, MIT, copied byte for byte: never edit them, replace both
+together), used through `useGlass()` in `src/design/lg/useGlass.ts`.
 App-specific tuning lives in `src/design/lg/adapter.css` (loaded last). `src/design/glass.css` holds the
 wallpapers, the calm surfaces and the selection pills.
 
-1. **Glass only for what floats.** Top bar pieces (search, the icon row of sections, the Coach/$⇄₡/bell
+1. **Glass only for what floats.** Top bar pieces (the name + search capsule `.topnav-left`, the icon row of sections, the Coach/$⇄₡/bell
    capsule with the status line), + Add, the section tabs beside a page's title, dialogs (`Sheet`), menus and
    popovers (bell, $⇄₡, column picker, the Today drawer), the toast, the tour card, the lock card, and on the
-   phone the bottom bar and the + button. Nothing else. The bottom-left buttons and the "Today" edge tab are
+   phone the bottom bar and the + button. Nothing else. Never glass inside glass: the toast is portaled to `<body>`
+   so it isn't inside a dialog. The bottom-left buttons and the "Today" edge tab are
    small and calm (solid), to stay inside the count below.
 2. **Content is calm.** Cards, lists, tables, charts, forms, Home tiles and the sidebar get a translucent fill
    and a soft edge (`--calm-fill`, `--calm-edge`): no `backdrop-filter`, no refraction.
@@ -18,13 +20,16 @@ wallpapers, the calm surfaces and the selection pills.
 4. **At most 6 glass pieces on screen** (centered layout: 4–5 at rest, 6 with a menu or the Today drawer open;
    sidebar layout: 3–4). **One tinted glass button per
    screen** (`.lg-tint`): + Add on desktop, the + on the phone.
-5. **Readability first.** Every text on glass is ≥ 4.5:1 with white *and* black behind it. Dialogs and menus
-   use a dense fill (light .74, dark .86) for this. Re-measure when changing a fill.
+5. **Fills and readability.** Bars use the kit's fill (10–30 %; the phone bar .3). Dialogs, menus and the toast
+   get `.lg-sheet` (added by `useGlass` for `GLASS.dialog`): the kit's sheet fill, light raised to .65, the ceiling
+   (never above 65 %; `glassDoctor` flags more than 50 % on anything that isn't `.lg-sheet` / `.lg-tint`). Every
+   text on glass is ≥ 4.5:1 over the *real* content behind it: inside light sheets the theme's grey text is made a
+   little firmer (adapter.css) instead of thickening the fill. Re-measure when changing a fill.
 6. **The parent trap.** No ancestor of a glass piece may have `filter`, `backdrop-filter`, `opacity < 1`,
    `mask`, `clip-path` or `mix-blend-mode`: the bending breaks. Animate glass with transform, never opacity:
    it appears by bending (`appear: true`), not by fading.
-7. **Sizes.** Keep `depth` below `bezel`; bigger pieces are thicker. Use the presets: `GLASS.bar` for small
-   floating controls, `GLASS.dialog` for dialogs, menus and cards.
+7. **Sizes.** Use the presets only: `GLASS.bar` = the kit's defaults, for small floating controls;
+   `GLASS.dialog` = `{ depth: 46, bezel: 38, blur: 18 }` + `.lg-sheet`, for dialogs, menus and cards.
 8. **Always clean up.** `useGlass` calls `destroy()` on unmount and when the piece hides (`on: false`), so each
    `<filter>` goes with it. Opening and closing a dialog 50 times must leave the filter count unchanged.
 9. **Adapting glass needs labels.** `adaptive: true` (the phone bar) reads `data-tone` on what's under it:
@@ -32,7 +37,19 @@ wallpapers, the calm surfaces and the selection pills.
 10. **Respect the settings.** Reduce transparency (the app's or the system's), Background → Plain, increased
     contrast and reduced motion are all handled by `useGlass` and adapter.css, live, without a reload. Test all
     four after any glass change.
-11. **Keep the identity.** The app's palettes, fonts and icons stay. Don't bundle Apple fonts or icons, and
+11. **Give it something to bend.** The wallpaper is the kit's backdrop (`.glass-backdrop.lg-backdrop`, a fixed
+    layer); with the glass background on, pages scroll *under* the top bar (layout.css: the bar is absolute, the
+    page gets `padding-top: var(--bar-h)`, measured in Shell.tsx; the title isn't sticky). With Background → Plain
+    or Reduce transparency (the app's or Windows') the bar goes back to its own row. Pages that fit the window
+    scroll inside their boxes, so on those only the wallpaper passes under the bar.
+12. **No fake glass.** No `backdrop-filter` outside the kit, on content or anywhere else (the one exception is the
+    user's own Theme studio choice "Frosted"). Pieces that aren't glass (phone, reduced) are calm and solid.
+13. **Test every glass change** in a dev build: put `stripes(true)` behind the glass (after `.glass-backdrop`, with
+    the wallpaper hidden) and check every rim curls the stripes; run `glassDoctor()` and get `ok: true` at rest,
+    scrolled and with each dialog and menu open, in light and dark (fix what it flags, never silence it); look at a
+    close-up over real content; measure contrast; check the filter count after 50 opens. Expose the kit only for
+    the test (`window.__lg`), and take that out again before committing.
+14. **Keep the identity.** The app's palettes, fonts and icons stay. Don't bundle Apple fonts or icons, and
     don't add old-style fake glass (blur panels) back: the old `glassFx.ts` engine was removed on purpose.
 
 ## Layout (v0.50)

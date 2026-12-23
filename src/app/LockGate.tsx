@@ -3,7 +3,7 @@ import { checkPin, clearFails, failState, getLockConfig, lockEnabled, recordFail
 import { GLASS, useGlass } from '../design/lg/useGlass';
 import { Aurora } from '../design/components';
 import { db } from '../db/db';
-import { GlassBtn } from '../design/liquid';
+import { GlassBackdrop, GlassBtn, useBackdrop } from '../design/liquid';
 
 const Ctx = createContext<{ lockNow: () => void }>({ lockNow: () => {} });
 export const useLock = () => useContext(Ctx);
@@ -42,6 +42,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   const [err, setErr] = useState('');
   const [wait, setWait] = useState(failState().waitMs);
   const [forgot, setForgot] = useState(false);
+  const glassOn = useBackdrop();
   const input = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
   useGlass(card, GLASS.dialog, { appear: true }); // the lock screen's card is a dialog: kit glass
@@ -66,6 +67,8 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   return (
     <>
       <Aurora />
+      {/* The same wallpaper as the app, so the lock card's glass has something to bend (it was flat here). */}
+      {glassOn && <GlassBackdrop />}
       <main className="lock" aria-label="Northstar Economy is locked">
         <div ref={card} className="glass glass-strong lock-card">
           <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={72} height={72} style={{ borderRadius: 18 }} />

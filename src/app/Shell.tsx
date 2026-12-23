@@ -139,7 +139,20 @@ export default function Shell() {
   // Centered layout: the name and the search are one glass piece (the page scrolls under the bar, so the
   // name can't sit bare on top of the content). The sidebar layout keeps the search pill as its own glass.
   const leftRef = useRef<HTMLDivElement>(null);
-  useGlass(leftRef, GLASS.bar, { on: glass && center, adaptive: true, remount: layout });
+  // The page scrolls underneath the top bar (liquid glass v2). The bar's height varies (Sidebar layout's tabs can
+  // wrap), so it's measured and handed to CSS as --bar-h: how far the page starts below the top of its scroller.
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const main = mainRef.current; const bar = main?.querySelector<HTMLElement>(':scope > .topnav-c, :scope > .topbar');
+    if (!main || !bar) return;
+    const measure = () => { const top = main.getBoundingClientRect().top + parseFloat(getComputedStyle(main).paddingTop); main.style.setProperty('--bar-h', `${Math.ceil(bar.getBoundingClientRect().bottom - parseFloat(getComputedStyle(bar).paddingBottom) - top + 6)}px`); }; // to the bottom of its pills, not its padding
+    const ro = new ResizeObserver(measure); ro.observe(bar); measure();
+    return () => { ro.disconnect(); main.style.removeProperty('--bar-h'); };
+  }, [layout]);
+  // Only on the desktop: on the phone the search is hidden and the name sits in a header that scrolls away, so it stays plain.
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 861px)').matches);
+  useEffect(() => { const mq = matchMedia('(min-width: 861px)'); const on = () => setWide(mq.matches); mq.addEventListener('change', on); return () => mq.removeEventListener('change', on); }, []);
+  useGlass(leftRef, GLASS.bar, { on: glass && center && wide, adaptive: true, remount: layout });
   useGlass(searchRef, GLASS.bar, { on: glass && !center, adaptive: true, remount: layout });
   const month = useCalendar(today, addDays(today, 31));
   const nextBill = month.find((e) => e.status !== 'posted' && e.status !== 'skipped' && e.tone !== 'info' && e.tone !== 'income');
@@ -198,7 +211,7 @@ export default function Shell() {
             </Link>
           </div>
         </nav>}
-        <main id="main" className="content" data-section={current?.id ?? ''} data-tone={tone}>
+        <main ref={mainRef} id="main" className="content" data-section={current?.id ?? ''} data-tone={tone}>
           {isTauri() && !engine && !dismissed && (
             <div className="glass glass-strong" style={{ padding: 18, marginBottom: 18, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 240 }}><b>Where should Northstar Economy keep your data?</b><div className="small muted">Pick a folder in OneDrive so it's backed up and shared between your PCs.</div></div>

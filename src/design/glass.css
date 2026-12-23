@@ -168,8 +168,7 @@
   background: linear-gradient(160deg, var(--lgx-fill), var(--lgx-fill-2));
   border: 1px solid var(--lg-rim-soft);
   box-shadow: inset 0 1px 0 var(--lg-rim), 0 8px 22px -14px var(--lg-shade);
-  -webkit-backdrop-filter: blur(20px) saturate(var(--lg-sat));
-  backdrop-filter: blur(20px) saturate(var(--lg-sat));
+  /* v2: no blur. These are the bar pieces when they aren't kit glass (phone, Reduce transparency): calm, not fake glass. */
 }
 :root[data-backdrop="glass"] .section-tab.active { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
@@ -229,7 +228,9 @@
   animation: lg-in calc(.3s * var(--motion, 1)) var(--ease-out) backwards;
 }
 :root[data-backdrop="glass"] .page-scroll :is(.tx-row, .sum-row, .sum-bar, .lend-row, .person-row, .table tbody tr) { animation: none; }
-:root[data-backdrop="glass"] .page-head { animation: lg-in calc(.42s * var(--motion, 1)) var(--ease-out) backwards; }
+/* The title row holds the section tabs (glass): it slides in by transform only, never opacity (the parent trap). */
+@keyframes lg-in-t { from { transform: translateY(5px); } to { transform: none; } }
+:root[data-backdrop="glass"] .page-head { animation: lg-in-t calc(.42s * var(--motion, 1)) var(--ease-out) backwards; }
 /* Hover lifts move a blurred pane too: tiles brighten instead. */
 :root[data-backdrop="glass"] .h-tile:hover { transform: none; filter: brightness(1.06); }
 
@@ -239,7 +240,6 @@
   background: linear-gradient(160deg, rgb(255 255 255 / .5), rgb(255 255 255 / .34));
   border: 1px solid var(--lg-rim-soft);
   box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-rim-soft), 0 40px 90px -30px rgb(var(--shadow-rgb) / .45);
-  -webkit-backdrop-filter: blur(26px) saturate(1.8); backdrop-filter: blur(26px) saturate(1.8);
 }
 :root[data-backdrop="glass"][data-theme="dark"] .sheet.panel:not(.lg) { background: linear-gradient(160deg, rgb(40 42 52 / .55), rgb(24 26 32 / .4)); }
 :root[data-backdrop="glass"] .sheet :is(.sheet-strip, .sheet-foot) { background: transparent; border-color: var(--lg-line); }
@@ -273,13 +273,13 @@
 
 /* ── Sticky page titles over the wallpaper ──
    A solid --bg strip showed as a grey band on top of the wallpaper. At rest the title now sits on the
-   wallpaper itself; once the page scrolls, a frosted layer fades in behind it (scroll-driven, no JS) so
-   cards passing underneath stay readable. The bottom edge is feathered, so there is never a hard line. */
+   wallpaper itself; once the page scrolls, a calm strip of the page colour fades in behind it (scroll-driven,
+   no JS) so cards passing underneath stay readable. No blur (v2: fake frost is gone); the bottom edge is
+   feathered, so there is never a hard line. On the desktop the title isn't sticky at all (layout.css). */
 :root[data-backdrop="glass"] .page-scroll > .page-head { background: transparent; isolation: isolate; }
 :root[data-backdrop="glass"] .page-scroll > .page-head::before {
   content: ''; position: absolute; inset: -14px -12px -12px; z-index: -1; pointer-events: none;
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
-  -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
   -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
   opacity: 0;
 }

@@ -15,8 +15,7 @@ import type { GlassHandle, GlassOptions } from './glass.js';
 type Kit = typeof import('./glass.js');
 let kit: Kit | null = null;
 let loading: Promise<Kit> | null = null;
-// LG2-TEST: dev builds expose the kit (glassDoctor, stripes) for the glass test. Remove after approval.
-const loadKit = () => (loading ??= import('./glass.js').then((k) => { if (import.meta.env.DEV) (window as unknown as { __lg: Kit }).__lg = k; return (kit = k); }));
+const loadKit = () => (loading ??= import('./glass.js').then((k) => (kit = k)));
 
 export const GLASS = {
   /** Bars, pills and buttons: the kit's own defaults (liquid glass v2). */
