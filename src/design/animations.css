@@ -18,6 +18,20 @@
    change made switching feel slow, faded the section tabs (glass) in and out, and re-drew the glass on each
    frame. Only things that open on purpose move (below). */
 
+/* Page switches (v0.54): the new page slides in from the side you went to: a tab or section to the right comes
+   in from the right, one to the left from the left (Shell.tsx, data-enter). Only transform and opacity, so the
+   browser moves it without redrawing, and short. The title and the cards move; the header's tab row stays put
+   (it's glass, and a glass piece must never fade or sit in something fading). */
+@keyframes ns-page-in { from { opacity: 0; transform: translateX(var(--enter-x, 0)); } to { opacity: 1; transform: none; } }
+.page-frame[data-enter="right"] { --enter-x: 28px; }
+.page-frame[data-enter="left"] { --enter-x: -28px; }
+.page-frame[data-enter] .page-scroll > * > :not(.page-head, .home-head),
+.page-frame[data-enter] .page-scroll > * > :is(.page-head, .home-head) > :first-child {
+  animation: ns-page-in calc(.26s * var(--motion, 1)) var(--ease-out) backwards;
+}
+.page-frame[data-enter] .page-scroll > * > :not(.page-head, .home-head) { animation-delay: calc(.02s * var(--motion, 1)); }
+@media (prefers-reduced-motion: reduce) { .page-frame[data-enter] { --enter-x: 0; } }
+
 /* Opening things: month sections, <details>, repair banners. */
 details[open] > :not(summary) { animation: ns-slide-down calc(.35s * var(--motion, 1)) var(--ease-out) backwards; }
 .repair-banner { animation: ns-slide-down calc(.45s * var(--motion, 1)) var(--ease-out) backwards; }

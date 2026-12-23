@@ -22,7 +22,7 @@ import { Aurora, shortMoney } from '../design/components';
 import { formatMoney } from '../lib/money';
 import { useLedger } from './data';
 import { useCoach } from './coach';
-import { ALL_PAGES, SECTIONS, SETTINGS_PATHS, sectionFor } from './nav';
+import { ALL_PAGES, SECTIONS, SETTINGS_PATHS, canonicalPath, sectionFor } from './nav';
 import { GuidedTour } from './Tour';
 import { NotificationBell } from './Notifications';
 import { FxCalc } from './FxCalc';
@@ -35,12 +35,28 @@ import { CornerTools, IconNav, SectionTabs, SectionTabsBox, ShellCtx, TabsSlot, 
 /** The current page. It swaps in at once: no fade, no rise, no crossfade (they made every tab change feel slow
     and re-drew the glass on each frame). The loading boundary stays mounted across pages, so React keeps the
     current page on screen until the next one is ready instead of flashing a blank placeholder. */
+/** Where a page sits in the app's order: the sections left to right, each section's tabs left to right
+    (Settings last). Going to a page further along slides the new one in from the right, going back from the left. */
+const PAGE_ORDER = [...SECTIONS.flatMap((s) => s.pages.map((p) => p.to)), ...SETTINGS_PATHS];
+const pageIndex = (path: string) => PAGE_ORDER.indexOf(canonicalPath(path));
+/** 'right' | 'left' for the page just switched to; nothing on the first page (the app opens at once). Kept in a
+    ref so a second render of the same switch gives the same answer. */
+function useEnterDirection(path: string): 'right' | 'left' | 'same' | undefined {
+  const last = useRef<{ path: string; dir?: 'right' | 'left' | 'same' }>({ path });
+  if (last.current.path !== path) {
+    const a = pageIndex(last.current.path), b = pageIndex(path);
+    last.current = { path, dir: a < 0 || b < 0 || a === b ? 'same' : b > a ? 'right' : 'left' };
+  }
+  return last.current.dir;
+}
+
 function PageOutlet() {
   const loc = useLocation();
   const outlet = useOutlet();
+  const enter = useEnterDirection(loc.pathname);
   return (
     <Suspense fallback={<div className="page-frame"><div className="page-scroll"><div className="page-loading" aria-busy="true" /></div></div>}>
-      <div key={loc.pathname} className="page-frame"><div className="page-scroll">{outlet}</div></div>
+      <div key={loc.pathname} className="page-frame" data-enter={enter}><div className="page-scroll">{outlet}</div></div>
     </Suspense>
   );
 }

@@ -64,8 +64,11 @@ build, a full-window glass dialog made each keystroke take half a second. So:
 - **Nothing moves or fades under or in glass.** Dialogs, menus and the drawer open at once; the scrim behind a
   dialog fades in 0.12 s; no infinite animations inside glass. The pointer light (`useGlassLight`) only covers the
   top bar.
-- **Pages switch at once.** No View Transitions, no entrance animations for pages, cards, titles, tabs, rows or
-  dialog contents (animations.css). One loading boundary, in the shell (`PageOutlet`), never one per route: a new
+- **Pages switch without a flash.** No View Transitions, no per-card staggers, no entrance animations for tabs, rows or
+  dialog contents. The one page motion (v0.54): the new page's title and blocks slide 28 px in from the side you went
+  to (`data-enter` in `PageOutlet`, the order of SECTIONS; animations.css), 0.26 s, transform and opacity only; the
+  header's tab row stays still. The tab row is one capsule with the selection 3 px inside its rim, like the other
+  pill switches. One loading boundary, in the shell (`PageOutlet`), never one per route: a new
   boundary flashes its blank placeholder even during a navigation. Every route is loaded lazily with `lz()` in
   main.tsx, which also preloads them all while the app is idle.
 - **The tab row is never rebuilt.** The centered layout has one `SectionTabs`, owned by the shell
