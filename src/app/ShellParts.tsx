@@ -3,7 +3,7 @@
  * row of sections in the middle of the top bar, the two buttons in the bottom-left corner, and the
  * "Today" drawer on the right edge.
  */
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -21,7 +21,7 @@ import { formatMoney } from '../lib/money';
 
 export type ShellLayout = 'center' | 'sidebar';
 /** The layout in use, and a way for page headers to say "I show the section tabs" (so the shell doesn't). */
-export const ShellCtx = createContext<{ layout: ShellLayout; claim: () => () => void }>({ layout: 'sidebar', claim: () => () => {} });
+export const ShellCtx = createContext<{ layout: ShellLayout; claim: () => () => void; tabsBox?: HTMLElement }>({ layout: 'sidebar', claim: () => () => {} });
 
 /** Tabs for the pages inside the current section. The selection travels as a liquid-glass lens. */
 export function SectionTabs() {
@@ -47,11 +47,35 @@ export function SectionTabs() {
   );
 }
 
-/** In the centered layout, a page header shows its section's tabs on the right, before its own buttons. */
+/** In the centered layout, a page header shows its section's tabs on the right, before its own buttons.
+    The tabs aren't the page's own: the shell keeps ONE tab row alive across pages (SectionTabsBox) and it is
+    moved into this slot. So a tab change doesn't rebuild the glass or remount the row (which flickered); the
+    selection just slides to the new tab. */
 export function HeadTabs() {
   const { layout, claim } = useContext(ShellCtx);
-  useEffect(() => (layout === 'center' ? claim() : undefined), [layout, claim]);
-  return layout === 'center' ? <SectionTabs /> : null;
+  useLayoutEffect(() => (layout === 'center' ? claim() : undefined), [layout, claim]);
+  return layout === 'center' ? <TabsSlot /> : null;
+}
+
+/** Where the shell's tab row goes: an empty box that the row's container is moved into. */
+export function TabsSlot() {
+  const { tabsBox } = useContext(ShellCtx);
+  const slot = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = slot.current;
+    if (!el || !tabsBox) return;
+    el.appendChild(tabsBox);
+    return () => { if (tabsBox.parentNode === el) el.removeChild(tabsBox); };
+  }, [tabsBox]);
+  return <span ref={slot} className="tabs-slot" />;
+}
+
+/** The one tab row of the centered layout, rendered into a container that lives outside any page. */
+export function useTabsBox() {
+  return useMemo(() => Object.assign(document.createElement('span'), { className: 'tabs-box' }), []);
+}
+export function SectionTabsBox({ box }: { box: HTMLElement }) {
+  return createPortal(<SectionTabs />, box);
 }
 
 /** What a section's number counts, said on hover. */
@@ -124,7 +148,7 @@ export function TodayDrawer() {
         <AnimatePresence>
           {open && (
             <motion.div ref={panel} id="today-panel" role="dialog" aria-label="Today" className="glass glass-strong today-panel"
-              initial={{ x: 24 }} animate={{ x: 0, transition: { type: 'spring', stiffness: 380, damping: 34 } }} exit={{ x: 24, opacity: 0, transition: { duration: 0.12 } }}>
+              initial={false} animate={{ x: 0 }} /* opens at once: moving glass re-draws its filter every frame */ exit={{ x: 24, opacity: 0, transition: { duration: 0.12 } }}>
               <TodayBody onClose={() => setOpen(false)} />
             </motion.div>
           )}

@@ -68,7 +68,7 @@ export function FxCalc() {
           {open && rect && (
             <motion.div ref={panel} role="dialog" aria-label="Dollar to colón calculator" className="glass glass-strong bell-panel fx-panel"
               style={{ top: rect.bottom + 10, right: Math.max(12, window.innerWidth - rect.right) }}
-              initial={{ y: -6 }} animate={{ y: 0, transition: { duration: dur(0.22) } }} exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
+              initial={false} animate={{ y: 0 }} /* opens at once: moving glass re-draws its filter every frame */ exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
               <div className="bell-head"><b>Dollars ⇄ colones</b></div>
               <div style={{ display: 'grid', gap: 10, padding: 16 }}>
                 <div className="field"><label htmlFor="fx-usd">Dollars</label>

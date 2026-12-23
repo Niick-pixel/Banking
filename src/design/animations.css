@@ -1,5 +1,5 @@
 /*
- * Animations everywhere (v0.26). Every page, card, window, list and popover moves in instead of popping.
+ * Animations (v0.26; v0.53: pages and windows appear at once). What opens on purpose moves in instead of popping.
  * Durations scale with --motion (Settings → Animations: Smooth 1, Quick .55, Off 0), and
  * [data-motion='off'] turns them all off. `backwards` fill: once an entrance ends the element
  * keeps its own transforms (hover lifts, drags) untouched.
@@ -14,43 +14,17 @@
 
 :root { --ease-out: cubic-bezier(.16, 1, .3, 1); --ease-pop: cubic-bezier(.34, 1.4, .64, 1); }
 
-/* Cards on every page rise in, one after another. */
-.page-scroll :is(.glass, .panel, .stat-card, .plan-card, .theme-card):not(.toast):not(.bell-panel) {
-  animation: ns-rise calc(.55s * var(--motion, 1)) var(--ease-out) backwards;
-}
-.page-scroll :is(.glass, .panel):nth-child(2) { animation-delay: calc(.04s * var(--motion, 1)); }
-.page-scroll :is(.glass, .panel):nth-child(3) { animation-delay: calc(.08s * var(--motion, 1)); }
-.page-scroll :is(.glass, .panel):nth-child(4) { animation-delay: calc(.12s * var(--motion, 1)); }
-.page-scroll :is(.glass, .panel):nth-child(5) { animation-delay: calc(.16s * var(--motion, 1)); }
-.page-scroll :is(.glass, .panel):nth-child(6) { animation-delay: calc(.20s * var(--motion, 1)); }
-.page-scroll :is(.glass, .panel):nth-child(n+7) { animation-delay: calc(.24s * var(--motion, 1)); }
+/* Pages, their cards, titles, tabs, list rows and bars appear at once (v0.53): entrances on every page and tab
+   change made switching feel slow, faded the section tabs (glass) in and out, and re-drew the glass on each
+   frame. Only things that open on purpose move (below). */
 
-/* Page titles and the tabs strip. */
-.page-head { animation: ns-slide-down calc(.45s * var(--motion, 1)) var(--ease-out) backwards; }
-.section-tabs { animation: ns-fade calc(.4s * var(--motion, 1)) ease backwards; }
-
-/* Lists: rows slide in (only the first ones wait, so long lists don't crawl). */
-.tx-row, .sum-row, .sum-bar, .lend-row, .person-row, .table tbody tr {
-  animation: ns-row calc(.38s * var(--motion, 1)) var(--ease-out) backwards;
-}
-:is(.tx-list, tbody) > :nth-child(2) { animation-delay: calc(.02s * var(--motion, 1)); }
-:is(.tx-list, tbody) > :nth-child(3) { animation-delay: calc(.04s * var(--motion, 1)); }
-:is(.tx-list, tbody) > :nth-child(4) { animation-delay: calc(.06s * var(--motion, 1)); }
-:is(.tx-list, tbody) > :nth-child(5) { animation-delay: calc(.08s * var(--motion, 1)); }
-:is(.tx-list, tbody) > :nth-child(n+6) { animation-delay: calc(.1s * var(--motion, 1)); }
-
-/* Bars and progress grow from the left. */
-.bar > span, .sum-bar-track > span { transform-origin: left center; animation: ns-grow calc(.7s * var(--motion, 1)) var(--ease-out) backwards; animation-delay: calc(.15s * var(--motion, 1)); }
-
-/* Opening things: month sections, <details>, the Activity columns, repair banners. */
+/* Opening things: month sections, <details>, repair banners. */
 details[open] > :not(summary) { animation: ns-slide-down calc(.35s * var(--motion, 1)) var(--ease-out) backwards; }
-.act-cols, .act-group { animation: ns-fade calc(.35s * var(--motion, 1)) ease backwards; }
 .repair-banner { animation: ns-slide-down calc(.45s * var(--motion, 1)) var(--ease-out) backwards; }
 
 /* Popovers, tooltips and toasts. */
 .infotip-pop { animation: ns-pop calc(.22s * var(--motion, 1)) var(--ease-pop) backwards; transform-origin: top left; }
 .toast { animation: ns-toast calc(.45s * var(--motion, 1)) var(--ease-pop) backwards; }
-.sheet-body > * { animation: ns-fade calc(.35s * var(--motion, 1)) ease backwards; animation-delay: calc(.06s * var(--motion, 1)); }
 
 /* Buttons and chips answer a press. */
 .chip, .num-link { transition: transform calc(.18s * var(--motion, 1)) var(--ease-pop), background-color calc(.2s * var(--motion, 1)), color calc(.2s * var(--motion, 1)), box-shadow calc(.2s * var(--motion, 1)); }

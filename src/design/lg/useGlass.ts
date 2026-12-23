@@ -32,11 +32,16 @@ const transparencyReduced = () => root().getAttribute('data-backdrop') !== 'glas
 const motionOff = () => root().getAttribute('data-motion') === 'off';
 const tone = () => (root().getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
 
-let lit = false;
-/** One light for the whole window (call once). */
-export function useGlassLight() {
-  useEffect(() => { if (!lit) { lit = true; void loadKit().then((k) => k.light()); } }, []);
+const lit = new WeakSet<Element>();
+/** The rims catch the pointer, inside the top bar only. The kit's light() re-styles every glass piece under its root
+ *  on each mouse move, which re-runs each piece's filter: over a dialog that cost a full refraction per move. */
+export function useGlassLight(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => { const el = ref.current; if (!el || lit.has(el)) return; lit.add(el); void loadKit().then((k) => k.light(el)); });
 }
+
+/** Bending into view re-runs the piece's whole filter on every frame for 0.4 s: only small pieces do it (the
+ *  toast, the tab row); dialogs and menus appear at once. */
+const SMALL = 90_000; // px², e.g. 450 × 200
 
 /** Turn the element in `ref` into glass while `on` is true. `appear`: bend into view when it mounts.
  *  It follows the app's settings live: Background or Reduce transparency switched in Settings takes
@@ -64,7 +69,7 @@ export function useGlass(ref: RefObject<HTMLElement | null>, opts: GlassOptions,
           if (!alive || g || transparencyReduced()) return;
           if (isSheet(opts, el)) el.classList.add('lg-sheet');
           g = kit!.glass(el, opts);
-          if (first && appear && !motionOff()) g.appear();
+          if (first && appear && !motionOff() && el.offsetWidth * el.offsetHeight <= SMALL) g.appear();
           if (adaptive && !adapted) { adapted = true; kit!.adapt(el, anyScroll); }
         });
       };

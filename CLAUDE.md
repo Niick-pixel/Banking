@@ -9,7 +9,8 @@ App-specific tuning lives in `src/design/lg/adapter.css` (loaded last). `src/des
 wallpapers, the calm surfaces and the selection pills.
 
 1. **Glass only for what floats.** Top bar pieces (the name + search capsule `.topnav-left`, the icon row of sections, the Coach/$⇄₡/bell
-   capsule with the status line), + Add, the section tabs beside a page's title, dialogs (`Sheet`), menus and
+   capsule with the status line), + Add, the section tabs beside a page's title, standard-size dialogs (`Sheet`; wide and extra-large windows such as
+   Add a movement and the Theme studio are calm and opaque, see Speed), menus and
    popovers (bell, $⇄₡, column picker, the Today drawer), the toast, the tour card, the lock card, and on the
    phone the bottom bar and the + button. Nothing else. Never glass inside glass: the toast is portaled to `<body>`
    so it isn't inside a dialog. The bottom-left buttons and the "Today" edge tab are
@@ -26,8 +27,8 @@ wallpapers, the calm surfaces and the selection pills.
    text on glass is ≥ 4.5:1 over the *real* content behind it: inside light sheets the theme's grey text is made a
    little firmer (adapter.css) instead of thickening the fill. Re-measure when changing a fill.
 6. **The parent trap.** No ancestor of a glass piece may have `filter`, `backdrop-filter`, `opacity < 1`,
-   `mask`, `clip-path` or `mix-blend-mode`: the bending breaks. Animate glass with transform, never opacity:
-   it appears by bending (`appear: true`), not by fading.
+   `mask`, `clip-path` or `mix-blend-mode`: the bending breaks. Never fade glass in. Small pieces (≤ 90 000 px²:
+   the toast, the tab row) bend into view (`appear: true`); dialogs, menus and the Today drawer open at once.
 7. **Sizes.** Use the presets only: `GLASS.bar` = the kit's defaults, for small floating controls;
    `GLASS.dialog` = `{ depth: 46, bezel: 38, blur: 18 }` + `.lg-sheet`, for dialogs, menus and cards.
 8. **Always clean up.** `useGlass` calls `destroy()` on unmount and when the piece hides (`on: false`), so each
@@ -52,11 +53,33 @@ wallpapers, the calm surfaces and the selection pills.
 14. **Keep the identity.** The app's palettes, fonts and icons stay. Don't bundle Apple fonts or icons, and
     don't add old-style fake glass (blur panels) back: the old `glassFx.ts` engine was removed on purpose.
 
+## Speed (v0.53)
+
+Glass re-runs its whole refraction filter over its area on every repaint of itself or of what's behind it: each
+keystroke, the blinking caret, a hover, anything that animates inside or behind it. Measured on the production
+build, a full-window glass dialog made each keystroke take half a second. So:
+
+- **Glass stays small.** Only standard-size dialogs, menus and bar pieces. `Sheet` with `wide` or `xl` is calm and
+  opaque (glass.css). Don't make a large or busy surface glass.
+- **Nothing moves or fades under or in glass.** Dialogs, menus and the drawer open at once; the scrim behind a
+  dialog fades in 0.12 s; no infinite animations inside glass. The pointer light (`useGlassLight`) only covers the
+  top bar.
+- **Pages switch at once.** No View Transitions, no entrance animations for pages, cards, titles, tabs, rows or
+  dialog contents (animations.css). One loading boundary, in the shell (`PageOutlet`), never one per route: a new
+  boundary flashes its blank placeholder even during a navigation. Every route is loaded lazily with `lz()` in
+  main.tsx, which also preloads them all while the app is idle.
+- **The tab row is never rebuilt.** The centered layout has one `SectionTabs`, owned by the shell
+  (`SectionTabsBox`) and moved into each page header's `TabsSlot`. Never render `SectionTabs` inside a page.
+- **Measure, don't guess.** On the production build (`vite build` + `vite preview`) with the ten-year fixture
+  (`e2e/fixtures/history.js`), use the Event Timing API (click/key → next paint), long tasks and frame gaps. Targets:
+  no blank placeholder on any switch, steady 17 ms frames, and input → paint well under 100 ms.
+
 ## Layout (v0.50)
 
 - **Centered** (default, Settings → Menu): top bar in three parts (name + search · icon row of sections ·
   tools + Add), pages in one centered column (1480 px; Wide 1720, Centered 1240), each page's section tabs
-  beside its title (`HeadTabs` in `PageHeader`; the shell shows them itself only if a page has no header).
+  beside its title (`HeadTabs` in `PageHeader` is a slot the shell's one tab row is moved into; the shell shows it
+  itself only if a page has no header).
   Bottom-left: light/dark, Theme studio and Settings (calm). Right edge: Today. **Sidebar** is the older layout, kept as an option.
 - **Card grids**: rows of equal cards that fill the window. Home: 4 headline cards (small-caps label, one big
   number, a small chart), the main row (chart 2/3, list 1/3), a row of 5. Calendar: month 3/4 with a Week
