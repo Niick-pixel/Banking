@@ -192,11 +192,11 @@ function BackdropRow() {
 }
 
 function LayoutRow() {
-  const [layout, setLayout] = usePersisted<'sidebar' | 'top'>('pref.layout', 'sidebar');
-  const change = (v: 'sidebar' | 'top') => { setLayout(v); window.dispatchEvent(new CustomEvent('northstar:layout', { detail: v })); };
+  const [layout, setLayout] = usePersisted<'center' | 'sidebar'>('pref.shell', 'center');
+  const change = (v: 'center' | 'sidebar') => { setLayout(v); window.dispatchEvent(new CustomEvent('northstar:layout', { detail: v })); };
   return (
-    <Row label="Menu" hint="Sidebar: the sections down the left, with your accounts under them. Top bar: the sections as one row across the top, so pages get the full width.">
-      <Segmented<'sidebar' | 'top'> label="Menu" value={layout} onChange={change} options={[{ value: 'sidebar', label: 'Sidebar' }, { value: 'top', label: 'Top bar' }]} />
+    <Row label="Menu" hint="Centered: the sections as icons in the middle of the top bar, each page's tabs beside its title, the pages centered. Sidebar: the sections down the left, with your accounts under them.">
+      <Segmented<'center' | 'sidebar'> label="Menu" value={layout} onChange={change} options={[{ value: 'center', label: 'Centered' }, { value: 'sidebar', label: 'Sidebar' }]} />
     </Row>
   );
 }

@@ -141,6 +141,18 @@ I'm not recommending native SwiftUI. You live on Windows, and the web version ca
       reduced motion, Background → Plain. The phone bar turns light or dark with what's under it (`data-tone`).
     - The old refraction engine (`glassFx.ts`) is gone. Rules for future work: `CLAUDE.md` → Glass rules.
     - Checks: no `<filter>` leak after 50 opens, keyboard focus, 16.7 ms scroll frames, all tests.
+75. **v0.50 — A centered layout, Home and Calendar on card grids.**
+    - **Centered menu (new default):** the name and search on the left, the eight sections as icons in the middle (the current
+      one says its name; badges stay), the Coach / $⇄₡ / bell capsule with a status line (saving + the next bill) and + Add on
+      the right. Pages in one centered column; each page's tabs beside its title. Light/dark and Settings in the bottom-left
+      corner; a Today drawer on the right edge (spent today, safe to spend, to confirm, due this week). Sidebar stays in Settings.
+    - **Home:** four headline cards with a small chart each (health gauge, available-money trend, living costs vs budget ring,
+      card limits used), cash flow beside Needs attention, then bills, categories, budget pace, set aside & owed and latest
+      movements in one row. Fits the window.
+    - **Calendar:** the month with a Week column (spent and movements per week; green days spent nothing, red days spent
+      over twice the average), the month at a glance with six tiles, then the picked day, coming next, to confirm, recurring
+      and suggested side by side, and by weekday, by category, biggest days and streaks at the bottom.
+    - Phone: unchanged bottom bar; page tabs swipe in one row under the title.
 12. **Windows desktop**: Tauri installer, signed OTA updates, data vault in a cloud-synced folder. See `DESKTOP_PLAN.md` (D1–D6).
 
 ## Workbook findings & open questions

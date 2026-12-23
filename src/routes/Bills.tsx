@@ -76,6 +76,204 @@ export default function Bills({ mode = 'bills' }: { mode?: 'calendar' | 'bills' 
   const inflow = next60.filter((e) => e.tone === 'income').reduce((s, e) => s + (e.amount ?? 0), 0);
   const outflow = next60.filter((e) => ['expense', 'debt', 'card', 'savings'].includes(e.tone) && e.source !== 'tasa_cero').reduce((s, e) => s + (e.amount ?? 0), 0);
 
+  // ── v0.50 Calendar: the month on the left, the month in numbers on the right, the picked day and the
+  // bills underneath, and how the days ran at the bottom. ──
+  if (cal) {
+    const isThisMonth = ym === today.slice(0, 7);
+    const pastDays = cells.filter((d): d is string => !!d && d <= today);
+    const outs = pastDays.map((d) => spentByDay.get(d)?.out ?? 0);
+    const spentSoFar = outs.reduce((a, b) => a + b, 0);
+    const avg = pastDays.length ? spentSoFar / pastDays.length : 0;
+    const noSpend = outs.filter((v) => v === 0).length;
+    const biggest = pastDays.map((d) => ({ d, v: spentByDay.get(d)?.out ?? 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+    const heavy = (v: number) => avg > 0 && v > 2 * avg;
+    // Streaks of days with nothing spent.
+    let run = 0, longest = 0;
+    for (const v of outs) { run = v === 0 ? run + 1 : 0; longest = Math.max(longest, run); }
+    const streakNow = run;
+    const overAvg = outs.filter((v) => heavy(v)).length;
+    const byDow = DOW.map((_, i) => {
+      const ds = pastDays.filter((d) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7 === i);
+      return { n: ds.length, v: ds.reduce((a, d) => a + (spentByDay.get(d)?.out ?? 0), 0) };
+    });
+    const dowMax = Math.max(1, ...byDow.map((x) => x.v));
+    const catSum = new Map<string, number>();
+    for (const t of l.transactions) {
+      if (!t.date.startsWith(ym) || t.kind !== 'expense' || t.currency !== 'CRC' || !('categoryId' in t) || !t.categoryId) continue;
+      catSum.set(t.categoryId, (catSum.get(t.categoryId) ?? 0) + t.amount);
+    }
+    const cats = [...catSum].map(([id, v]) => ({ name: l.category.get(id)?.name ?? '—', v })).sort((a, b) => b.v - a.v).slice(0, 5);
+    const catMax = Math.max(1, ...cats.map((c) => c.v));
+    const count = (tones: string[]) => monthEvents.filter((e) => tones.includes(e.tone) && e.source !== 'tasa_cero' && e.status !== 'skipped').length;
+    const nextBill = next60.find((e) => e.tone !== 'income' && e.tone !== 'info');
+    const weeks: (string | null)[][] = [];
+    for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+    const editRule = (id: string) => setEdit(l.recurring.find((r) => r.id === id) ?? null);
+
+    return (
+      <div className="cal-page">
+        <PageHeader title="Calendar" sub={`${MN[m - 1]} ${y} · what you spent each day, and what is due${pending.length ? ` · ${pending.length} to confirm` : ''}`}>
+          <GlassBtn className="btn btn-primary" onClick={() => setEdit('new')}>+ Recurring</GlassBtn>
+        </PageHeader>
+
+        <div className="cal-top-grid">
+          <section className="home-card cal-card" aria-label={`Calendar ${MN[m - 1]} ${y}`}>
+            <div className="cal-card-head">
+              <h2 className="cal-title">{MN[m - 1]} {y}</h2>
+              <p className="small muted">One square per day. Green: nothing spent. Red: more than twice the month's daily average. Pick a day to see it below.</p>
+            </div>
+            <div className="cal-toolbar">
+              <button className="btn btn-sm" onClick={() => shift(-1)}>← Previous</button>
+              <button className="btn btn-sm" disabled={isThisMonth} onClick={() => setYm(today.slice(0, 7))}>This month</button>
+              <button className="btn btn-sm" onClick={() => shift(1)}>Next →</button>
+              <span className="cal-legend small muted">
+                {(['income', 'expense', 'savings', 'debt', 'card'] as const).map((t) => <span key={t}><i style={{ background: TONE[t] }} />{{ income: 'Income', expense: 'Bills', savings: 'Savings', debt: 'Debt', card: 'Card / Tasa Cero' }[t]}</span>)}
+                {suggestions.length > 0 && <span><i className="cal-legend-suggested" aria-hidden />Not added yet</span>}
+              </span>
+            </div>
+            <div className="cal2" role="group" aria-label={`Days of ${MN[m - 1]} ${y}`}>
+              {DOW.map((d) => <div key={d} className="cal-dow" aria-hidden="true">{d}</div>)}
+              <div className="cal-dow" aria-hidden="true">Week</div>
+              {weeks.map((wk, wi) => {
+                const days = wk.filter((d): d is string => !!d);
+                const wOut = days.reduce((a, d) => a + (d <= today ? spentByDay.get(d)?.out ?? 0 : 0), 0);
+                const wN = days.reduce((a, d) => a + l.transactions.filter((t) => t.date === d && t.kind !== 'adjustment').length, 0);
+                return [
+                  ...wk.map((d, i) => {
+                    if (!d) return <div key={`x${wi}-${i}`} className="cal-cell empty" />;
+                    const evs = byDay.get(d) ?? [];
+                    const out = spentByDay.get(d)?.out ?? 0;
+                    const past = d <= today;
+                    const mood = !past ? '' : out === 0 ? 'nospend' : heavy(out) ? 'heavy' : 'spent';
+                    return (
+                      <button key={d} className={`cal-cell ${mood} ${d === today ? 'today' : ''} ${d === day ? 'sel' : ''}`} aria-pressed={d === day} onClick={() => setDay(d)}>
+                        <span className="cal-top"><span className="cal-num">{Number(d.slice(8))}</span>{evs.length > 0 && <span className="cal-dots" aria-hidden>{evs.slice(0, 3).map((e, k) => <i key={k} style={{ background: TONE[e.tone] }} />)}</span>}</span>
+                        {past && out > 0 && <span className="cal-amt">−{short(out)}</span>}
+                        {evs.slice(0, 1).map((e, k) => <span key={k} className={`cal-ev ${e.status}`} style={{ borderLeftColor: TONE[e.tone] }}><span className="cal-ev-t">{e.title}</span>{e.amount ? <span className="cal-ev-a">{short(e.amount)}</span> : null}</span>)}
+                        {evs.length > 1 && <span className="cal-more">+{evs.length - 1} more</span>}
+                        {evs.length === 0 && (suggestedByDay.get(d) ?? []).slice(0, 1).map((sg) => <span key={sg.key} className="cal-ev suggested"><span className="cal-ev-t">{sg.name}?</span></span>)}
+                        <span className="sr-only">, {formatDateCR(d)}{past ? `, spent ${formatMoney(out, 'CRC')}` : ''}{evs.length ? `, ${evs.length} scheduled` : ''}</span>
+                      </button>
+                    );
+                  }),
+                  <div key={`w${wi}`} className="cal-week" aria-label={`Week ${wi + 1}: spent ${formatMoney(wOut, 'CRC')}`}>
+                    {days.some((d) => d <= today) ? <><b className="money">{wOut ? `−${short(wOut)}` : '₡0'}</b><small>{wN} logged</small></> : <small>—</small>}
+                  </div>,
+                ];
+              })}
+            </div>
+          </section>
+
+          <div className="cal-side">
+            <section className="home-card cal-sum" aria-label="The month at a glance">
+              <h2 className="kpi-label">{MN[m - 1]} · at a glance</h2>
+              <table className="cal-sum-table"><tbody>
+                <tr><td>Scheduled in</td><td className="num muted">{count(['income'])}</td><td className="num money" style={{ color: 'var(--income)' }}>{formatMoney(monthIn, 'CRC')}</td></tr>
+                <tr><td>Bills & debts</td><td className="num muted">{count(['expense', 'debt', 'card'])}</td><td className="num money" style={{ color: 'var(--expense)' }}>{formatMoney(monthOut, 'CRC')}</td></tr>
+                <tr><td>Savings</td><td className="num muted">{count(['savings'])}</td><td className="num money" style={{ color: 'var(--savings)' }}>{formatMoney(monthSave, 'CRC')}</td></tr>
+                {isThisMonth && <tr><td>Still to pay</td><td /><td className="num money">{formatMoney(leftToPay, 'CRC')}</td></tr>}
+              </tbody></table>
+              <p className="small faint" style={{ margin: 0 }}>Recurring items, cuotas and card due dates. What you logged is in the squares.</p>
+            </section>
+            <div className="cal-tiles">
+              <div className="home-card cal-tile"><span className="kpi-label">Spent so far</span><b className="money">{formatMoney(spentSoFar, 'CRC')}</b><small>{pastDays.length} day{pastDays.length === 1 ? '' : 's'}</small></div>
+              <div className="home-card cal-tile"><span className="kpi-label">Daily average</span><b className="money">{formatMoney(Math.round(avg), 'CRC')}</b><small>per day so far</small></div>
+              <div className="home-card cal-tile"><span className="kpi-label">No-spend days</span><b style={{ color: 'var(--income)' }}>{noSpend} / {pastDays.length}</b><small>nothing went out</small></div>
+              <div className="home-card cal-tile"><span className="kpi-label">Biggest day</span><b className="money" style={{ color: 'var(--expense)' }}>{biggest[0] ? formatMoney(biggest[0].v, 'CRC') : '—'}</b><small>{biggest[0] ? formatDateCR(biggest[0].d) : 'nothing yet'}</small></div>
+              <div className="home-card cal-tile"><span className="kpi-label">Still to pay</span><b className="money">{isThisMonth ? formatMoney(leftToPay, 'CRC') : '—'}</b><small>{isThisMonth ? 'this month' : 'only this month'}</small></div>
+              <div className="home-card cal-tile"><span className="kpi-label">Next bill</span><b className="money">{nextBill?.amount !== undefined ? formatMoney(nextBill.amount, 'CRC') : '—'}</b><small>{nextBill ? `${nextBill.title} · ${formatDateCR(nextBill.date).slice(0, 5)}` : 'nothing in 60 days'}</small></div>
+            </div>
+          </div>
+        </div>
+
+        <section className="home-card cal-around" aria-label="The picked day and your bills">
+          <div className="cal-card-head">
+            <h2 className="cal-title">{day ? formatDateCR(day) : 'Pick a day'}, and your bills</h2>
+            <p className="small muted">The day you picked, what comes next, what waits for your OK, and every recurring item.</p>
+          </div>
+          <div className="cal-five">
+            <div className="cal-sub">
+              <div className="cal-sub-h"><b>Picked day</b><span className="small muted">{day ? formatDateCR(day).slice(0, 5) : ''}</span></div>
+              {dayEvents.length === 0 && !dayTx.length && !daySuggested.length && <p className="muted small">Nothing on this day.</p>}
+              {dayEvents.length > 0 && <EventList events={dayEvents} onEdit={editRule} />}
+              {daySuggested.map((sg) => <SuggestionRow key={sg.key} s={sg} />)}
+              {dayTx.length > 0 && (
+                <ul className="cal-logged">
+                  {dayTx.slice(0, 8).map((t) => (
+                    <li key={t.id}><span>{t.description || ('categoryId' in t && t.categoryId ? l.category.get(t.categoryId)?.name : '') || t.kind}</span>{'amount' in t && <span className="money small">{formatMoney(t.amount, 'CRC')}</span>}</li>
+                  ))}
+                  {dayTx.length > 8 && <li className="small muted">+{dayTx.length - 8} more in <Link to="/transactions">Transactions</Link></li>}
+                </ul>
+              )}
+            </div>
+            <div className="cal-sub">
+              <div className="cal-sub-h"><b>Coming next</b><span className="small muted">{next60.length} in 60 days</span></div>
+              {next60.length ? <EventList events={next60.slice(0, 8)} showDate onEdit={editRule} /> : <p className="muted small">Nothing scheduled.</p>}
+              <div className="small muted">In <b className="money" style={{ color: 'var(--income)' }}>{formatMoney(inflow, 'CRC')}</b> · Out <b className="money" style={{ color: 'var(--expense)' }}>{formatMoney(outflow, 'CRC')}</b></div>
+            </div>
+            <div className={`cal-sub ${pending.length ? 'attn' : ''}`}>
+              <div className="cal-sub-h"><b>To confirm</b><span className="small muted">{pending.length}</span></div>
+              {pending.length === 0 ? <p className="muted small">Nothing waiting. Reminders land here on their day.</p>
+                : <><p className="small muted" style={{ margin: 0 }}>Check the real amount, then confirm or skip.</p>{pending.map((p) => <PendingRow key={`${p.rule.id}${p.date}`} p={p} />)}</>}
+            </div>
+            <div className="cal-sub">
+              <div className="cal-sub-h"><b>Recurring</b><span className="small muted">{l.recurring.length}</span></div>
+              {l.recurring.length === 0 ? <p className="muted small">None yet. Take one from Suggested.</p> : (
+                <ul className="cal-rec">
+                  {l.recurring.map((r) => {
+                    const nx = occurrences(r.schedule, r.startDate, addDays(today, 1), addDays(today, 400))[0];
+                    return (
+                      <li key={r.id} style={{ opacity: r.active ? 1 : 0.55 }}>
+                        <span className="cal-rec-top"><b>{r.name}</b><span className="money small">{formatMoney(templateAmount(r), 'CRC')}</span></span>
+                        <span className="small muted">{describeSchedule(r.schedule)}{r.active && nx && (!r.endDate || nx <= r.endDate) ? ` · next ${formatDateCR(nx).slice(0, 5)}` : ''}{r.endDate ? ` · until ${formatDateCR(r.endDate)}` : ''}</span>
+                        <span className="cal-rec-acts">{!r.active ? <Pill>paused</Pill> : r.informational ? <Pill>auto · info</Pill> : r.mode === 'auto_post' ? <Pill tone="income">auto</Pill> : <Pill tone="debt">reminds me</Pill>}
+                          <button className="btn btn-sm btn-ghost" onClick={() => void saveRecurring({ ...r, active: !r.active })}>{r.active ? 'Pause' : 'Resume'}</button>
+                          <GlassBtn className="btn btn-sm" onClick={() => setEdit(r)}>Edit</GlassBtn></span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            <div className="cal-sub">
+              <div className="cal-sub-h"><b>Suggested</b><span className="small muted">{suggestions.length}</span></div>
+              <p className="small faint" style={{ margin: 0 }}>Spotted in your history. Each starts tomorrow, so your past isn't duplicated.</p>
+              {suggestions.length === 0 ? <p className="small muted">Nothing new spotted.</p> : suggestions.map((sg) => <SuggestionRow key={sg.key} s={sg} />)}
+            </div>
+          </div>
+        </section>
+
+        <div className="cal-four">
+          <section className="home-card cal-stat" aria-label="By weekday">
+            <h2 className="kpi-label">{MN[m - 1]} by weekday</h2>
+            {byDow.map((x, i) => <div key={i} className="cal-bar-row"><span>{DOW[i]}</span><span className="cal-bar"><i style={{ width: `${(x.v / dowMax) * 100}%` }} /></span><b className="money">{short(x.v)}</b><small>{x.n}</small></div>)}
+          </section>
+          <section className="home-card cal-stat" aria-label="By category">
+            <h2 className="kpi-label">By category</h2>
+            {cats.length === 0 ? <p className="small muted">No spending logged yet.</p> : cats.map((c) => <div key={c.name} className="cal-bar-row"><span title={c.name}>{c.name}</span><span className="cal-bar"><i style={{ width: `${(c.v / catMax) * 100}%` }} /></span><b className="money">{short(c.v)}</b></div>)}
+          </section>
+          <section className="home-card cal-stat" aria-label="Biggest days">
+            <h2 className="kpi-label">Biggest days</h2>
+            {biggest.length === 0 ? <p className="small muted">Nothing spent yet.</p> : biggest.slice(0, 5).map((x) => <button key={x.d} className="cal-big-row" onClick={() => setDay(x.d)}><span>{formatDateCR(x.d)}</span><b className="money" style={{ color: 'var(--expense)' }}>{formatMoney(x.v, 'CRC')}</b></button>)}
+          </section>
+          <section className="home-card cal-stat" aria-label="How the days ran">
+            <h2 className="kpi-label">How the days ran</h2>
+            <div className="cal-runs">
+              <div><small>Now</small><b style={{ color: 'var(--income)' }}>{streakNow}</b><small>no-spend day{streakNow === 1 ? '' : 's'} in a row</small></div>
+              <div><small>Per day</small><b>{short(Math.round(avg))}</b><small>on average</small></div>
+              <div><small>Longest no-spend</small><b style={{ color: 'var(--income)' }}>{longest}</b><small>days</small></div>
+              <div><small>Heavy days</small><b style={{ color: 'var(--expense)' }}>{overAvg}</b><small>over 2× the average</small></div>
+            </div>
+          </section>
+        </div>
+
+        <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit === 'new' ? 'New recurring item' : 'Edit recurring item'}>
+          {edit && <RecurringForm rule={edit === 'new' ? undefined : edit} onDone={() => setEdit(null)} />}
+        </Sheet>
+      </div>
+    );
+  }
+
   return (
     <div className="fit">
       <PageHeader title={cal ? 'Calendar' : 'Bills & recurring'} sub={cal ? 'Each day: what you spent and what is due. Pick a day; your recurring bills are on the right.' : 'Everything that comes back: pay, bills, savings, cuotas and card due dates.'}>

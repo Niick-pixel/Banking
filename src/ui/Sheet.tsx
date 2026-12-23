@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
+import { HeadTabs } from '../app/ShellParts';
 import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -101,7 +102,7 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
         <h1>{title}</h1>
         {sub && <p>{sub}</p>}
       </div>
-      {children && <div className="page-actions">{children}</div>}
+      <div className="page-actions"><HeadTabs />{children}</div>
     </header>
   );
 }
