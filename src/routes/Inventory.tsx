@@ -5,6 +5,7 @@
  * Stock goes down by itself when you log a Sale and comes back if you delete it.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { GLASS, useGlass } from '../design/lg/useGlass';
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3, Minus, PackagePlus, Pencil, Plus, ShoppingBag, ShoppingCart, Upload } from 'lucide-react';
 import { InvestmentReport, SalesReport } from './InventoryReport';
 import { useLedger } from '../app/data';
@@ -83,6 +84,8 @@ export default function Inventory({ view = 'products' }: { view?: 'products' | '
   const [cat, setCat] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [pickCols, setPickCols] = useState(false);
+  const colPick = useRef<HTMLDivElement>(null);
+  useGlass(colPick, GLASS.dialog, { on: pickCols, appear: true }); // a small menu over the table: kit glass
   const [restockOf, setRestockOf] = useState<Product | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [err, setErr] = useState('');
@@ -237,7 +240,7 @@ export default function Inventory({ view = 'products' }: { view?: 'products' | '
             <span style={{ position: 'relative' }}>
               <GlassBtn className="btn btn-sm" aria-expanded={pickCols} onClick={() => setPickCols((x) => !x)}><Columns3 size={14} /> Columns</GlassBtn>
               {pickCols && (
-                <div className="inv-colpick glass glass-strong" role="group" aria-label="Columns to show">
+                <div ref={colPick} className="inv-colpick glass glass-strong" role="group" aria-label="Columns to show">
                   {COLS.filter((c) => !('always' in c && c.always)).map((c) => (
                     <label key={c.id}><input type="checkbox" checked={cols.includes(c.id)} onChange={(e) => setCols(e.target.checked ? [...cols, c.id] : cols.filter((x) => x !== c.id))} /> {c.label}</label>
                   ))}

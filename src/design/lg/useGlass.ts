@@ -39,13 +39,18 @@ export function useGlassLight() {
 /** Turn the element in `ref` into glass while `on` is true. `appear`: bend into view when it mounts.
  *  It follows the app's settings live: Background or Reduce transparency switched in Settings takes
  *  the glass off (or puts it back) at once, and the text follows the theme. */
-export function useGlass(ref: RefObject<HTMLElement | null>, opts: GlassOptions, { on = true, appear = false }: { on?: boolean; appear?: boolean } = {}) {
+/** Scrolling anywhere (the page scrolls inside containers, and scroll events don't bubble): for adapt(). */
+const anyScroll = { addEventListener: (type: string, fn: EventListener, o?: AddEventListenerOptions) => window.addEventListener(type, fn, { ...o, capture: true }) } as unknown as Window;
+
+/** `adaptive`: small glass that turns light or dark to suit what's under it (content marked with data-tone). */
+export function useGlass(ref: RefObject<HTMLElement | null>, opts: GlassOptions, { on = true, appear = false, remount, adaptive = false }: { on?: boolean; appear?: boolean; remount?: unknown; adaptive?: boolean } = {}) {
   useEffect(() => {
     const el = ref.current;
     if (!on || !el) return;
     let g: GlassHandle | null = null;
     let frame = 0;
     let alive = true;
+    let adapted = false;
     const off = () => { cancelAnimationFrame(frame); frame = 0; g?.destroy(); g = null; el.classList.remove('lg', 'lg-frost'); delete el.dataset.on; };
     const sync = (first: boolean) => {
       if (transparencyReduced()) { off(); return; }
@@ -57,6 +62,7 @@ export function useGlass(ref: RefObject<HTMLElement | null>, opts: GlassOptions,
           if (!alive || g || transparencyReduced()) return;
           g = kit!.glass(el, opts);
           if (first && appear && !motionOff()) g.appear();
+          if (adaptive && !adapted) { adapted = true; kit!.adapt(el, anyScroll); }
         });
       };
       if (kit) make(); else { frame = -1; void loadKit().then(() => { frame = 0; if (alive) make(); }); }
@@ -66,5 +72,5 @@ export function useGlass(ref: RefObject<HTMLElement | null>, opts: GlassOptions,
     mo.observe(root(), { attributes: true, attributeFilter: ['data-theme', 'data-transparency', 'data-backdrop'] });
     return () => { alive = false; mo.disconnect(); off(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ref, on]);
+  }, [ref, on, remount]);
 }

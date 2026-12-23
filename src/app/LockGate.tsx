@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { checkPin, clearFails, failState, getLockConfig, lockEnabled, recordFail, verifyPlatformAuth } from './lock';
+import { GLASS, useGlass } from '../design/lg/useGlass';
 import { Aurora } from '../design/components';
 import { db } from '../db/db';
 import { GlassBtn } from '../design/liquid';
@@ -42,6 +43,8 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   const [wait, setWait] = useState(failState().waitMs);
   const [forgot, setForgot] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  useGlass(card, GLASS.dialog, { appear: true }); // the lock screen's card is a dialog: kit glass
   useEffect(() => { input.current?.focus(); if (cfg?.webauthn) void bio(); /* offer biometrics right away */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!wait) return; const t = setInterval(() => setWait(failState().waitMs), 1000); return () => clearInterval(t); }, [wait]);
 
@@ -64,7 +67,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     <>
       <Aurora />
       <main className="lock" aria-label="Northstar Economy is locked">
-        <div className="glass glass-strong lock-card">
+        <div ref={card} className="glass glass-strong lock-card">
           <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={72} height={72} style={{ borderRadius: 18 }} />
           <h1 style={{ margin: 0, fontSize: 26 }}>Northstar Economy is locked</h1>
           <form onSubmit={(e) => { e.preventDefault(); void submit(); }} style={{ display: 'grid', gap: 10, width: '100%' }}>

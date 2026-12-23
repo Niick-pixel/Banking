@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { GLASS, useGlass } from '../design/lg/useGlass';
+
 import { AlertTriangle, Bell, CalendarClock, CheckCheck, CircleAlert, Info, Landmark, PiggyBank, X } from 'lucide-react';
 import { useHealth, useLedger } from './data';
 import { useCalendar, usePendingReminders } from './useRecurring';
@@ -91,6 +93,8 @@ export function NotificationBell() {
     const ids = new Set(all.map((n) => n.id));
     if (hidden.some((h) => !ids.has(h))) setHidden(hidden.filter((h) => ids.has(h)));
   }, [all]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A menu floats above the page: kit glass that forms by bending light (lg/useGlass.ts).
+  useGlass(panel, GLASS.dialog, { on: open, appear: true });
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
@@ -117,7 +121,7 @@ export function NotificationBell() {
           {open && rect && (
             <motion.div ref={panel} role="dialog" aria-label="Notifications" className="glass glass-strong bell-panel"
               style={{ top: rect.bottom + 10, right: Math.max(12, window.innerWidth - rect.right) }}
-              initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: { duration: dur(0.22) } }} exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
+              initial={{ y: -6 }} animate={{ y: 0, transition: { duration: dur(0.22) } }} exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
               <div className="bell-head">
                 <b>Notifications</b>
                 <span className="small muted">{items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span>

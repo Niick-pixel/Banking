@@ -67,9 +67,11 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
 }
 
 export function Toast({ message, action, onAction, onDone }: { message: string; action?: string; onAction?: () => void; onDone: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useGlass(box, GLASS.bar, { appear: true });
   useEffect(() => { const t = setTimeout(onDone, 6000); return () => clearTimeout(t); }, [onDone]);
   return (
-    <div className="glass glass-strong toast" role="status">
+    <div ref={box} className="glass glass-strong toast" role="status">
       <span>{message}</span>
       {action && <GlassBtn className="btn btn-sm" onClick={() => { onAction?.(); onDone(); }}>{action}</GlassBtn>}
     </div>

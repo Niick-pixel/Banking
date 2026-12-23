@@ -5,6 +5,7 @@
  *   3. Upcoming bills (14 days) + spending by category against budget
  */
 import { useMemo, useState } from 'react';
+import { useTheme } from '../app/theme';
 import { useWhereMoney } from './WhereMoney';
 import { classify, COLUMN, ruleContextOf } from '../domain/rules';
 import { Link, useNavigate } from 'react-router-dom';
@@ -40,6 +41,7 @@ const dm = (iso: string) => `${Number(iso.slice(8, 10))} ${MS[Number(iso.slice(5
 const crc = (v: number) => formatMoney(v, 'CRC', { decimals: 0 });
 
 export default function Dashboard() {
+  const theme = useTheme();
   const l = useLedger();
   const where = useWhereMoney();
   const coach = useCoach();
@@ -183,7 +185,7 @@ export default function Dashboard() {
           </div>
         </section>
 
-        <div className="h-tiles span-7" data-tour="kpis">
+        <div className="h-tiles span-7" data-tour="kpis" data-tone={theme.resolved === 'dark' ? 'light' : 'dark'}>
           <Link to="/net-worth" className="h-tile t1">
             <span className="t-top">Available now<span className="t-ico"><Wallet size={15} aria-hidden /></span></span>
             <span className="t-val">{crc(liquid)}</span>
