@@ -121,7 +121,7 @@ export function NotificationBell() {
           {open && rect && (
             <motion.div ref={panel} role="dialog" aria-label="Notifications" className="glass glass-strong bell-panel"
               style={{ top: rect.bottom + 10, right: Math.max(12, window.innerWidth - rect.right) }}
-              initial={{ y: -6 }} animate={{ y: 0, transition: { duration: dur(0.22) } }} exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
+              initial={false} animate={{ y: 0 }} /* opens at once: moving glass re-draws its filter every frame */ exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
               <div className="bell-head">
                 <b>Notifications</b>
                 <span className="small muted">{items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span>

@@ -1,7 +1,6 @@
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { ThemeStudio, useThemeStudio } from './ThemeStudio';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Settings as SettingsIcon, Plus, Sparkles, LayoutDashboard, Gauge, ArrowLeftRight, PieChart, Menu } from 'lucide-react';
 import { useSync, chooseFolder, suggestedFolder } from '../sync';
 import { isTauri } from '../sync/backends';
@@ -27,31 +26,22 @@ import { ALL_PAGES, SECTIONS, SETTINGS_PATHS, sectionFor } from './nav';
 import { GuidedTour } from './Tour';
 import { NotificationBell } from './Notifications';
 import { FxCalc } from './FxCalc';
-import { SPRING, reducedMotion } from '../design/motion';
 import { readPersisted, writePersisted, usePersisted } from './persist';
 import { GlassBackdrop, GlassBtn, GlassPill, useBackdrop } from '../design/liquid';
 import { GLASS, useGlass, useGlassLight } from '../design/lg/useGlass';
 import { useTheme } from './theme';
-import { CornerTools, IconNav, SectionTabs, ShellCtx, TodayDrawer, badgeWhy, type ShellLayout } from './ShellParts';
+import { CornerTools, IconNav, SectionTabs, SectionTabsBox, ShellCtx, TabsSlot, TodayDrawer, badgeWhy, useTabsBox, type ShellLayout } from './ShellParts';
 
-/** Page content fades and rises in; the old page fades out first. */
-function AnimatedOutlet() {
+/** The current page. It swaps in at once: no fade, no rise, no crossfade (they made every tab change feel slow
+    and re-drew the glass on each frame). The loading boundary stays mounted across pages, so React keeps the
+    current page on screen until the next one is ready instead of flashing a blank placeholder. */
+function PageOutlet() {
   const loc = useLocation();
   const outlet = useOutlet();
-  const glass = useBackdrop();
-  const rm = reducedMotion();
-  // Glass blurs what is behind it. Anything that moves or fades makes the GPU redo that blur on
-  // every frame (Budget dropped to ~8 fps), and a fading parent turns glass see-through for a
-  // moment. So with glass the panels stand still and only what is inside them comes in (glass.css).
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={loc.pathname} className="page-frame"
-        initial={glass ? false : rm ? { opacity: 0 } : { opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0, transition: rm ? { duration: 0.12 } : SPRING.soft }}
-        exit={glass || rm ? { opacity: glass ? 1 : 0, transition: { duration: glass ? 0 : 0.1 } } : { opacity: 0, y: -10, transition: { duration: 0.16 } }}>
-        <div className="page-scroll">{outlet}</div>
-      </motion.div>
-    </AnimatePresence>
+    <Suspense fallback={<div className="page-frame"><div className="page-scroll"><div className="page-loading" aria-busy="true" /></div></div>}>
+      <div key={loc.pathname} className="page-frame"><div className="page-scroll">{outlet}</div></div>
+    </Suspense>
   );
 }
 
@@ -116,7 +106,8 @@ export default function Shell() {
 
   const glass = useBackdrop();
   // Liquid glass (kit): only the controls that float above the content.
-  useGlassLight();
+  const barRef = useRef<HTMLDivElement>(null); // the top bar: where the glass catches the pointer
+  useGlassLight(barRef);
   const { resolved: tone } = useTheme();
   const searchRef = useRef<HTMLButtonElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
@@ -134,7 +125,8 @@ export default function Shell() {
   // Page headers that show the section tabs say so; otherwise the shell shows them above the page.
   const [claims, setClaims] = useState(0);
   const claim = useCallback(() => { setClaims((n) => n + 1); return () => setClaims((n) => n - 1); }, []);
-  const shellCtx = useMemo(() => ({ layout, claim }), [layout, claim]);
+  const tabsBox = useTabsBox();
+  const shellCtx = useMemo(() => ({ layout, claim, tabsBox }), [layout, claim, tabsBox]);
   const center = layout === 'center';
   // Centered layout: the name and the search are one glass piece (the page scrolls under the bar, so the
   // name can't sit bare on top of the content). The sidebar layout keeps the search pill as its own glass.
@@ -221,7 +213,7 @@ export default function Shell() {
             </div>
           )}
           {center && (
-            <header className="topnav topnav-c">
+            <header ref={barRef} className="topnav topnav-c">
               <div ref={leftRef} className="topnav-left">
                 <Link to="/" className="brand" aria-label="Northstar Economy, Home">
                   <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={24} height={24} />
@@ -237,17 +229,18 @@ export default function Shell() {
           )}
           <UpdateBanner update={update} />
           {!center ? (
-            <div className="topbar">
+            <div ref={barRef} className="topbar">
               <button ref={searchRef} className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
                 <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
               </button>
               <SectionTabs />
               {tools}
             </div>
-          ) : claims === 0 && <div className="subnav"><SectionTabs /></div>}
-          <AnimatedOutlet />
+          ) : claims === 0 && <div className="subnav"><TabsSlot /></div>}
+          <PageOutlet />
         </main>
       </div>
+      {layout === 'center' && <SectionTabsBox box={tabsBox} />}
       <ThemeStudioHost />
       {center && <><CornerTools syncText={syncText} syncDot={syncDot} attention={syncAttention} /><TodayDrawer /></>}
       </ShellCtx.Provider>

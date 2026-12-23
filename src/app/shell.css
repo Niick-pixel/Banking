@@ -957,3 +957,6 @@ h2 { font-size: 15px; }
 .update-bar { height: 4px; border-radius: 2px; background: var(--accent-soft); overflow: hidden; margin-top: 4px; }
 .update-bar i { display: block; height: 100%; background: var(--focus); transition: width .2s; }
 @media (prefers-reduced-motion: reduce) { .update-bar i { transition: none; } }
+/* The centered layout's one tab row is moved between page headers (ShellParts: TabsSlot); its two wrappers take
+   no space of their own, so the row lays out exactly as if it were the header's child. */
+.tabs-slot, .tabs-box { display: contents; }

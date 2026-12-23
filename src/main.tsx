@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, lazy, type ComponentType, type LazyExoticComponent, type ReactElement } from 'react';
+import { StrictMode, lazy, type ComponentType, type LazyExoticComponent, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import './design/lg/glass.css'; // the liquid glass kit, first: the app's own shapes and spacing win over its defaults
@@ -13,7 +13,6 @@ import './design/layout.css'; // v0.50 centered layout and the Home / Calendar g
 import './design/phone.css';
 import './design/lg/adapter.css'; // last: where the kit's glass replaces the app's old glass
 import { ThemeProvider } from './app/theme';
-import { viewTransition } from './design/motion';
 import Shell from './app/Shell';
 import { QuickAddProvider } from './app/QuickAdd';
 import Dashboard from './routes/Dashboard';
@@ -25,51 +24,57 @@ import { LockGate } from './app/LockGate';
 import { installErrorLog } from './app/report';
 installErrorLog();
 
-// Pages load the first time you open them, so the app starts faster.
-const DesignPage = lazy(() => import('./routes/DesignPage'));
-const Transactions = lazy(() => import('./routes/Transactions'));
-const Import = lazy(() => import('./routes/Import'));
-const TasaCero = lazy(() => import('./routes/TasaCero'));
-const Settings = lazy(() => import('./routes/Settings'));
-const Tracker = lazy(() => import('./routes/Tracker'));
-const Debts = lazy(() => import('./routes/Debts'));
-const Pots = lazy(() => import('./routes/Pots'));
-const CheckIn = lazy(() => import('./routes/CheckIn'));
-const Goals = lazy(() => import('./routes/Goals'));
-const Calculators = lazy(() => import('./routes/Calculators'));
-const ReportsSummary = lazy(() => import('./routes/ReportsSummary'));
-const CashFlowReport = lazy(() => import('./routes/reports/CashFlow'));
-const SpendingReport = lazy(() => import('./routes/reports/Spending'));
-const IncomeReport = lazy(() => import('./routes/reports/Income'));
-const NetWorthReport = lazy(() => import('./routes/reports/NetWorthReport'));
-const StatementsReport = lazy(() => import('./routes/reports/Statements'));
-const MyReports = lazy(() => import('./routes/reports/MyReports'));
-const MonthlyReview = lazy(() => import('./routes/reports/MonthlyReview'));
-const Targets = lazy(() => import('./routes/plan/Targets'));
-const DebtPlan = lazy(() => import('./routes/plan/DebtPlan'));
-const Crossover = lazy(() => import('./routes/plan/Crossover'));
-const Bills = lazy(() => import('./routes/Bills'));
-const Coach = lazy(() => import('./routes/Coach'));
-const Checkup = lazy(() => import('./routes/coach/Checkup'));
-const Challenges = lazy(() => import('./routes/coach/Challenges'));
-const CoachJournal = lazy(() => import('./routes/coach/Journal'));
-const ReviewQueue = lazy(() => import('./routes/data/ReviewQueue'));
-const Finder = lazy(() => import('./routes/data/Finder'));
-const UserRules = lazy(() => import('./routes/data/Rules'));
-const SinceLastRun = lazy(() => import('./routes/data/SinceLastRun'));
-const ImportStatement = lazy(() => import('./routes/data/ImportStatement'));
-const Reconcile = lazy(() => import('./routes/data/Reconcile'));
-const Review = lazy(() => import('./routes/Review'));
-const Inventory = lazy(() => import('./routes/Inventory'));
-const WeakSpots = lazy(() => import('./routes/WeakSpots'));
-const BigBuys = lazy(() => import('./routes/BigBuys'));
-const Limits = lazy(() => import('./routes/Limits'));
-const More = lazy(() => import('./routes/Limits').then((m) => ({ default: m.More })));
-const WealthHub = lazy(() => import('./routes/WealthHub'));
-const Repair = lazy(() => import('./routes/Repair'));
-const People = lazy(() => import('./routes/People'));
-const lazyEl = (el: ReactElement) => <Suspense fallback={<div className="page-loading" aria-busy="true" />}>{el}</Suspense>;
-const page = (C: LazyExoticComponent<ComponentType>) => <Suspense fallback={<div className="page-loading" aria-busy="true" />}><C /></Suspense>;
+// Pages load the first time you open them, so the app starts faster; once the app is idle the rest are
+// fetched in the background, so switching to a page you haven't opened yet doesn't wait (or flash).
+const loaders: (() => Promise<unknown>)[] = [];
+const lz = <T extends ComponentType>(load: () => Promise<{ default: T }>) => { loaders.push(load); return lazy(load); };
+const DesignPage = lz(() => import('./routes/DesignPage'));
+const Transactions = lz(() => import('./routes/Transactions'));
+const Import = lz(() => import('./routes/Import'));
+const TasaCero = lz(() => import('./routes/TasaCero'));
+const Settings = lz(() => import('./routes/Settings'));
+const Tracker = lz(() => import('./routes/Tracker'));
+const Debts = lz(() => import('./routes/Debts'));
+const Pots = lz(() => import('./routes/Pots'));
+const CheckIn = lz(() => import('./routes/CheckIn'));
+const Goals = lz(() => import('./routes/Goals'));
+const Calculators = lz(() => import('./routes/Calculators'));
+const ReportsSummary = lz(() => import('./routes/ReportsSummary'));
+const CashFlowReport = lz(() => import('./routes/reports/CashFlow'));
+const SpendingReport = lz(() => import('./routes/reports/Spending'));
+const IncomeReport = lz(() => import('./routes/reports/Income'));
+const NetWorthReport = lz(() => import('./routes/reports/NetWorthReport'));
+const StatementsReport = lz(() => import('./routes/reports/Statements'));
+const MyReports = lz(() => import('./routes/reports/MyReports'));
+const MonthlyReview = lz(() => import('./routes/reports/MonthlyReview'));
+const Targets = lz(() => import('./routes/plan/Targets'));
+const DebtPlan = lz(() => import('./routes/plan/DebtPlan'));
+const Crossover = lz(() => import('./routes/plan/Crossover'));
+const Bills = lz(() => import('./routes/Bills'));
+const Coach = lz(() => import('./routes/Coach'));
+const Checkup = lz(() => import('./routes/coach/Checkup'));
+const Challenges = lz(() => import('./routes/coach/Challenges'));
+const CoachJournal = lz(() => import('./routes/coach/Journal'));
+const ReviewQueue = lz(() => import('./routes/data/ReviewQueue'));
+const Finder = lz(() => import('./routes/data/Finder'));
+const UserRules = lz(() => import('./routes/data/Rules'));
+const SinceLastRun = lz(() => import('./routes/data/SinceLastRun'));
+const ImportStatement = lz(() => import('./routes/data/ImportStatement'));
+const Reconcile = lz(() => import('./routes/data/Reconcile'));
+const Review = lz(() => import('./routes/Review'));
+const Inventory = lz(() => import('./routes/Inventory'));
+const WeakSpots = lz(() => import('./routes/WeakSpots'));
+const BigBuys = lz(() => import('./routes/BigBuys'));
+const Limits = lz(() => import('./routes/Limits'));
+const More = lz(() => import('./routes/Limits').then((m) => ({ default: m.More })));
+const WealthHub = lz(() => import('./routes/WealthHub'));
+const Repair = lz(() => import('./routes/Repair'));
+const People = lz(() => import('./routes/People'));
+// One loading boundary, in the shell, around the page (Shell.tsx). Not one per page: React shows a new boundary's
+// blank placeholder even during a navigation, which flashed on every first visit. With the boundary already on
+// screen, React keeps the current page until the next one is ready.
+const lazyEl = (el: ReactElement) => el;
+const page = (C: LazyExoticComponent<ComponentType>) => <C />;
 
 const router = createBrowserRouter([
   {
@@ -133,20 +138,6 @@ const router = createBrowserRouter([
   },
 ], { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });
 
-// Page and tab changes crossfade (View Transitions) with Liquid glass: every in-app link click is
-// routed through one transition. Links still run their own onClick; only the navigation moves here.
-const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
-document.addEventListener('click', (e) => {
-  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  if (!('startViewTransition' in document) || document.documentElement.getAttribute('data-backdrop') !== 'glass') return;
-  const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-  if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
-  const path = a.pathname.startsWith(BASE) ? a.pathname.slice(BASE.length) || '/' : a.pathname;
-  const to = path + a.search + a.hash;
-  if (a.pathname + a.search + a.hash === location.pathname + location.search + location.hash) return;
-  e.preventDefault();
-  viewTransition(() => router.navigate(to, { flushSync: true }));
-}, true);
 
 // Desktop: the app's own database (SQLite, in the Rust engine) is brought in line first.
 const ready = bootNative(db).catch(() => {});
@@ -164,6 +155,11 @@ window.addEventListener('vite:preloadError', (e) => {
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !('__TAURI_INTERNALS__' in window)) {
   window.addEventListener('load', () => void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }));
 }
+
+// Fetch the remaining pages one at a time while the app is idle (a few ms each, from disk in the desktop app).
+const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));
+const preload = () => { const next = loaders.shift(); if (next) void next().catch(() => {}).finally(() => idle(preload)); };
+setTimeout(() => idle(preload), 1500);
 
 void ready.finally(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>

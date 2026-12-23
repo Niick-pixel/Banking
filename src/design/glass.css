@@ -220,17 +220,6 @@
 :root[data-backdrop="glass"] .sidebar .nav-item.active, :root[data-backdrop="glass"] .sidebar .nav-item.active svg { color: var(--text); }
 :root[data-backdrop="glass"] .nav-item.active .nav-badge { background: rgb(var(--shadow-rgb) / .1); color: var(--text); }
 
-/* ── Entrances with glass: the panes stay put (their blur is drawn once); their contents rise in.
-   Moving or fading a blurred pane costs a full blur per frame, which made heavy pages stutter. ── */
-@keyframes lg-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
-:root[data-backdrop="glass"] .page-scroll :is(.glass, .panel, .home-card, .h-tile, .stat-card, .plan-card, .theme-card) { animation: none; }
-:root[data-backdrop="glass"] .page-scroll :is(.glass, .panel, .home-card, .h-tile):not(:is(.glass, .panel, .home-card) *) > * {
-  animation: lg-in calc(.3s * var(--motion, 1)) var(--ease-out) backwards;
-}
-:root[data-backdrop="glass"] .page-scroll :is(.tx-row, .sum-row, .sum-bar, .lend-row, .person-row, .table tbody tr) { animation: none; }
-/* The title row holds the section tabs (glass): it slides in by transform only, never opacity (the parent trap). */
-@keyframes lg-in-t { from { transform: translateY(5px); } to { transform: none; } }
-:root[data-backdrop="glass"] .page-head { animation: lg-in-t calc(.42s * var(--motion, 1)) var(--ease-out) backwards; }
 /* Hover lifts move a blurred pane too: tiles brighten instead. */
 :root[data-backdrop="glass"] .h-tile:hover { transform: none; filter: brightness(1.06); }
 
@@ -242,6 +231,10 @@
   box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-rim-soft), 0 40px 90px -30px rgb(var(--shadow-rgb) / .45);
 }
 :root[data-backdrop="glass"][data-theme="dark"] .sheet.panel:not(.lg) { background: linear-gradient(160deg, rgb(40 42 52 / .55), rgb(24 26 32 / .4)); }
+/* Wide and extra-large windows (Add a movement, Theme studio, Rules…) aren't glass (Sheet.tsx: too big to refract
+   while you use them): calm and opaque, in the glass sheets' own colours, with the same rim and shadow. */
+:root[data-backdrop="glass"] .sheet.sheet-wide.panel:not(.lg) { background: rgb(248 249 252); }
+:root[data-backdrop="glass"][data-theme="dark"] .sheet.sheet-wide.panel:not(.lg) { background: rgb(22 24 33); }
 :root[data-backdrop="glass"] .sheet :is(.sheet-strip, .sheet-foot) { background: transparent; border-color: var(--lg-line); }
 :root[data-backdrop="glass"] .sheet :is(.glass, .group, .qa-col > .glass) { background: rgb(255 255 255 / .22); border-color: var(--lg-rim-soft); }
 :root[data-backdrop="glass"][data-theme="dark"] .sheet :is(.glass, .group) { background: rgb(255 255 255 / .04); }
@@ -266,10 +259,6 @@
 .qa-need .chipgroup-tray, .qa-need.segmented { overflow: visible; }
 [data-motion="off"] .qa-need :is(.segmented, input:not([type="checkbox"]), .input) { animation: none; box-shadow: 0 0 0 1px rgb(var(--need) / .7), 0 0 12px 2px rgb(var(--need) / .38); }
 
-/* ── Page and tab changes (View Transitions): the old screen fades away over the new, live one. ── */
-@keyframes vt-out { to { opacity: 0; } }
-::view-transition-old(root) { animation: vt-out calc(.24s * var(--motion, 1)) cubic-bezier(.4, 0, .2, 1) both; }
-::view-transition-new(root) { animation: none; }
 
 /* ── Sticky page titles over the wallpaper ──
    A solid --bg strip showed as a grey band on top of the wallpaper. At rest the title now sits on the

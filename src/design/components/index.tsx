@@ -1,7 +1,6 @@
 import { GlassPill } from '../liquid';
 import { animate, AnimatePresence, useMotionValue, useReducedMotion, motion } from 'motion/react';
-import { SPRING, viewTransition } from '../motion';
-import { flushSync } from 'react-dom';
+import { SPRING } from '../motion';
 import { useEffect, useId, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { formatMoney, type Currency, type FormatOptions, type Minor } from '../../lib/money';
 
@@ -59,7 +58,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   return (
     <div className="segmented lens-row" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => o.value !== value && viewTransition(() => flushSync(() => onChange(o.value)))}>
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => o.value !== value && onChange(o.value)}>
           {value === o.value && <GlassPill group={gid} className="seg-pill" radius={11} />}
           <span className="lens-label">{o.label}</span>
         </button>

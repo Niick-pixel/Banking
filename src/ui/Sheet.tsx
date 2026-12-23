@@ -3,7 +3,6 @@ import { HeadTabs } from '../app/ShellParts';
 import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { reducedMotion, SPRING } from '../design/motion';
 import { GlassBtn } from '../design/liquid';
 import { GLASS, useGlass } from '../design/lg/useGlass';
 
@@ -36,20 +35,23 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
     return () => { window.removeEventListener('keydown', onKey); prev?.focus?.(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  const rm = reducedMotion();
-  // The dialog is glass (kit): it forms by bending light, so it doesn't also fade in.
-  useGlass(ref, GLASS.dialog, { on: open, appear: true });
+  // Standard-size dialogs are glass (kit). Wide and extra-large ones aren't: the refraction re-runs over the whole
+  // pane on every keystroke, click and hover, and over Add a movement (96 % of the window) typing lagged by half a
+  // second; the Theme studio took a third of a second to open. Those are calm and opaque instead (glass.css).
+  useGlass(ref, GLASS.dialog, { on: open && !xl && !wide, appear: true });
+  // It opens at once: a moving glass pane re-draws its whole filter on every frame it moves, and the old spring took
+  // half a second of that. Only the dim scrim behind fades in.
   return createPortal(
     <AnimatePresence>
       {open && (
         <div className="sheet-root">
-          <motion.div className="sheet-scrim" onClick={tryClose} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: rm ? { duration: 0.1 } : SPRING.soft }} exit={{ opacity: 0, transition: { duration: 0.13 } }} />
+          <motion.div className="sheet-scrim" onClick={tryClose} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.12, ease: 'linear' } }} exit={{ opacity: 0, transition: { duration: 0.1 } }} /> {/* short: the glass re-bends what's behind it on every frame this fades */}
           <motion.div
             ref={ref} role="dialog" aria-modal="true" aria-label={title}
             className={`panel sheet ${wide || xl ? 'sheet-wide' : ''} ${xl ? 'sheet-xl' : ''}`}
-            initial={rm ? { opacity: 0 } : { y: 28, scale: 0.96 }}
-            animate={{ y: 0, scale: 1, opacity: 1, transition: rm ? { duration: 0.1 } : SPRING.soft }}
-            exit={rm ? { opacity: 0 } : { y: 16, scale: 0.97, opacity: 0, transition: { duration: 0.18 } }}
+            initial={false}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}
           >
             <div className="sheet-head">
               <h2>{title}</h2>
