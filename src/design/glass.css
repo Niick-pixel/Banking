@@ -164,7 +164,7 @@
 
 /* ── Bars ── */
 :root[data-backdrop="glass"] .topnav { border-bottom-color: transparent; }
-:root[data-backdrop="glass"] :is(.top-sections, .search-pill, .section-tab):not(.lg):not(.lg *) {
+:root[data-backdrop="glass"] :is(.top-sections, .search-pill, .section-tabs):not(.lg):not(.lg *) {
   background: linear-gradient(160deg, var(--lgx-fill), var(--lgx-fill-2));
   border: 1px solid var(--lg-rim-soft);
   box-shadow: inset 0 1px 0 var(--lg-rim), 0 8px 22px -14px var(--lg-shade);

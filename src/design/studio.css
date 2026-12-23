@@ -65,8 +65,9 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .search-pill span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search-pill kbd { flex: none; height: 22px; padding: 0 7px; border-radius: 8px; }
 .search-pill:hover { color: var(--text-dim); }
-.section-tabs { background: transparent; border: 0; padding: 0; gap: 6px; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; flex-wrap: wrap; }
-.section-tab { height: 34px; display: inline-flex; align-items: center; padding: 0 15px; border-radius: 999px; background: var(--bg-raised); border: 1px solid var(--glass-stroke); font-size: 12.5px; font-weight: 600; color: var(--text-dim); box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / .05); }
+/* The tab row is one capsule, like every other pill switch: the selection sits 3px inside its rim (v0.54). */
+.section-tabs { background: var(--bg-raised); border: 1px solid var(--glass-stroke); padding: 3px; gap: 2px; border-radius: 999px; box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / .05); backdrop-filter: none; -webkit-backdrop-filter: none; flex-wrap: wrap; }
+.section-tab { height: 28px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; background: transparent; border: 0; font-size: 12.5px; font-weight: 600; color: var(--text-dim); box-shadow: none; }
 .section-tab.active { color: var(--on-ink); border-color: transparent; }
 .section-tab-pill { border-radius: 999px; background: var(--ink); box-shadow: none; }
 .topbar-tools { align-items: center; gap: 8px; }
