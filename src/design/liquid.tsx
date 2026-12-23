@@ -90,6 +90,7 @@ export function SlideToConfirm({ children, onConfirm, successLabel = 'Done' }: {
 const BACKDROP_KEY = 'aufwind.ui.pref.backdrop';
 const WALL_KEY = 'aufwind.ui.pref.wallpaper';
 export const WALLPAPERS = [
+  { id: 'northstar', label: 'Northstar' },
   { id: 'waves', label: 'Waves' },
   { id: 'ribbons', label: 'Ribbons' },
   { id: 'bubbles', label: 'Bubbles' },
@@ -106,7 +107,11 @@ export const WALLPAPERS = [
 export type Wallpaper = (typeof WALLPAPERS)[number]['id'];
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 let backdropOn = read(BACKDROP_KEY) !== '"plain"';
-let wallpaper: Wallpaper = (WALLPAPERS.find((w) => `"${w.id}"` === read(WALL_KEY))?.id) ?? 'waves';
+// v0.55: Northstar (night blue and gold, from the star in the logo) is the default, and everyone moves to it once;
+// the older wallpapers stay in Settings → Appearance.
+const NORTHSTAR_ONCE = 'aufwind.ui.pref.wallpaper.northstar';
+let wallpaper: Wallpaper = (read(NORTHSTAR_ONCE) ? WALLPAPERS.find((w) => `"${w.id}"` === read(WALL_KEY))?.id : undefined) ?? 'northstar';
+try { if (!read(NORTHSTAR_ONCE)) { localStorage.setItem(NORTHSTAR_ONCE, '1'); localStorage.setItem(WALL_KEY, JSON.stringify('northstar')); } } catch { /* private mode */ }
 const backdropSubs = new Set<() => void>();
 const mark = () => {
   if (typeof document === 'undefined') return;
@@ -129,7 +134,7 @@ export function setWallpaper(w: Wallpaper) {
 }
 /** True while the liquid glass background is on. */
 export const useBackdrop = (): boolean => useSyncExternalStore(sub, () => backdropOn, () => false);
-export const useWallpaper = (): Wallpaper => useSyncExternalStore(sub, () => wallpaper, () => 'waves');
+export const useWallpaper = (): Wallpaper => useSyncExternalStore(sub, () => wallpaper, () => 'northstar');
 
 /** The wallpaper behind everything (its colours live in glass.css, per wallpaper and theme). */
 export function GlassBackdrop() {

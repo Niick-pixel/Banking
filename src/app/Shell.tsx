@@ -229,7 +229,7 @@ export default function Shell() {
             </div>
           )}
           {center && (
-            <header ref={barRef} className="topnav topnav-c">
+            <header ref={barRef} className="topnav topnav-c" data-tauri-drag-region>
               <div ref={leftRef} className="topnav-left">
                 <Link to="/" className="brand" aria-label="Northstar Economy, Home">
                   <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={24} height={24} />
@@ -245,7 +245,7 @@ export default function Shell() {
           )}
           <UpdateBanner update={update} />
           {!center ? (
-            <div ref={barRef} className="topbar">
+            <div ref={barRef} className="topbar" data-tauri-drag-region>
               <button ref={searchRef} className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
                 <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
               </button>

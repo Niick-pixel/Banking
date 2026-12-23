@@ -15,10 +15,11 @@ wallpapers, the calm surfaces and the selection pills.
    phone the bottom bar and the + button. Nothing else. Never glass inside glass: the toast is portaled to `<body>`
    so it isn't inside a dialog. The bottom-left buttons and the "Today" edge tab are
    small and calm (solid), to stay inside the count below.
-2. **Content is calm.** Cards, lists, tables, charts, forms, Home tiles and the sidebar get a translucent fill
-   and a soft edge (`--calm-fill`, `--calm-edge`): no `backdrop-filter`, no refraction.
+2. **Content is card glass** (v0.55, see Three levels below). Cards, lists, tables, charts, forms, Home tiles and
+   the sidebar are `.lg-card` material: the kit's card fill over a soft copy of the wallpaper, no live filter. With
+   Background → Plain or Reduce transparency they fall back to the calm, solid `--calm-fill` / `bg-raised`.
 3. **No glass on glass.** Inside a glass piece, children are plain (adapter.css removes their blur).
-4. **At most 6 glass pieces on screen** (centered layout: 4–5 at rest, 6 with a menu or the Today drawer open;
+4. **At most 6 glass pieces on screen** (centered layout: 4–5 at rest, Home 5–6 with its month pill, 6 with a menu or the Today drawer open;
    sidebar layout: 3–4). **One tinted glass button per
    screen** (`.lg-tint`): + Add on desktop, the + on the phone.
 5. **Fills and readability.** Bars use the kit's fill (10–30 %; the phone bar .3). Dialogs, menus and the toast
@@ -43,8 +44,10 @@ wallpapers, the calm surfaces and the selection pills.
     page gets `padding-top: var(--bar-h)`, measured in Shell.tsx; the title isn't sticky). With Background → Plain
     or Reduce transparency (the app's or Windows') the bar goes back to its own row. Pages that fit the window
     scroll inside their boxes, so on those only the wallpaper passes under the bar.
-12. **No fake glass.** No `backdrop-filter` outside the kit, on content or anywhere else (the one exception is the
-    user's own Theme studio choice "Frosted"). Pieces that aren't glass (phone, reduced) are calm and solid.
+12. **No fake glass.** No `backdrop-filter` outside the kit, on content or anywhere else (the exceptions: the
+    user's own Theme studio choice "Frosted", and the kit's own `glass-cards.css`, whose card blur adapter.css turns
+    off in favour of the pre-blurred wallpaper layer, see Three levels). Pieces that aren't glass (phone, reduced)
+    are calm and solid.
 13. **Test every glass change** in a dev build: put `stripes(true)` behind the glass (after `.glass-backdrop`, with
     the wallpaper hidden) and check every rim curls the stripes; run `glassDoctor()` and get `ok: true` at rest,
     scrolled and with each dialog and menu open, in light and dark (fix what it flags, never silence it); look at a
@@ -52,6 +55,47 @@ wallpapers, the calm surfaces and the selection pills.
     the test (`window.__lg`), and take that out again before committing.
 14. **Keep the identity.** The app's palettes, fonts and icons stay. Don't bundle Apple fonts or icons, and
     don't add old-style fake glass (blur panels) back: the old `glassFx.ts` engine was removed on purpose.
+
+## Three levels (v0.55, "Glass polish")
+
+1. **Clear glass floats**: the kit's `glass()` through `useGlass`, only for the pieces in rule 1, plus the month
+   control on Home (`‹ This month ›` in one glass pill). + Add is the one tinted piece, in deep night blue (`--tint`).
+2. **`.lg-card` holds content**: `src/design/lg/glass-cards.css` (kit file, copied unchanged, never edit it), loaded
+   right before adapter.css. adapter.css gives every outer `.glass`, `.home-card`, `.panel` and the sidebar this
+   material automatically. Never call `glass()` on a card, and never put a card in a card.
+3. **`.lg-inset` for boxes inside a card** (fund boxes, debt boxes, row icons). Any `.glass` / `.group` nested in a
+   card becomes an inset automatically. Tracks in cards use `--card-track`; small labels `.lg-soft` / `--card-soft`.
+
+**How card glass stays fast (measured, keep it):** the kit blurs behind each card live (`backdrop-filter`). That made
+a pointer sweep over Home go from 17 ms to 83–133 ms frames (24 px blur was no better). Pinning a pre-blurred image to
+each card (`background-attachment: fixed`) fixed hover but made Coach scroll at 50 ms frames. So the blur lives in
+ONE still layer: `.glass-backdrop::after` shows `northstar-<light|dark>-card.jpg` (the wallpaper blurred ahead of time
+with the kit's card filter: blur 38 at 1440 px wide, then saturate / contrast / brightness; light 1.2 / .55 / 1.24,
+dark 1.7 / .7 / .55), faded in below the top bar, and cards are only the kit's translucent fill over it. Only small
+things that must cover what scrolls under them (sticky table cells, the pill switches that sit on the wallpaper) use
+the pinned image. If the wallpaper changes, regenerate the two `-card` images with the same recipe. Other wallpapers
+get a denser calm fill instead.
+
+**Wallpaper.** "Northstar" (`src/design/wallpapers/northstar-light.jpg` / `-dark.jpg`) is the default, migrated once
+(`aufwind.ui.pref.wallpaper.northstar`); the older ones and Plain stay. Words that sit right on the wallpaper (page
+titles, hints between cards) get a soft halo in the theme's page colour and the kit's soft ink, so they read ≥ 4.5:1.
+
+**Colour with meaning (in glass mode).** Money in is night blue (`--money-in`, bars fade), money out gold
+(`--money-out`, words `--money-out-text`), categories run night blue → gold (`--cat-1..5`). Crimson only for over
+budget or a real warning, green only for good. Charts, report bars and movement lists remap `--income` / `--expense`
+to these inside their own boxes; words and pills elsewhere keep `--expense` for "over". Inside light cards the
+theme's greens, reds and ambers are deepened so they pass 4.5:1.
+
+**Window frame (desktop).** `decorations: false` in tauri.conf.json; `src/app/WindowFrame.tsx` draws a 32 px
+transparent strip (`--frame-h`, `html.frameless`) with min / max / close in the theme's ink (close hovers #c42b1c).
+It and the top bar are `data-tauri-drag-region`: drag and Windows snapping, double-click to maximize. Close still
+goes through CloseRequested, so "close to the tray" applies. The window permissions are in
+`src-tauri/capabilities/default.json`. Browser and phone keep their own chrome.
+
+**Proofs for a look change** (scripts are not in the repo; rebuild them as needed): `glassDoctor()` ok on every page,
+light and dark; real-pixel contrast of every visible text (text colour vs a screenshot with text hidden) ≥ 4.5:1;
+300 % zoom on the rims; 150 % and a small window; Plain and Reduce transparency; scroll and hover at 17 ms p95 on the
+production build with the ten-year fixture.
 
 ## Speed (v0.53)
 

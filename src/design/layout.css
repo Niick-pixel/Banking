@@ -346,3 +346,25 @@ a.kpi:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px
   .shell[data-layout="center"] .topnav-left { padding: 4px 4px 4px 10px; gap: 8px; }
   .lg-capsule { padding: 3px; }
 }
+
+/* v0.55 Window frame (desktop app only, WindowFrame.tsx): the native title bar is off; a thin transparent strip at
+   the top holds the drag area and the three window buttons, in the theme's ink over the wallpaper. Everything
+   else starts below it. */
+:root { --frame-h: 0px; }
+html.frameless { --frame-h: 32px; }
+.win-frame { position: fixed; inset: 0 0 auto 0; height: var(--frame-h); z-index: 2147483000; display: flex; justify-content: flex-end; user-select: none; -webkit-user-select: none; }
+.win-controls { display: flex; height: 100%; }
+.win-btn { width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); display: grid; place-items: center; cursor: default; transition: background-color .1s linear; }
+.win-btn svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; overflow: visible; }
+.win-btn:hover { background: rgb(0 0 0 / .07); }
+.win-btn:active { background: rgb(0 0 0 / .12); }
+:root[data-theme="dark"] .win-btn:hover { background: rgb(255 255 255 / .1); }
+:root[data-theme="dark"] .win-btn:active { background: rgb(255 255 255 / .16); }
+:root .win-frame .win-btn.win-close:hover { background: #c42b1c; color: #fff; }
+:root .win-frame .win-btn.win-close:active { background: #b3271a; color: #fff; }
+.win-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+html.frameless .shell { height: calc(100vh - var(--frame-h)); margin-top: var(--frame-h); }
+html.frameless .sidebar { height: calc(100vh - var(--frame-h)); }
+html.frameless .lock { min-height: calc(100vh - var(--frame-h)); margin-top: var(--frame-h); }
+html.frameless .sheet { max-height: calc(100vh - 48px - var(--frame-h)); }
+html.frameless .today-panel { top: calc(76px + var(--frame-h)); max-height: calc(100vh - 110px - var(--frame-h)); }

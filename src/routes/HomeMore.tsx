@@ -27,7 +27,7 @@ export function RecentMovements({ month }: { month: string }) {
   const qa = useQuickAdd();
   const list = l.transactions.filter((t) => t.date.startsWith(month) && t.kind !== 'adjustment').sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt).slice(0, 6);
   return (
-    <section className="home-card span-4" aria-label="Latest movements">
+    <section className="home-card lg-card span-4" aria-label="Latest movements">
       <div className="head"><h2>Latest movements</h2><Link to={`/transactions?month=${month}`}>View all</Link></div>
       {list.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing logged this month yet.</p> : (
         <ul className="h-recent">
@@ -65,13 +65,13 @@ export function FundsAndDebts() {
   }).filter((x) => x.owed > 0).slice(0, 2);
   const lent = l.lendings.filter((x) => x.status === 'open');
   return (
-    <section className="home-card span-6 h-wide" aria-label="Funds and what you owe">
+    <section className="home-card lg-card span-6 h-wide" aria-label="Funds and what you owe">
       <div className="head"><h2>Set aside & owed</h2><Link to="/funds">Funds</Link></div>
       <div className="h-wide-body">
       {pots.length > 0 && (
         <div className="h-funds">
           {pots.slice(0, 3).map((p) => (
-            <div key={p.id}><small><i style={{ background: `var(--${p.owner})` }} />{p.name}</small><b>{crc(potBal(p.id, p.accountId))}</b></div>
+            <div key={p.id} className="lg-inset"><small><i style={{ background: `var(--${p.owner})` }} />{p.name}</small><b>{crc(potBal(p.id, p.accountId))}</b></div>
           ))}
         </div>
       )}
@@ -80,7 +80,7 @@ export function FundsAndDebts() {
       {debts.map(({ d, owed, saved, fund, paidPct }) => {
         const covered = owed ? Math.min(1, saved / owed) : 1;
         return (
-          <Link key={d.id} to="/funds" className="h-debt">
+          <Link key={d.id} to="/funds" className="h-debt lg-inset">
             <span className="h-debt-top"><b>{d.creditor.split(/\s[-–]\s/)[0]}</b><span className="small muted">owe <b className="money">{crc(owed)}</b></span></span>
             <span className="h-debt-bar" aria-hidden><span className="paid" style={{ width: `${paidPct * 100}%` }} /><span className="saved" style={{ width: `${(1 - paidPct) * covered * 100}%` }} /></span>
             <span className="small muted">{Math.round(paidPct * 100)}% paid{fund ? <> · {crc(saved)} saved in {fund.name} ({Math.round(covered * 100)}% of the rest)</> : null}</span>
@@ -109,19 +109,19 @@ export function BudgetPace({ month }: { month: string }) {
   const ahead = usePct - timePct;
   const invest = f?.invested ?? 0;
   return (
-    <section className="home-card span-6 h-wide" aria-label="Budget pace">
+    <section className="home-card lg-card span-6 h-wide" aria-label="Budget pace">
       <div className="head"><h2>Budget pace</h2><Link to="/tracker">Budget</Link></div>
       {!budget ? <p className="muted small" style={{ margin: 0 }}>Set budgets in Budget to see how the month is pacing.</p> : (<div className="h-wide-body">
         <div className="h-pace" role="img" aria-label={`${Math.round(usePct * 100)}% of the budget used, ${Math.round(timePct * 100)}% of the month gone`}>
           <div className="h-pace-bar"><span style={{ width: `${Math.min(1, usePct) * 100}%` }} className={usePct > 1 ? 'over' : ''} /><i style={{ left: `${timePct * 100}%` }} /></div>
-          <div className="h-pace-nums small"><span><b>{Math.round(usePct * 100)}%</b> of the budget used</span><span className="muted">day {day} of {dim} · {Math.round(timePct * 100)}% of the month</span></div>
+          <div className="h-pace-nums small"><span title={`${Math.round(usePct * 100)}%`}><b>{usePct * 100 > 999 ? '>999%' : `${Math.round(usePct * 100)}%`}</b> of the budget used</span><span className="muted">day {day} of {dim} · {Math.round(timePct * 100)}% of the month</span></div>
           <p className="small" style={{ margin: 0 }}>{ahead > 0.08 ? <>Spending is <b>ahead of the calendar</b> by {Math.round(ahead * 100)} points: slow down to finish on budget.</> : ahead < -0.08 ? <>You're <b>behind the calendar</b>: {crc(budget - spent)} left for {dim - day} days.</> : <>On pace: {crc(Math.max(0, budget - spent))} left for {dim - day} days.</>}</p>
         </div>
         <ul className="h-watchlist">
           {watch.map((x) => (
             <li key={x.c.id}><Link to={`/transactions?month=${month}&cat=${x.c.id}`}>{x.c.name}</Link>
               <span className="h-mini"><span style={{ width: `${Math.min(1, x.pct) * 100}%` }} className={x.pct > 1 ? 'over' : x.pct > timePct + 0.1 ? 'warn' : ''} /></span>
-              <span className="small">{Math.round(x.pct * 100)}%</span></li>
+              <span className="small" title={`${Math.round(x.pct * 100)}%`}>{x.pct * 100 > 999 ? '>999%' : `${Math.round(x.pct * 100)}%`}</span></li>
           ))}
         </ul>
       </div>)}

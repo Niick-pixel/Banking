@@ -11,9 +11,11 @@ import './design/animations.css';
 import './design/glass.css';
 import './design/layout.css'; // v0.50 centered layout and the Home / Calendar grids
 import './design/phone.css';
+import './design/lg/glass-cards.css'; // the kit's card glass (.lg-card, .lg-inset), after its glass.css and the app's card styles
 import './design/lg/adapter.css'; // last: where the kit's glass replaces the app's old glass
 import { ThemeProvider } from './app/theme';
 import Shell from './app/Shell';
+import { WindowFrame } from './app/WindowFrame';
 import { QuickAddProvider } from './app/QuickAdd';
 import Dashboard from './routes/Dashboard';
 import { CoachProvider } from './app/coach';
@@ -164,6 +166,7 @@ setTimeout(() => idle(preload), 1500);
 void ready.finally(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
+      <WindowFrame />
       <LockGate>
         <RouterProvider router={router} />
       </LockGate>
