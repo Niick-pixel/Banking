@@ -5,6 +5,7 @@
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { setAppMotion, windowsReducedMotion } from '../design/liquid';
+import { hexToRgb, onAccent, readableAccent } from '../design/accent';
 
 export type ThemePref = 'auto' | 'light' | 'dark';
 export type TransparencyPref = 'auto' | 'frosted' | 'reduced';
@@ -16,6 +17,16 @@ export type Density = 'comfortable' | 'compact';
 export type ContentWidth = 'full' | 'wide' | 'centered';
 /** 'system' follows Windows' Animation effects (prefers-reduced-motion); the others are your choice, whatever Windows says. */
 export type MotionPref = 'smooth' | 'quick' | 'system' | 'off';
+/** Typefaces already on the computer (nothing is downloaded); 'theme' is the theme's own. */
+export type FontId = 'theme' | 'system' | 'humanist' | 'serif' | 'rounded' | 'mono';
+export const FONTS: { id: FontId; label: string; stack?: string }[] = [
+  { id: 'theme', label: "The theme's" },
+  { id: 'system', label: 'System', stack: 'system-ui, "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif' },
+  { id: 'humanist', label: 'Humanist', stack: 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", source-sans-pro, sans-serif' },
+  { id: 'serif', label: 'Serif', stack: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, Cambria, "Times New Roman", serif' },
+  { id: 'rounded', label: 'Rounded', stack: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", Nunito, system-ui, sans-serif' },
+  { id: 'mono', label: 'Mono', stack: 'ui-monospace, "Cascadia Code", "Cascadia Mono", "Segoe UI Mono", Consolas, Menlo, monospace' },
+];
 
 export interface Appearance {
   mode: ThemePref;
@@ -29,6 +40,9 @@ export interface Appearance {
   motion: MotionPref;
   /** Show keyboard shortcut hints (keycaps) in the app. */
   keyHints: boolean;
+  /** Your accent (hex), or null for the theme's. Nudged per mode so it stays readable. */
+  accent: string | null;
+  font: FontId;
 }
 
 export const PALETTES: { id: ThemeId; name: string; blurb: string; light: string[]; dark: string[] }[] = [
@@ -40,7 +54,7 @@ export const PALETTES: { id: ThemeId; name: string; blurb: string; light: string
   { id: 'ledger', name: 'Ledger', blurb: 'Ink blue on grey paper', light: ['#e2e4df', '#f3f3ee', '#165476', '#142029'], dark: ['#0c1114', '#141b20', '#70b2d6', '#e3ecf1'] },
 ];
 
-const DEFAULTS: Appearance = { mode: 'auto', palette: 'studio', transparency: 'auto', density: 'comfortable', width: 'full', uiScale: 0, motion: 'smooth', keyHints: false };
+const DEFAULTS: Appearance = { mode: 'auto', palette: 'studio', transparency: 'auto', density: 'comfortable', width: 'full', uiScale: 0, motion: 'smooth', keyHints: false, accent: null, font: 'theme' };
 const KEY = 'aufwind.appearance';
 
 function load(): Appearance {
@@ -119,6 +133,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     // In a browser, Ctrl +/- already does this, so we leave it alone.
     if (isDesktop()) void import('@tauri-apps/api/webview').then(({ getCurrentWebview }) => getCurrentWebview().setZoom(scale)).catch(() => {});
     el.style.setProperty('--motion', motion === 'off' ? '0' : motion === 'quick' ? '0.55' : '1');
+    // Theme studio: your accent (made readable on this theme's page and cards) and your typeface.
+    const pal = PALETTES.find((p) => p.id === a.palette) ?? PALETTES[0]!;
+    const sw = resolved === 'dark' ? pal.dark : pal.light;
+    const acc = a.accent ? hexToRgb(a.accent) : null;
+    const page = hexToRgb(sw[0]!), card = hexToRgb(sw[1]!);
+    if (acc && page && card) {
+      const c = readableAccent(readableAccent(acc, card), page);
+      el.style.setProperty('--accent', c.join(' '));
+      el.style.setProperty('--on-accent', onAccent(c));
+    } else { el.style.removeProperty('--accent'); el.style.removeProperty('--on-accent'); }
+    const stack = FONTS.find((f) => f.id === a.font)?.stack;
+    if (stack) { el.style.setProperty('--font-sans', stack); el.style.setProperty('--font-display', stack); }
+    else { el.style.removeProperty('--font-sans'); el.style.removeProperty('--font-display'); }
     try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* private mode */ }
   }, [a, resolved, motion, scale]);
 

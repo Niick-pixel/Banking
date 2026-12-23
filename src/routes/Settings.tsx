@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { openThemeStudio } from '../app/ThemeStudio';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Bell, Landmark, Coins, Compass, ArrowUp, ArrowDown, Database, DollarSign, HelpCircle, LayoutDashboard, Palette, PieChart, RefreshCw, Shield, type LucideIcon } from 'lucide-react';
@@ -134,6 +135,10 @@ function AppearancePanel() {
         <Segmented<Appearance['mode']> label="Mode" value={a.mode} onChange={(mode) => set({ mode })} options={[{ value: 'auto', label: 'Match Windows' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
       </Section>
       <Section title="Theme">
+        <div className="ts-invite">
+          <span><b>Theme studio</b><span className="small muted">Theme, accent, glass, type, size and wallpaper in one window, with a live preview of your own numbers. Save the result as a look.</span></span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={openThemeStudio}><Palette size={14} aria-hidden /> Open the Theme studio</button>
+        </div>
         <div className="theme-grid">{PALETTES.map(card)}</div>
       </Section>
       <Section title="Layout">
