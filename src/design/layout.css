@@ -307,3 +307,42 @@ a.kpi:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px
   .ts-preview { grid-template-columns: minmax(0, 1fr); }
   .ts-invite { flex-direction: column; align-items: stretch; }
 }
+
+/* ── Liquid glass v2: the page scrolls underneath the top bar ──
+   The bar floats over the page instead of sitting above it, so titles, cards and numbers pass under
+   its glass and bend at the rim (the kit's "real content" test). The page starts below the bar
+   (padding), so nothing is hidden at rest. Desktop, centered layout; the phone keeps its own bars. */
+@media (min-width: 861px) {
+  /* --bar-h is measured by the shell (Shell.tsx); 64px until then. Only with the glass background: with Background →
+     Plain or Reduce transparency (the app's or Windows') the bar's pieces aren't glass, so the page stays below the bar and
+     the title stays sticky, as before. */
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell .content { position: relative; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell[data-layout="center"] .topnav.topnav-c { position: absolute; top: 0; left: 28px; right: 28px; z-index: 30; margin: 0; pointer-events: none; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell[data-layout="sidebar"] .content > .topbar { position: absolute; top: 14px; left: 20px; right: 18px; z-index: 30; margin: 0; pointer-events: none; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell :is(.topnav.topnav-c, .content > .topbar) > * { pointer-events: auto; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell .content > .page-frame { margin-top: 0; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell .page-frame > .page-scroll { padding-top: var(--bar-h, 64px); scroll-padding-top: var(--bar-h, 64px); }
+  /* The title scrolls away under the bar too: no sticky strip, and no fake frost behind it. */
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell .page-scroll > .page-head { position: relative; top: auto; background: transparent; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell .page-scroll > .page-head::before { content: none !important; }
+}
+/* The name and the search share one glass capsule (centered layout). */
+.shell[data-layout="center"] .topnav-left.lg { padding: 4px 4px 4px 10px; border-radius: 999px; gap: 8px; }
+.shell[data-layout="center"] .topnav-left.lg .search-pill { background: rgb(var(--shadow-rgb) / .06) !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* "Search…" sits over whatever scrolls under the bar: a firmer grey keeps it ≥ 4.5:1 (it measured 4.06 over the Calendar). */
+.shell[data-layout="center"] .topnav-left.lg .search-pill { color: color-mix(in srgb, var(--text-dim) 55%, var(--text)); }
+/* Windows "Transparency effects" off: undo the floating bar (the app's own setting is handled by the selectors above). */
+@media (min-width: 861px) and (prefers-reduced-transparency: reduce) {
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell[data-layout="center"] .topnav.topnav-c { position: relative; left: auto; right: auto; margin: 0 0 4px; pointer-events: auto; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell[data-layout="sidebar"] .content > .topbar { position: relative; top: auto; left: auto; right: auto; margin: 0 0 18px; pointer-events: auto; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell .page-frame > .page-scroll { padding-top: 0; scroll-padding-top: 0; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell .page-scroll > .page-head { position: sticky; top: 0; background: var(--bg); }
+}
+/* Without glass (Reduce transparency) these two pieces turn solid: keep their capsule shape. */
+.shell[data-layout="center"] .topnav-left, .lg-capsule { border-radius: 999px; }
+:root[data-transparency="reduced"] .shell[data-layout="center"] .topnav-left { padding: 4px 4px 4px 10px; gap: 8px; }
+:root[data-transparency="reduced"] .lg-capsule { padding: 3px; }
+@media (prefers-reduced-transparency: reduce) {
+  .shell[data-layout="center"] .topnav-left { padding: 4px 4px 4px 10px; gap: 8px; }
+  .lg-capsule { padding: 3px; }
+}

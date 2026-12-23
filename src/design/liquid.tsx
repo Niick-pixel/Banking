@@ -133,5 +133,5 @@ export const useWallpaper = (): Wallpaper => useSyncExternalStore(sub, () => wal
 
 /** The wallpaper behind everything (its colours live in glass.css, per wallpaper and theme). */
 export function GlassBackdrop() {
-  return <div className="glass-backdrop" aria-hidden />;
+  return <div className="glass-backdrop lg-backdrop" aria-hidden />; // the kit's backdrop role: what the glass bends
 }
