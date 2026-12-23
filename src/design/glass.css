@@ -109,6 +109,11 @@
   radial-gradient(ellipse 40vw 36vh at 12% 90%, #2c2923 0%, transparent 70%),
   #0f1013; }
 
+/* ── Northstar (v0.55, the default): night blue and gold, from the star in the logo. Photos, one per theme;
+   the backdrop layer is fixed, so they cover the window and stay still while pages scroll. ── */
+:root[data-wall="northstar"] .glass-backdrop, .wall-prev[data-w="northstar"] { background: #c9d6ea url("./wallpapers/northstar-light.jpg") center / cover no-repeat; }
+:root[data-theme="dark"][data-wall="northstar"] .glass-backdrop, :root[data-theme="dark"] .wall-prev[data-w="northstar"] { background: #0a1430 url("./wallpapers/northstar-dark.jpg") center / cover no-repeat; }
+
 /* ── Patterned wallpapers (v0.33): crisp, simple shapes the glass visibly bends at its rim. ── */
 :root[data-wall="waves"] .glass-backdrop, .wall-prev[data-w="waves"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='none'%3E%3Crect width='1600' height='1000' fill='%23f6f3f8'/%3E%3Cpath d='M0 140 C 260 80, 520 200, 800 140 S 1340 80, 1600 140 V 1000 H 0 Z' fill='%23ffd0e2'/%3E%3Cpath d='M0 330 C 260 262, 520 398, 800 330 S 1340 262, 1600 330 V 1000 H 0 Z' fill='%23fde3b8'/%3E%3Cpath d='M0 520 C 260 444, 520 596, 800 520 S 1340 444, 1600 520 V 1000 H 0 Z' fill='%23cfe0ff'/%3E%3Cpath d='M0 710 C 260 626, 520 794, 800 710 S 1340 626, 1600 710 V 1000 H 0 Z' fill='%23dfd2ff'/%3E%3Cpath d='M0 880 C 260 788, 520 972, 800 880 S 1340 788, 1600 880 V 1000 H 0 Z' fill='%23c8efdf'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 :root[data-theme="dark"][data-wall="waves"] .glass-backdrop, :root[data-theme="dark"] .wall-prev[data-w="waves"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='none'%3E%3Crect width='1600' height='1000' fill='%230e0f14'/%3E%3Cpath d='M0 140 C 260 80, 520 200, 800 140 S 1340 80, 1600 140 V 1000 H 0 Z' fill='%234a2238'/%3E%3Cpath d='M0 330 C 260 262, 520 398, 800 330 S 1340 262, 1600 330 V 1000 H 0 Z' fill='%234a3a1a'/%3E%3Cpath d='M0 520 C 260 444, 520 596, 800 520 S 1340 444, 1600 520 V 1000 H 0 Z' fill='%231c3560'/%3E%3Cpath d='M0 710 C 260 626, 520 794, 800 710 S 1340 626, 1600 710 V 1000 H 0 Z' fill='%2333275e'/%3E%3Cpath d='M0 880 C 260 788, 520 972, 800 880 S 1340 788, 1600 880 V 1000 H 0 Z' fill='%23164338'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
@@ -138,7 +143,7 @@
   --calm-fill: color-mix(in srgb, var(--solid-surface) 80%, transparent);
   --calm-edge: rgb(var(--shadow-rgb) / .08);
 }
-:root[data-backdrop="glass"] :is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body) *):not(.tabbar):not(.lg),
+:root[data-backdrop="glass"] :is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body) *):not(.tabbar):not(.lg):not(.lg-card),
 :root[data-backdrop="glass"] .sidebar {
   background: var(--calm-fill);
   border: 1px solid var(--calm-edge);

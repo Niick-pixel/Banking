@@ -4,12 +4,13 @@
  *   2. Cash flow by week (with the next 3 weeks forecast) + what needs attention
  *   3. Upcoming bills (14 days) + spending by category against budget
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { GLASS, useGlass } from '../design/lg/useGlass';
 import { useWhereMoney } from './WhereMoney';
 import { classify, COLUMN, ruleContextOf } from '../domain/rules';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CreditCard, FileText, Landmark, Lightbulb, PiggyBank, Repeat, ShoppingBag, Trophy, Info, ListChecks } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, FileText, Landmark, Lightbulb, PiggyBank, Repeat, ShoppingBag, Trophy, Info, ListChecks } from 'lucide-react';
 import { useLedger } from '../app/data';
 import { usePref } from '../app/prefs';
 import { useCssVar } from '../app/theme';
@@ -168,16 +169,14 @@ export default function Dashboard() {
             ? <><b>{watch.length === 1 ? '1 thing' : `${watch.length} things`} to watch:</b> {watch.map((w) => w.title.replace(/\.$/, '')).join('; ')}.</>
             : 'Nothing urgent. Keep logging and the Coach watches the rest.'}</p>
         </div>
-        <div className="page-actions" role="group" aria-label="Month">
-          <button className="pill-btn" aria-label="Previous month" onClick={() => setMk(shift(mk, -1))}>‹</button>
-          <button className="pill-btn" aria-pressed={isNow} onClick={() => setMk(today.slice(0, 7))}>{isNow ? 'This month' : `${MN[month - 1]} ${year}`}</button>
-          <button className="pill-btn" aria-label="Next month" disabled={isNow} onClick={() => setMk(shift(mk, 1))}>›</button>
-          <Link className="btn btn-ink" to="/reports"><FileText size={15} aria-hidden /> Month report</Link>
+        <div className="page-actions">
+          <MonthPill label={isNow ? 'This month' : `${MN[month - 1]} ${year}`} isNow={isNow} onPrev={() => setMk(shift(mk, -1))} onNow={() => setMk(today.slice(0, 7))} onNext={() => setMk(shift(mk, 1))} />
+          <Link className="btn btn-quiet" to="/reports"><FileText size={15} aria-hidden /> Month report</Link>
         </div>
       </header>
 
       <div className="kpi-row" data-tour="kpis">
-        <section className="home-card kpi" aria-label={`Money health ${health.score} of 100, ${health.label}`}>
+        <section className="home-card lg-card kpi" aria-label={`Money health ${health.score} of 100, ${health.label}`}>
           <div className="kpi-top"><span className="kpi-label">Money health</span><span className={`h-tag ${health.label === 'Good' ? 'good' : health.label === 'Fair' ? 'warn' : 'bad'}`}>{health.label}</span></div>
           <div className="kpi-body">
             <div className="kpi-main">
@@ -188,14 +187,14 @@ export default function Dashboard() {
           </div>
         </section>
 
-        <Link to="/net-worth" className="home-card kpi" aria-label={`Available now ${crc(liquid)}`}>
+        <Link to="/net-worth" className="home-card lg-card kpi" aria-label={`Available now ${crc(liquid)}`}>
           <div className="kpi-top"><span className="kpi-label">Available now</span>{liqDelta !== undefined && <span className={`kpi-trend ${liqDelta >= 0 ? 'up' : 'down'}`}>{liqDelta >= 0 ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}{Math.abs(liqDelta * 100).toFixed(1)}% vs last month</span>}</div>
           <div className="kpi-val">{crc(liquid)}</div>
           {liquidSeries.length >= 2 && <Spark values={liquidSeries} />}
           <div className="kpi-sub">{run ? <><b className="money">{shortMoney(run.safe.value)}</b> safe to spend until {dm(run.safe.until)}</> : 'in liquid accounts'}{where.total.hers > 0 && <> · {shortMoney(where.total.hers)} is hers</>}</div>
         </Link>
 
-        <Link to={`/transactions?month=${mk}&col=living`} className="home-card kpi" title="Open these movements in Activity">
+        <Link to={`/transactions?month=${mk}&col=living`} className="home-card lg-card kpi" title="Open these movements in Activity">
           <div className="kpi-top"><span className="kpi-label">Living costs in {MN[month - 1]}</span>{spentDelta !== undefined && <span className={`kpi-trend ${spentDelta > 0 ? 'down' : 'up'}`}>{spentDelta >= 0 ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}{Math.abs(spentDelta * 100).toFixed(1)}% vs same day</span>}</div>
           <div className="kpi-body">
             <div className="kpi-main">
@@ -206,7 +205,7 @@ export default function Dashboard() {
           </div>
         </Link>
 
-        <Link to="/debts" className="home-card kpi" aria-label={`Owed on cards ${crc(owed)}`}>
+        <Link to="/debts" className="home-card lg-card kpi" aria-label={`Owed on cards ${crc(owed)}`}>
           <div className="kpi-top"><span className="kpi-label">Owed on cards</span><span className="kpi-meta">{nextCard ? (nextCard.daysToDue === 0 ? 'due today' : `next due in ${nextCard.daysToDue} days`) : 'nothing due'}</span></div>
           <div className="kpi-body">
             <div className="kpi-main">
@@ -224,7 +223,7 @@ export default function Dashboard() {
       </div>
 
       <div className="home-row main-row">
-        <section className="home-card span-8" aria-label="Cash flow">
+        <section className="home-card lg-card span-8" aria-label="Cash flow">
           <div className="head">
             <h2>Cash flow</h2>
             <div className="h-legend"><span><i style={{ background: cIn }} />Money in</span><span><i style={{ background: cOut }} />Money out</span>{flowMode === 'weekly' && fcRows.length > 0 && <span><i className="fc" />Forecast</span>}</div>
@@ -236,28 +235,30 @@ export default function Dashboard() {
             <ResponsiveContainer>
               <BarChart data={flow} margin={{ top: 18, right: 4, left: 0, bottom: 0 }} barGap={4} barCategoryGap="26%">
                 <defs>
+                  <linearGradient id="fade-in" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={cIn} /><stop offset="1" stopColor={cIn} stopOpacity=".55" /></linearGradient>
+                  <linearGradient id="fade-out" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={cOut} /><stop offset="1" stopColor={cOut} stopOpacity=".6" /></linearGradient>
                   <pattern id="hatch-in" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill={cIn} opacity=".18" /><line x1="0" y1="0" x2="0" y2="6" stroke={cIn} strokeWidth="2" opacity=".5" /></pattern>
                   <pattern id="hatch-out" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill={cOut} opacity=".2" /><line x1="0" y1="0" x2="0" y2="6" stroke={cOut} strokeWidth="2" opacity=".6" /></pattern>
                 </defs>
                 <CartesianGrid vertical={false} stroke={grid} strokeDasharray="3 4" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 11 }} interval={0} />
                 <YAxis tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 11 }} width={48} tickFormatter={(v: number) => shortMoney(v)} />
-                {fcRows.length > 0 && <ReferenceArea ifOverflow="visible" x1={fcRows[0]!.label} x2={fcRows.at(-1)!.label} fill="color-mix(in srgb, var(--tile) 6%, transparent)" stroke="color-mix(in srgb, var(--tile) 40%, transparent)" strokeDasharray="4 4" label={{ value: 'FORECAST', position: 'insideTopRight', fill: 'var(--tile)', fontSize: 10, fontWeight: 700 }} />}
+                {fcRows.length > 0 && <ReferenceArea ifOverflow="visible" x1={fcRows[0]!.label} x2={fcRows.at(-1)!.label} fill="color-mix(in srgb, var(--money-in) 4%, transparent)" stroke="color-mix(in srgb, var(--money-in) 22%, transparent)" strokeDasharray="2 5" label={{ value: 'FORECAST', position: 'insideTopRight', fill: 'var(--text-dim)', fontSize: 10, fontWeight: 700 }} />}
                 <Tooltip formatter={(v: number, n: string) => [crc(v), n]} labelFormatter={(_, p) => (p?.[0]?.payload as FlowRow | undefined)?.title ?? ''} contentStyle={{ background: 'var(--bg-raised)', border: '1px solid var(--glass-stroke)', borderRadius: 12, fontSize: 12 }} cursor={{ fill: 'rgb(var(--shadow-rgb) / .04)' }} />
-                <Bar dataKey="in" name="Money in" radius={[6, 6, 6, 6]} maxBarSize={18}>{flow.map((r) => <Cell key={r.label} fill={r.fc ? 'url(#hatch-in)' : cIn} stroke={r.fc ? cIn : undefined} strokeDasharray={r.fc ? '3 3' : undefined} />)}</Bar>
-                <Bar dataKey="out" name="Money out" radius={[6, 6, 6, 6]} maxBarSize={18}>{flow.map((r) => <Cell key={r.label} fill={r.fc ? 'url(#hatch-out)' : cOut} stroke={r.fc ? cOut : undefined} strokeDasharray={r.fc ? '3 3' : undefined} />)}</Bar>
+                <Bar dataKey="in" name="Money in" radius={[6, 6, 6, 6]} maxBarSize={18}>{flow.map((r) => <Cell key={r.label} fill={r.fc ? 'url(#hatch-in)' : 'url(#fade-in)'} stroke={r.fc ? cIn : undefined} strokeDasharray={r.fc ? '3 3' : undefined} />)}</Bar>
+                <Bar dataKey="out" name="Money out" radius={[6, 6, 6, 6]} maxBarSize={18}>{flow.map((r) => <Cell key={r.label} fill={r.fc ? 'url(#hatch-out)' : 'url(#fade-out)'} stroke={r.fc ? cOut : undefined} strokeDasharray={r.fc ? '3 3' : undefined} />)}</Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
           {biggestFc && biggestFc.out > 0 && <p className="small muted" style={{ margin: 0 }}>Busiest week ahead: <b>{biggestFc.title.replace(' (forecast)', '')}</b>, about {crc(biggestFc.out)} going out (bills plus your usual day-to-day spending).</p>}
         </section>
 
-        <section className="home-card span-4" aria-label="Needs attention">
+        <section className="home-card lg-card span-4" aria-label="Needs attention">
           <div className="head"><h2>Needs attention {attnCount > 0 && <span className="h-count">{attnCount}</span>}</h2><Link to="/coach">View all</Link></div>
           {attn.length === 0 && !nextStep ? <p className="muted small" style={{ margin: 0 }}>Nothing needs you right now.</p> : (
             <ul className="attn">
-              {nextStep && <li><span className="ico info"><ListChecks size={16} aria-hidden /></span><span><b>{nextStep.title}</b><small>{nextStep.why}</small></span><Link className="btn btn-sm btn-ink" to={nextStep.to}>Set up</Link></li>}
-              {attn.map((i, k) => {
+              {nextStep && <li><span className="ico info"><ListChecks size={16} aria-hidden /></span><span><b>{nextStep.title}</b><small>{nextStep.why}</small></span><Link className="btn btn-sm btn-primary" to={nextStep.to}>Set up</Link></li>}
+              {attn.map((i) => {
                 const ic = ICON[i.severity];
                 const p = (i.action?.payload ?? {}) as Record<string, unknown>;
                 // Cards whose button does something (add a bill, confirm it, raise a plan) are worked on in the Coach, not on a bare page.
@@ -268,7 +269,7 @@ export default function Dashboard() {
                   <li key={i.dedupeKey}>
                     <span className={`ico ${ic.tone}`}><ic.Icon size={16} aria-hidden /></span>
                     <span><b title={i.title}>{i.title}</b><small title={i.body}>{i.body}</small></span>
-                    <GlassBtn className={`btn btn-sm ${k === 0 && !nextStep ? 'btn-ink' : ''}`} onClick={() => nav(to)}>{label.length > 16 ? 'Review' : label}</GlassBtn>
+                    <GlassBtn className="btn btn-sm btn-quiet" onClick={() => nav(to)}>{label.length > 16 ? 'Review' : label}</GlassBtn>
                   </li>
                 );
               })}
@@ -278,7 +279,7 @@ export default function Dashboard() {
       </div>
 
       <div className="home-row five-row">
-        <section className="home-card span-4" aria-label="Upcoming bills">
+        <section className="home-card lg-card span-4" aria-label="Upcoming bills">
           <div className="head"><h2>Upcoming bills <span className="small muted" style={{ fontWeight: 500 }}>{crc(billsTotal)} · 14 days</span></h2><Link to="/calendar">View all</Link></div>
           {bills.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing due in the next two weeks.</p> : (
             <table className="h-bills">
@@ -301,7 +302,7 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="home-card span-4" aria-label="Spending by category">
+        <section className="home-card lg-card span-4" aria-label="Spending by category">
           <div className="head"><h2>Spend by category</h2><span className="small muted">{MN[month - 1]}</span></div>
           <div className="spend-total"><b>{crc(spendTotal)}</b>{spendBudget > 0 && <span className={`h-tag ${spendTotal <= spendBudget ? 'good' : 'bad'}`}>{crc(Math.abs(spendBudget - spendTotal))} {spendTotal <= spendBudget ? 'under budget' : 'over budget'}</span>}</div>
           {spendTotal > 0 && (
@@ -341,6 +342,22 @@ const SOURCE: Record<'recurring' | 'tasa_cero' | 'debt' | 'card' | 'self_loan', 
   self_loan: { Icon: PiggyBank, label: 'Pay yourself back', status: 'Planned' },
 };
 
+/** Over 999% the ring says ">999%" (the exact number is on hover). */
+const pctText = (v: number) => (v * 100 > 999 ? '>999%' : `${Math.round(v * 100)}%`);
+
+/** ‹ This month › as one small piece of floating glass (the kit's bar preset). */
+function MonthPill({ label, isNow, onPrev, onNow, onNext }: { label: string; isNow: boolean; onPrev: () => void; onNow: () => void; onNext: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useGlass(ref, GLASS.bar);
+  return (
+    <div ref={ref} className="month-pill" role="group" aria-label="Month">
+      <button type="button" aria-label="Previous month" onClick={onPrev}><ChevronLeft size={16} aria-hidden /></button>
+      <button type="button" className="month-now" aria-pressed={isNow} onClick={onNow}>{label}</button>
+      <button type="button" aria-label="Next month" disabled={isNow} onClick={onNext}><ChevronRight size={16} aria-hidden /></button>
+    </div>
+  );
+}
+
 /** A half-circle gauge (0..1) with the score's parts as small numbers under it. */
 function Gauge({ value, parts }: { value: number; parts: { label: string; score: number; max: number }[] }) {
   const v = Math.max(0, Math.min(1, value));
@@ -364,7 +381,8 @@ function Ring({ value, label }: { value: number; label: string }) {
     <svg className="kpi-ring" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label={label}>
       <circle cx="24" cy="24" r={r} fill="none" stroke="rgb(var(--shadow-rgb) / .1)" strokeWidth="6" />
       <circle cx="24" cy="24" r={r} fill="none" stroke={value > 1 ? 'var(--expense)' : value > 0.9 ? 'var(--debt)' : 'var(--income)'} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${v * C} ${C}`} transform="rotate(-90 24 24)" />
-      <text x="24" y="27.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="currentColor">{Math.round(value * 100)}%</text>
+      <text x="24" y="27.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="currentColor">{pctText(value)}</text>
+      <title>{`${Math.round(value * 100)}%`}</title>
     </svg>
   );
 }
@@ -377,8 +395,8 @@ function Spark({ values }: { values: number[] }) {
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
   return (
     <svg className="kpi-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
-      <path d={`${line} L${W} ${H} L0 ${H} Z`} fill="color-mix(in srgb, var(--income) 14%, transparent)" />
-      <path d={line} fill="none" stroke="var(--income)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+      <path d={`${line} L${W} ${H} L0 ${H} Z`} fill="color-mix(in srgb, var(--money-in) 14%, transparent)" />
+      <path d={line} fill="none" stroke="var(--money-in)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

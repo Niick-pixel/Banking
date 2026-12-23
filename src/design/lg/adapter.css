@@ -68,3 +68,138 @@
 /* Glass appears by moving and bending, never by fading its own opacity (rule 6): the toast slides up only. */
 .toast.lg { animation-name: ns-toast-lg; }
 @keyframes ns-toast-lg { from { transform: translate(-50%, 24px) scale(.96); } to { transform: translate(-50%, 0); } }
+
+/* ═══ v0.55 Glass polish (NORTHSTAR_GLASS_PROMPT): three levels ═══
+   1. Clear glass floats on top (the kit's glass(): the top bar's pieces, the month pill, + Add).
+   2. Card glass holds content (.lg-card, glass-cards.css): colour flows through, no bending.
+   3. A box inside a card is a shallow dip in the same glass (.lg-inset), never a second card.
+   Cards never sit in cards, and glass() is never used on a card. */
+
+/* Money has a meaning: in is night blue, out is warm gold (from the star in the logo). Category steps run
+   from night blue to gold. Crimson only means over budget, green only means good. */
+:root[data-backdrop="glass"] {
+  --money-in: #1f3a86; --money-out: #a8731a;
+  --cat-1: #1f3a86; --cat-2: #4a64aa; --cat-3: #8a8aa6; --cat-4: #b8873a; --cat-5: #d9bb7c;
+}
+:root[data-backdrop="glass"][data-theme="dark"] {
+  --money-in: #9dbaff; --money-out: #e8b85a;
+  --cat-1: #9dbaff; --cat-2: #7593dc; --cat-3: #9a97b4; --cat-4: #d6a54e; --cat-5: #f1d494;
+}
+
+/* Gold as text (small trend labels): a deeper gold so it reads at 4.5:1 on the card glass. */
+:root[data-backdrop="glass"] { --money-out-text: #85570c; }
+:root[data-backdrop="glass"][data-theme="dark"] { --money-out-text: #f0c46c; }
+/* "More spending than last month" is money going out, not over budget: gold, not crimson. */
+.lg-card .kpi-trend.down { color: var(--money-out-text); }
+.lg-card .kpi-split-nums .used { color: var(--money-out-text) !important; }
+
+/* Tags and counts on card glass use the kit's card colours (deeper in light, lighter in dark): ≥ 4.5:1 measured. */
+.lg-card .h-tag.good { color: var(--card-up); } .lg-card .h-tag.bad, .lg-card .h-count { color: var(--card-down); } .lg-card .h-tag.warn { color: var(--card-warn); }
+/* Chart axes and the date line over the wallpaper: the kit's soft ink, not the theme's faint grey. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) { --chart-axis: var(--card-soft); }
+:root[data-backdrop="glass"] .home-head .when { color: var(--text-dim); }
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-theme="dark"]) .home-head :is(.when, .home-line) { color: var(--card-soft); }
+
+/* Text on card glass: the theme's greys move to the kit's firmer soft ink, so the smallest labels read. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) .lg-card { --text: var(--card-ink); --text-dim: var(--card-soft); --text-2: var(--card-soft); --text-3: var(--card-soft); --text-faint: color-mix(in srgb, var(--card-soft) 90%, transparent); --glass-stroke: var(--card-line); color: var(--text); }
+.lg-card a.kpi:hover, a.lg-card:hover { border-color: transparent; }
+a.lg-card { transition: transform calc(.2s * var(--motion, 1)) var(--ease-out); }
+a.lg-card:hover { transform: translateY(-1px); }
+/* Tracks and the empty part of bars are the card's own track, not solid grey. */
+.lg-card :is(.h-pace-bar, .h-debt-bar, .h-mini) { background: var(--card-track); }
+.lg-card .kpi-split-bar .used, .lg-card .kpi-split-nums .used { background: var(--money-out); }
+.lg-card .kpi-split-nums .used { background: none; color: var(--money-out); }
+.lg-card .kpi-split-bar .free { background: var(--card-track); }
+.lg-card .kpi-split-nums .free { color: var(--text-dim); }
+.lg-card .h-pace-bar > span:not(.over), .lg-card .h-debt-bar .paid { background: var(--money-in); }
+.lg-card .h-debt-bar .saved { background: color-mix(in srgb, var(--money-in) 40%, transparent); }
+/* Row icons are small dips in the glass. */
+.lg-card :is(.attn .ico, .h-bills .b-ico) { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4), inset 0 1px 3px rgb(20 30 60 / .1); }
+.lg-card :is(.attn .ico.info, .h-bills .b-ico) { background: var(--card-inset); }
+:root[data-theme="dark"] .lg-card :is(.attn .ico, .h-bills .b-ico) { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+/* Insets keep the app's row layout; the kit gives the dip. */
+.lg-card .h-funds > .lg-inset { padding: 9px 12px; }
+.lg-card .h-debt.lg-inset { padding: 10px 12px; }
+.lg-card .h-debt.lg-inset:hover { background: linear-gradient(rgb(255 255 255 / .12), rgb(255 255 255 / .12)), var(--card-inset); }
+/* Three funds: the third takes the whole row instead of leaving a hole. */
+.five-row .h-funds > :nth-child(3):last-child { grid-column: 1 / -1; }
+
+/* Card glass needs the glass background: with Background → Plain, Reduce transparency (the app's) or more
+   contrast the cards go back to the theme's solid card. */
+:root:is([data-backdrop="plain"], [data-transparency="reduced"]) .lg-card {
+  background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 1px solid var(--glass-stroke); box-shadow: var(--shadow-card); color: var(--text);
+}
+:root:is([data-backdrop="plain"], [data-transparency="reduced"]) .lg-card::before { display: none; }
+:root:is([data-backdrop="plain"], [data-transparency="reduced"]) .lg-inset { background: rgb(var(--shadow-rgb) / .035); box-shadow: none; }
+
+/* ── The month pill: ‹ This month › as one floating glass piece. ── */
+.month-pill { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--glass-stroke); background: var(--bg-raised); }
+.month-pill.lg { border-color: transparent; }
+.month-pill button { height: 30px; min-width: 30px; padding: 0 8px; display: inline-grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--text); font: 650 12.5px var(--font-sans); cursor: pointer; }
+.month-pill .month-now { padding: 0 14px; }
+.month-pill button:hover:not(:disabled) { background: rgb(var(--shadow-rgb) / .07); }
+.month-pill button:disabled { opacity: .35; cursor: default; }
+/* A quiet button: no fill until pointed at. */
+.btn.btn-quiet { background: transparent !important; border-color: transparent !important; box-shadow: none !important; color: var(--text); }
+.btn.btn-quiet:hover:not(:disabled) { background: rgb(var(--shadow-rgb) / .07) !important; }
+.lg-card .btn.btn-quiet { background: var(--card-inset) !important; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35) !important; }
+:root[data-theme="dark"] .lg-card .btn.btn-quiet { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1) !important; }
+
+/* + Add, the one tinted glass button: deep night blue instead of grey-black. */
+:root[data-backdrop="glass"] .topnav .lg-tint.lg { --tint: #15275a; }
+:root[data-backdrop="glass"] .topnav .lg-tint.lg.lg[data-on] { color: #fff; }
+
+/* The Today edge tab and the three round corner buttons: the card material. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.corner-btn, .today-tab) {
+  background: var(--card-fill); -webkit-backdrop-filter: var(--card-light); backdrop-filter: var(--card-light);
+  border-color: transparent; color: var(--card-soft);
+  box-shadow: 0 6px 16px rgb(20 30 60 / .12), inset 0 0 0 .5px rgb(20 30 60 / .1), inset 0 1px 2px rgb(255 255 255 / .85);
+}
+:root[data-backdrop="glass"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.corner-btn, .today-tab) { box-shadow: 0 8px 20px rgb(0 0 0 / .3), inset 0 1px 1px rgb(255 255 255 / .2); }
+:root[data-backdrop="glass"] :is(.corner-btn, .today-tab):is(:hover, .active, [aria-expanded="true"]) { color: var(--card-ink); }
+
+/* ── Home: words breathe, numbers line up, lists show whole rows ── */
+.home-v2 { font-variant-numeric: tabular-nums; word-spacing: .04em; }
+.home-v2 .home-head h1 { letter-spacing: -0.012em; word-spacing: .08em; }
+.home-v2 :is(.kpi-val, .spend-total b, .h-funds b) { letter-spacing: -0.01em; }
+.home-v2 :is(.kpi-trend, .kpi-meta, .kpi-sub, .home-line, .small) { letter-spacing: 0; }
+.home-v2 :is(.h-bills td:nth-child(2), .h-recent .d) { white-space: nowrap; }
+/* Lists show as many whole rows as fit; a row that doesn't fit wraps to a hidden column instead of being cut. */
+@media (min-width: 1000px) and (min-height: 720px) {
+  .home.home-v2 .home-card :is(.h-cats, .h-watchlist, .h-recent, .attn) {
+    -webkit-mask-image: none; mask-image: none;
+    display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; overflow: hidden; flex: 1 1 0; min-height: 0;
+  }
+  .home.home-v2 .home-card :is(.h-cats, .h-watchlist, .h-recent, .attn) > li { width: 100%; flex: none; }
+  .home.home-v2 .home-card .h-wide-body { flex: 1 1 0; min-height: 0; }
+  .home.home-v2 .home-card .h-debts { display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; gap: 8px; overflow: hidden; flex: 1 1 0; min-height: 0; }
+  .home.home-v2 .home-card .h-debts > * { width: 100%; flex: none; box-sizing: border-box; }
+  /* The last row ends above the window's edge, so its rims show. */
+  .page-scroll > .home.home-v2 { padding-bottom: 16px; box-sizing: border-box; }
+}
+/* "Set up": a plain fill in the app's night blue, no glass. */
+:root[data-backdrop="glass"] .lg-card .attn .btn-primary { background: var(--money-in); color: #fff; border-color: transparent; box-shadow: none; }
+:root[data-backdrop="glass"][data-theme="dark"] .lg-card .attn .btn-primary { color: #0b1430; }
+
+/* Card glass without a live filter (speed, measured): the kit blurs what is behind each card on every repaint of the
+   card, and a pointer sweep over Home went from 17 ms to 83–133 ms frames (blur 24 px no better). Behind the cards
+   there is only the still wallpaper, so the blur is done once, ahead of time: a small copy of the wallpaper with the
+   kit's own card filter baked in (blur 38, saturation, contrast, brightness), pinned to the window like the wallpaper
+   itself. Same colour flowing through each card, no filter at run time. Other wallpapers get a calm, denser fill. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.lg-card, .corner-btn, .today-tab) {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: var(--card-fill), linear-gradient(color-mix(in srgb, var(--solid-surface) 74%, transparent), color-mix(in srgb, var(--solid-surface) 74%, transparent));
+}
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(.lg-card, .corner-btn, .today-tab) {
+  background: var(--card-fill), url("../wallpapers/northstar-light-card.jpg") center / cover no-repeat fixed;
+}
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.lg-card, .corner-btn, .today-tab) {
+  background: var(--card-fill), url("../wallpapers/northstar-dark-card.jpg") center / cover no-repeat fixed;
+}
+@media (prefers-reduced-transparency: reduce) { :root :is(.lg-card, .corner-btn, .today-tab) { background: var(--bg-raised) !important; } }
+@media (prefers-contrast: more) { :root .lg-card { background: var(--bg-raised) !important; } }
+/* The greeting and its lines sit right on the wallpaper: a soft halo keeps them readable where they cross the
+   bright fold (measured 1.6:1 for the last letters in dark without it). */
+:root[data-backdrop="glass"][data-wall="northstar"] .home-head :is(.when, h1, .home-line) { text-shadow: 0 0 12px rgb(255 255 255 / .7), 0 0 2px rgb(255 255 255 / .6); }
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"] .home-head :is(.when, h1, .home-line) { text-shadow: 0 0 12px rgb(4 10 30 / .85), 0 0 2px rgb(4 10 30 / .8); }
