@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { reducedMotion, SPRING } from '../design/motion';
 import { GlassBtn } from '../design/liquid';
+import { GLASS, useGlass } from '../design/lg/useGlass';
 
 /**
  * A dialog window. Fixed width (narrow 560 / wide 960), a header line (title, a faint step
@@ -35,6 +36,8 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const rm = reducedMotion();
+  // The dialog is glass (kit): it forms by bending light, so it doesn't also fade in.
+  useGlass(ref, GLASS.dialog, { on: open, appear: true });
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -43,7 +46,7 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
           <motion.div
             ref={ref} role="dialog" aria-modal="true" aria-label={title}
             className={`panel sheet ${wide || xl ? 'sheet-wide' : ''} ${xl ? 'sheet-xl' : ''}`}
-            initial={rm ? { opacity: 0 } : { y: 28, scale: 0.96, opacity: 0 }}
+            initial={rm ? { opacity: 0 } : { y: 28, scale: 0.96 }}
             animate={{ y: 0, scale: 1, opacity: 1, transition: rm ? { duration: 0.1 } : SPRING.soft }}
             exit={rm ? { opacity: 0 } : { y: 16, scale: 0.97, opacity: 0, transition: { duration: 0.18 } }}
           >

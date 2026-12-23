@@ -1,0 +1,70 @@
+// The bridge between React and the liquid glass kit (glass.js / glass.css, kept as delivered).
+//
+// - glass() on mount, destroy() on unmount: nothing is left behind (no stray <filter>).
+// - The map is built one frame after mount, so opening a dialog paints first and doesn't stutter
+//   (a dialog-sized map takes ~70 ms to bake the first time; the same size again is free).
+// - The app's own settings win over the kit's Windows-only checks:
+//     Reduce transparency → no glass at all (the app's solid surfaces stay);
+//     Animations off      → no appear() bend.
+// - Light or dark text follows the app's theme (data-on), since the kit's default is white text.
+import { useEffect, type RefObject } from 'react';
+import type { GlassHandle, GlassOptions } from './glass.js';
+
+// The kit reads the browser (CSS.supports, navigator) as soon as it loads, so it's loaded only when the
+// first glass appears, in the browser: never in tests or anything else that imports a component.
+type Kit = typeof import('./glass.js');
+let kit: Kit | null = null;
+let loading: Promise<Kit> | null = null;
+const loadKit = () => (loading ??= import('./glass.js').then((k) => (kit = k)));
+
+export const GLASS = {
+  /** Bars, pills and buttons. */
+  bar: { depth: 14, bezel: 16, blur: 6 } satisfies GlassOptions,
+  /** Dialogs and menus: bigger glass is thicker. */
+  dialog: { depth: 34, bezel: 38, blur: 14 } satisfies GlassOptions,
+};
+
+const root = () => document.documentElement;
+// No glass when the app's Background is Plain, or transparency is reduced (the app's setting or Windows').
+const transparencyReduced = () => root().getAttribute('data-backdrop') !== 'glass' || root().getAttribute('data-transparency') === 'reduced' || matchMedia('(prefers-reduced-transparency: reduce)').matches;
+const motionOff = () => root().getAttribute('data-motion') === 'off';
+const tone = () => (root().getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+
+let lit = false;
+/** One light for the whole window (call once). */
+export function useGlassLight() {
+  useEffect(() => { if (!lit) { lit = true; void loadKit().then((k) => k.light()); } }, []);
+}
+
+/** Turn the element in `ref` into glass while `on` is true. `appear`: bend into view when it mounts.
+ *  It follows the app's settings live: Background or Reduce transparency switched in Settings takes
+ *  the glass off (or puts it back) at once, and the text follows the theme. */
+export function useGlass(ref: RefObject<HTMLElement | null>, opts: GlassOptions, { on = true, appear = false }: { on?: boolean; appear?: boolean } = {}) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el) return;
+    let g: GlassHandle | null = null;
+    let frame = 0;
+    let alive = true;
+    const off = () => { cancelAnimationFrame(frame); frame = 0; g?.destroy(); g = null; el.classList.remove('lg', 'lg-frost'); delete el.dataset.on; };
+    const sync = (first: boolean) => {
+      if (transparencyReduced()) { off(); return; }
+      el.dataset.on = tone();
+      if (g || frame) return;
+      const make = () => {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (!alive || g || transparencyReduced()) return;
+          g = kit!.glass(el, opts);
+          if (first && appear && !motionOff()) g.appear();
+        });
+      };
+      if (kit) make(); else { frame = -1; void loadKit().then(() => { frame = 0; if (alive) make(); }); }
+    };
+    sync(true);
+    const mo = new MutationObserver(() => sync(false));
+    mo.observe(root(), { attributes: true, attributeFilter: ['data-theme', 'data-transparency', 'data-backdrop'] });
+    return () => { alive = false; mo.disconnect(); off(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ref, on]);
+}

@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy, type ComponentType, type LazyExoticComponent, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
+import './design/lg/glass.css'; // the liquid glass kit, first: the app's own shapes and spacing win over its defaults
 import './design/tokens.css';
 import './app/shell.css';
 import './design/themes.css';
@@ -9,6 +10,7 @@ import './design/studio.css';
 import './design/animations.css';
 import './design/glass.css';
 import './design/phone.css';
+import './design/lg/adapter.css'; // last: where the kit's glass replaces the app's old glass
 import { ThemeProvider } from './app/theme';
 import { viewTransition } from './design/motion';
 import Shell from './app/Shell';

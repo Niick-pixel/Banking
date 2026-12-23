@@ -17,7 +17,8 @@ const KINDS: [string, number][] = [
   ['.sheet', 26],
 ];
 const SURF = KINDS.map(([q]) => q).join(', ');
-const SKIP = '.sidebar, .tabbar, .sheet-body, .toast, .btn-ghost, .section-tab.active';
+// .lg: the liquid glass kit draws it now. The pilot screen (Activity) has kit glass on top and calm content below.
+const SKIP = '.sidebar, .tabbar, .sheet-body, .toast, .btn-ghost, .section-tab.active, .lg, main[data-section="activity"]';
 const NS = 'http://www.w3.org/2000/svg';
 const Q = 0.25; // the map is baked at a quarter of the size; the filter stretches it smoothly
 type Kind = 'rim' | 'lens';

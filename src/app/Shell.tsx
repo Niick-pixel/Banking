@@ -29,6 +29,7 @@ import { FxCalc } from './FxCalc';
 import { SPRING, reducedMotion } from '../design/motion';
 import { readPersisted, writePersisted, usePersisted } from './persist';
 import { GlassBackdrop, GlassBtn, GlassPill, useBackdrop } from '../design/liquid';
+import { GLASS, useGlass, useGlassLight } from '../design/lg/useGlass';
 import { useGlassFx } from '../design/glassFx';
 
 /** Page content fades and rises in; the old page fades out first. */
@@ -56,10 +57,13 @@ function AnimatedOutlet() {
 function SectionTabs() {
   const loc = useLocation();
   const s = sectionFor(loc.pathname);
-  if (!s || s.pages.length < 2) return null;
+  const bar = useRef<HTMLElement>(null);
+  const shown = !!s && s.pages.length >= 2;
+  useGlass(bar, GLASS.bar, { on: shown }); // one glass for the row; the selection inside stays its travelling pill
+  if (!s || !shown) return null;
   const here = canonicalPath(loc.pathname);
   return (
-    <nav className="section-tabs lens-row" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
+    <nav ref={bar} className="section-tabs lens-row" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
       {s.pages.map((p) => {
         const active = here === p.to;
         return (
@@ -156,13 +160,23 @@ export default function Shell() {
 
   const glass = useBackdrop();
   useGlassFx(glass);
+  // Liquid glass (kit): only the controls that float above the content.
+  useGlassLight();
+  const searchRef = useRef<HTMLButtonElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  useGlass(searchRef, GLASS.bar, { on: glass });
+  useGlass(toolsRef, GLASS.bar, { on: glass });
+  useGlass(addRef, GLASS.bar, { on: glass });
   const [layout, setLayout] = usePersisted<'sidebar' | 'top'>('pref.layout', 'sidebar');
   useEffect(() => { const on = (e: Event) => setLayout((e as CustomEvent<'sidebar' | 'top'>).detail); window.addEventListener('northstar:layout', on); return () => window.removeEventListener('northstar:layout', on); }, [setLayout]);
   const tools = (
     <div className="topbar-tools">
-      <Link to="/coach" className="btn ask-coach"><Sparkles size={15} aria-hidden /> Ask Coach</Link>
-      <FxCalc /><NotificationBell />
-      <GlassBtn className="btn btn-ink" aria-label="Add a movement (shortcut N)" data-tour="fab" onClick={() => qa.open()}><Plus size={16} strokeWidth={2.4} aria-hidden /> Add</GlassBtn>
+      <div ref={toolsRef} className="lg-capsule">
+        <Link to="/coach" className="btn ask-coach"><Sparkles size={15} aria-hidden /> Ask Coach</Link>
+        <FxCalc /><NotificationBell />
+      </div>
+      <GlassBtn ref={addRef} className="btn btn-ink lg-tint" aria-label="Add a movement (shortcut N)" data-tour="fab" onClick={() => qa.open()}><Plus size={16} strokeWidth={2.4} aria-hidden /> Add</GlassBtn>
     </div>
   );
 
@@ -205,7 +219,7 @@ export default function Shell() {
             </Link>
           </div>
         </nav>}
-        <main id="main" className="content">
+        <main id="main" className="content" data-section={current?.id ?? ''}>
           {isTauri() && !engine && !dismissed && (
             <div className="glass glass-strong" style={{ padding: 18, marginBottom: 18, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 240 }}><b>Where should Northstar Economy keep your data?</b><div className="small muted">Pick a folder in OneDrive so it's backed up and shared between your PCs.</div></div>
@@ -230,7 +244,7 @@ export default function Shell() {
           )}
           <UpdateBanner update={update} />
           <div className="topbar">
-            <button className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
+            <button ref={searchRef} className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
               <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
             </button>
             <SectionTabs />

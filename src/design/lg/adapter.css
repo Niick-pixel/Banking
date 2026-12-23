@@ -1,0 +1,53 @@
+/* ═══ Liquid glass kit ↔ Northstar ═══
+   The kit (glass.css + glass.js, kept as delivered) draws glass; this file fits it into the app:
+   - glass is only for what floats above the content: the top bar's pieces, + Add, dialogs (useGlass.ts);
+   - where kit glass replaces the app's old CSS glass, the old fill, border and blur stop;
+   - content (cards, lists, the sidebar) becomes a calm surface: translucent colour, soft edge, no blur, no bending.
+   Loaded last. The pilot screen is Activity (main[data-section="activity"]); the rest keep the old look until approved. */
+
+/* ── Kit glass keeps the kit's fill; text keeps the app's own colours (the kit's default is white). ── */
+:root[data-backdrop="glass"] .lg.lg { background: var(--lg-fill); border-color: transparent; }
+.lg.lg[data-on]:not(.lg-tint) { color: var(--text); }
+/* The main action: the app's ink tints the glass, its text stays the ink's own text colour. */
+.lg-tint.lg { --tint: var(--ink); }
+.lg-tint.lg.lg[data-on] { color: var(--on-ink); }
+/* The kit's light/dark fills (.lg[data-on]) would otherwise replace the tint: keep the tint. */
+.lg-tint.lg.lg[data-on] { --lg-fill: color-mix(in srgb, var(--tint) 82%, transparent); }
+/* Increased contrast: the kit makes glass solid black; its text must then be white, whatever the theme. */
+@media (prefers-contrast: more) { .lg.lg.lg[data-on] { color: #fff; } }
+
+/* ── Top bar ── */
+/* Ask Coach, $⇄₡ and the bell share one glass capsule: three pieces of glass become one. */
+.lg-capsule { display: flex; align-items: center; gap: 2px; }
+.lg-capsule.lg { padding: 3px; border-radius: 999px; }
+.lg-capsule.lg :is(.btn, .bell) {
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+.lg-capsule.lg :is(.btn, .bell):hover { background: rgb(var(--shadow-rgb) / .06) !important; }
+/* The section tabs: the row is the glass, each tab is clear; the selected one keeps its travelling pill. */
+.section-tabs.lg .section-tab { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ── Dialogs: the glass is the sheet; nothing inside it is glass again (plain translucent fills only). ── */
+/* A dialog is full of amounts and fields to read, so its glass is denser than a bar's (readability first):
+   the bend still shows at the rim, the middle stays quiet behind the text. */
+.sheet.lg.lg[data-on="light"] { --lg-fill: rgb(255 255 255 / .74); }
+.sheet.lg.lg[data-on="dark"] { --lg-fill: rgb(24 26 34 / .86); } /* .76 measured 3.6:1 on chips with white behind: too thin */
+.sheet.lg :is(.glass, .group, .chipgroup-tray, .btn, .input, input, select, textarea) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ── Calm surfaces (pilot: Activity) ── */
+:root[data-backdrop="glass"] {
+  --calm-fill: color-mix(in srgb, var(--solid-surface) 80%, transparent);
+  --calm-edge: rgb(var(--shadow-rgb) / .08);
+}
+:root[data-backdrop="glass"] main[data-section="activity"] :is(.glass, .home-card, .panel):not(.lg):not(:is(.glass, .home-card, .panel) *),
+:root[data-backdrop="glass"] .shell:has(main[data-section="activity"]) .sidebar {
+  background: var(--calm-fill);
+  border: 1px solid var(--calm-edge);
+  box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / .05);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+/* Buttons and fields inside content are calm too: no blur behind them. */
+:root[data-backdrop="glass"] main[data-section="activity"] :is(.glass, .home-card, .panel):not(.lg) :is(.btn, .input, input, select, .chipgroup-tray) {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
