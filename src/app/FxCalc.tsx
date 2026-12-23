@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { GLASS, useGlass } from '../design/lg/useGlass';
+
 import { ArrowDownUp, RefreshCw } from 'lucide-react';
 import { rateForDay } from './fx';
 import { usePersisted } from './persist';
@@ -44,6 +46,8 @@ export function FxCalc() {
   };
   // A fresh rate once a day, the first time you open it.
   useEffect(() => { if (open && s.rateDay !== today && !s.rateNote.startsWith('typed')) void fetchRate(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A menu floats above the page: kit glass that forms by bending light (lg/useGlass.ts).
+  useGlass(panel, GLASS.dialog, { on: open, appear: true });
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus(); } };
@@ -64,7 +68,7 @@ export function FxCalc() {
           {open && rect && (
             <motion.div ref={panel} role="dialog" aria-label="Dollar to colón calculator" className="glass glass-strong bell-panel fx-panel"
               style={{ top: rect.bottom + 10, right: Math.max(12, window.innerWidth - rect.right) }}
-              initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: { duration: dur(0.22) } }} exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
+              initial={{ y: -6 }} animate={{ y: 0, transition: { duration: dur(0.22) } }} exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
               <div className="bell-head"><b>Dollars ⇄ colones</b></div>
               <div style={{ display: 'grid', gap: 10, padding: 16 }}>
                 <div className="field"><label htmlFor="fx-usd">Dollars</label>

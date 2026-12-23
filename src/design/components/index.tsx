@@ -9,19 +9,6 @@ export function Aurora() {
   return <div className="aurora" aria-hidden="true"><span /><span /><span /><span /><span /></div>;
 }
 
-/** SVG lens filter for hero glass. Only applied via .glass-lens; looks fine without it. */
-export function GlassDefs() {
-  return (
-    <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
-      <filter id="glass-lens" x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="4" result="noise" />
-        <feGaussianBlur in="noise" stdDeviation="2" result="soft" />
-        <feDisplacementMap in="SourceGraphic" in2="soft" scale="4" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </svg>
-  );
-}
-
 type GlassProps = ComponentPropsWithoutRef<'div'> & { strong?: boolean; pad?: number; lens?: boolean };
 /** A panel. With the Liquid glass background (the default) it is frosted glass via CSS (glass.css). */
 export function Glass({ strong, pad = 24, lens, className = '', style, children, ...rest }: GlassProps) {

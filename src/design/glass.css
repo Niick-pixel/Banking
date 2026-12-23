@@ -1,12 +1,12 @@
-/* ═══════════════════ v0.32 Liquid glass (Settings → Appearance → Background) ═══════════════════
-   The default look. A soft wallpaper sits behind the app; panels, bars, buttons and the selection
-   pills are glass: translucent fill, backdrop blur and saturation, edge refraction (glassFx.ts sets
-   --lg-refract per surface), a lit top rim and a soft shadow. All of it is compositor work, so it
-   costs nothing while the data changes. "Plain" turns every rule here off. */
+/* ═══════════════════ Liquid glass (Settings → Appearance → Background) ═══════════════════
+   The default look. A soft wallpaper sits behind the app. Content (cards, lists, tiles, the sidebar)
+   is a calm surface; only what floats above it is glass, drawn by the liquid glass kit in
+   src/design/lg/ (rules: CLAUDE.md → Glass rules). This file styles the wallpaper, the calm surfaces,
+   the selection pills and the fallbacks used when the kit is off. "Plain" turns every rule here off. */
 
 :root[data-backdrop="glass"] {
-  --lg-fill: rgb(255 255 255 / .46);
-  --lg-fill-2: rgb(255 255 255 / .26);
+  --lgx-fill: rgb(255 255 255 / .46);
+  --lgx-fill-2: rgb(255 255 255 / .26);
   --lg-nested: rgb(255 255 255 / .34);
   --lg-rim: rgb(255 255 255 / .85);
   --lg-rim-soft: rgb(255 255 255 / .42);
@@ -20,8 +20,8 @@
   --lg-bubble-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(255 255 255 / .8), inset 0 -2px 5px rgb(120 120 160 / .08), 0 1px 2px rgb(30 30 60 / .10), 0 8px 20px -8px rgb(30 30 60 / .28);
 }
 :root[data-backdrop="glass"][data-theme="dark"] {
-  --lg-fill: rgb(36 38 48 / .52);
-  --lg-fill-2: rgb(28 30 38 / .36);
+  --lgx-fill: rgb(36 38 48 / .52);
+  --lgx-fill-2: rgb(28 30 38 / .36);
   --lg-nested: rgb(255 255 255 / .05);
   --lg-rim: rgb(255 255 255 / .24);
   --lg-rim-soft: rgb(255 255 255 / .08);
@@ -130,13 +130,20 @@
 :root[data-backdrop="glass"] body { background: var(--bg); }
 .shell { position: relative; z-index: 1; }
 
-/* ── Surfaces: panels, Home cards, popovers ── */
-:root[data-backdrop="glass"] :is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body) *):not(.sidebar):not(.tabbar) {
-  background: linear-gradient(160deg, var(--lg-fill), var(--lg-fill-2));
-  border: 1px solid var(--lg-rim-soft);
-  box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-rim-soft), 0 1px 2px var(--lg-shade), 0 22px 44px -26px var(--lg-shade);
-  -webkit-backdrop-filter: var(--lg-refract, blur(var(--lg-blur))) saturate(var(--lg-sat));
-  backdrop-filter: var(--lg-refract, blur(var(--lg-blur))) saturate(var(--lg-sat));
+/* ── Content surfaces: calm (Liquid glass rules, see CLAUDE.md) ──
+   Cards, lists, tables, tiles and the sidebar hold content, so they are calm surfaces: translucent colour
+   and a soft edge, no blur and no bending. Glass is only for what floats above: the top bar's pieces,
+   + Add, dialogs, menus and popovers (the liquid glass kit, src/design/lg/). */
+:root[data-backdrop="glass"] {
+  --calm-fill: color-mix(in srgb, var(--solid-surface) 80%, transparent);
+  --calm-edge: rgb(var(--shadow-rgb) / .08);
+}
+:root[data-backdrop="glass"] :is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body) *):not(.tabbar):not(.lg),
+:root[data-backdrop="glass"] .sidebar {
+  background: var(--calm-fill);
+  border: 1px solid var(--calm-edge);
+  box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / .05);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 /* Glass inside glass is a flat, lighter part of it (glass never sits on glass). */
 :root[data-backdrop="glass"] :is(.glass, .home-card, .panel) :is(.glass, .group) {
@@ -149,42 +156,32 @@
 
 /* Home tiles: tinted glass in the theme's own ink. */
 :root[data-backdrop="glass"] .h-tile {
-  -webkit-backdrop-filter: var(--lg-refract, blur(18px)) saturate(1.6);
-  backdrop-filter: var(--lg-refract, blur(18px)) saturate(1.6);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 0 0 1px rgb(255 255 255 / .08), 0 22px 40px -22px rgb(var(--shadow-rgb) / .55);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08), 0 1px 2px rgb(var(--shadow-rgb) / .08); /* calm: a tinted surface, no blur */
 }
 :root[data-backdrop="glass"] .h-tile.t1 { background: linear-gradient(150deg, color-mix(in srgb, var(--tile) 92%, transparent), color-mix(in srgb, var(--tile) 80%, transparent)); }
 :root[data-backdrop="glass"] .h-tile.t2 { background: linear-gradient(150deg, color-mix(in srgb, var(--tile) 84%, transparent), color-mix(in srgb, var(--tile) 70%, transparent)); }
 :root[data-backdrop="glass"] .h-tile.t3 { background: linear-gradient(150deg, color-mix(in srgb, var(--tile) 76%, transparent), color-mix(in srgb, var(--tile) 62%, transparent)); }
 
 /* ── Bars ── */
-:root[data-backdrop="glass"] .sidebar {
-  background: linear-gradient(180deg, var(--lg-fill), var(--lg-fill-2));
-  border-right: 1px solid var(--lg-rim-soft);
-  box-shadow: inset -1px 0 0 var(--lg-rim-soft);
-  -webkit-backdrop-filter: blur(30px) saturate(var(--lg-sat)); backdrop-filter: blur(30px) saturate(var(--lg-sat));
-}
 :root[data-backdrop="glass"] .topnav { border-bottom-color: transparent; }
-:root[data-backdrop="glass"] :is(.top-sections, .search-pill, .section-tab) {
-  background: linear-gradient(160deg, var(--lg-fill), var(--lg-fill-2));
+:root[data-backdrop="glass"] :is(.top-sections, .search-pill, .section-tab):not(.lg):not(.lg *) {
+  background: linear-gradient(160deg, var(--lgx-fill), var(--lgx-fill-2));
   border: 1px solid var(--lg-rim-soft);
   box-shadow: inset 0 1px 0 var(--lg-rim), 0 8px 22px -14px var(--lg-shade);
-  -webkit-backdrop-filter: var(--lg-refract, blur(20px)) saturate(var(--lg-sat));
-  backdrop-filter: var(--lg-refract, blur(20px)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(20px) saturate(var(--lg-sat));
+  backdrop-filter: blur(20px) saturate(var(--lg-sat));
 }
 :root[data-backdrop="glass"] .section-tab.active { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* ── Buttons: clear glass, and ink-tinted glass for the main action ── */
-:root[data-backdrop="glass"] .btn:not(.btn-ghost):not(.btn-ink):not(.btn-primary):not(.btn-danger) {
-  background: linear-gradient(170deg, var(--lg-fill), var(--lg-fill-2));
+:root[data-backdrop="glass"] .btn:not(.btn-ghost):not(.btn-ink):not(.btn-primary):not(.btn-danger):not(.lg) {
+  background: linear-gradient(170deg, var(--lgx-fill), var(--lgx-fill-2));
   border-color: var(--lg-rim-soft);
-  box-shadow: inset 0 1px 0 var(--lg-rim), 0 6px 16px -10px var(--lg-shade);
-  -webkit-backdrop-filter: var(--lg-refract, blur(14px)) saturate(var(--lg-sat)); backdrop-filter: var(--lg-refract, blur(14px)) saturate(var(--lg-sat));
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 1px 2px var(--lg-shade); /* calm: no blur behind a button in content */
 }
-:root[data-backdrop="glass"] :is(.btn-ink, .btn-primary) {
+:root[data-backdrop="glass"] :is(.btn-ink, .btn-primary):not(.lg) {
   background: linear-gradient(170deg, color-mix(in srgb, var(--ink) 80%, transparent), color-mix(in srgb, var(--ink) 94%, transparent));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 -1px 0 rgb(0 0 0 / .18), 0 10px 22px -12px rgb(var(--shadow-rgb) / .6);
-  -webkit-backdrop-filter: var(--lg-refract, blur(14px)) saturate(1.6); backdrop-filter: var(--lg-refract, blur(14px)) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 -1px 0 rgb(0 0 0 / .18), 0 6px 14px -10px rgb(var(--shadow-rgb) / .5);
 }
 /* Liquid press: buttons swell a little under the pointer and squeeze when pressed. */
 :root[data-backdrop="glass"] .btn { transition: transform calc(.42s * var(--motion, 1)) cubic-bezier(.34, 1.56, .64, 1), background-color .2s, box-shadow .2s; }
@@ -238,13 +235,13 @@
 
 /* ── Add-a-movement window (v0.34): a pane of liquid glass you can see the page through. ── */
 :root[data-backdrop="glass"] .sheet-scrim { background: rgb(var(--shadow-rgb) / .08); }
-:root[data-backdrop="glass"] .sheet.panel {
+:root[data-backdrop="glass"] .sheet.panel:not(.lg) {
   background: linear-gradient(160deg, rgb(255 255 255 / .5), rgb(255 255 255 / .34));
   border: 1px solid var(--lg-rim-soft);
   box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-rim-soft), 0 40px 90px -30px rgb(var(--shadow-rgb) / .45);
-  -webkit-backdrop-filter: var(--lg-refract, blur(26px)) saturate(1.8); backdrop-filter: var(--lg-refract, blur(26px)) saturate(1.8);
+  -webkit-backdrop-filter: blur(26px) saturate(1.8); backdrop-filter: blur(26px) saturate(1.8);
 }
-:root[data-backdrop="glass"][data-theme="dark"] .sheet.panel { background: linear-gradient(160deg, rgb(40 42 52 / .55), rgb(24 26 32 / .4)); }
+:root[data-backdrop="glass"][data-theme="dark"] .sheet.panel:not(.lg) { background: linear-gradient(160deg, rgb(40 42 52 / .55), rgb(24 26 32 / .4)); }
 :root[data-backdrop="glass"] .sheet :is(.sheet-strip, .sheet-foot) { background: transparent; border-color: var(--lg-line); }
 :root[data-backdrop="glass"] .sheet :is(.glass, .group, .qa-col > .glass) { background: rgb(255 255 255 / .22); border-color: var(--lg-rim-soft); }
 :root[data-backdrop="glass"][data-theme="dark"] .sheet :is(.glass, .group) { background: rgb(255 255 255 / .04); }

@@ -1,0 +1,57 @@
+/* ═══ Liquid glass kit ↔ Northstar ═══
+   The kit (glass.css + glass.js, kept as delivered) draws glass; this file fits it into the app:
+   - glass is only for what floats above the content: the top bar's pieces, + Add, dialogs (useGlass.ts);
+   - where kit glass replaces the app's old CSS glass, the old fill, border and blur stop;
+   - content (cards, lists, the sidebar) becomes a calm surface: translucent colour, soft edge, no blur, no bending.
+   Loaded last. */
+
+/* ── Kit glass keeps the kit's fill; text keeps the app's own colours (the kit's default is white). ── */
+:root[data-backdrop="glass"] .lg.lg { background: var(--lg-fill); border-color: transparent; }
+.lg.lg[data-on]:not(.lg-tint) { color: var(--text); }
+/* The main action: the app's ink tints the glass, its text stays the ink's own text colour. */
+.lg-tint.lg { --tint: var(--ink); }
+.lg-tint.lg.lg[data-on] { color: var(--on-ink); }
+/* The kit's light/dark fills (.lg[data-on]) would otherwise replace the tint: keep the tint. */
+.lg-tint.lg.lg[data-on] { --lg-fill: color-mix(in srgb, var(--tint) 82%, transparent); }
+/* Increased contrast: the kit makes glass solid black; its text must then be white, whatever the theme. */
+@media (prefers-contrast: more) { .lg.lg.lg[data-on] { color: #fff; } }
+
+/* ── Top bar ── */
+/* Ask Coach, $⇄₡ and the bell share one glass capsule: three pieces of glass become one. */
+.lg-capsule { display: flex; align-items: center; gap: 2px; }
+.lg-capsule.lg { padding: 3px; border-radius: 999px; }
+.lg-capsule.lg :is(.btn, .bell) {
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+.lg-capsule.lg :is(.btn, .bell):hover { background: rgb(var(--shadow-rgb) / .06) !important; }
+/* The section tabs: the row is the glass, each tab is clear; the selected one keeps its travelling pill. */
+.section-tabs.lg .section-tab { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ── Dialogs, menus, popovers, the tour and lock cards, toasts: the glass is the outer piece; nothing inside is glass again. ── */
+/* A dialog is full of amounts and fields to read, so its glass is denser than a bar's (readability first):
+   the bend still shows at the rim, the middle stays quiet behind the text. */
+:is(.sheet, .bell-panel, .tour-card, .lock-card, .inv-colpick, .toast).lg.lg[data-on="light"] { --lg-fill: rgb(255 255 255 / .74); }
+:is(.sheet, .bell-panel, .tour-card, .lock-card, .inv-colpick, .toast).lg.lg[data-on="dark"] { --lg-fill: rgb(24 26 34 / .86); } /* .76 measured 3.6:1 on chips with white behind: too thin */
+:is(.sheet, .bell-panel, .tour-card, .lock-card, .inv-colpick, .toast).lg :is(.glass, .group, .chipgroup-tray, .btn, .input, input, select, textarea) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ── Reduce transparency (the app's setting, or Windows'): the kit steps aside (useGlass.ts), and the
+   floating pieces become solid instead of falling back to the old blur. ── */
+:root[data-transparency="reduced"] :is(.search-pill, .section-tabs, .top-sections, .lg-capsule, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
+  background: var(--solid-surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root :is(.search-pill, .section-tabs, .top-sections, .lg-capsule, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
+    background: var(--solid-surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+}
+
+/* ── Phone ── */
+/* The + is the phone's one tinted glass button, in its own green. */
+.fab.lg-tint.lg { --tint: rgb(var(--accent)); }
+/* The bottom bar adapts to what's under it (adapt(), data-tone on the content). */
+.tabbar.lg.lg[data-on="dark"] { --lg-fill: rgb(12 14 22 / .5); color: #fff; }
+.tabbar.lg.lg[data-on="light"] { --lg-fill: rgb(255 255 255 / .62); }
+.fab.lg-tint.lg.lg[data-on] { color: var(--text-on-accent); }
+/* Over dark content (e.g. Home's tiles in the light theme) the bar's labels turn light with it. */
+.tabbar.lg[data-on="dark"] .tab:not(.active) { color: rgb(255 255 255 / .86); }

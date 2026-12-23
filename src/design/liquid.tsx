@@ -1,6 +1,6 @@
 // Northstar's bridge to Liquid Glass UI (src/components/liquid-glass, MIT, copied verbatim).
 // The kit draws the switches and the slide that confirms a deletion. Panels, bars, buttons and the
-// travelling selection pills are CSS glass (glass.css + glassFx.ts): cheap, and drawn by the GPU.
+// travelling selection pills are CSS (glass.css). Bars, dialogs and menus are the liquid glass kit (lg/).
 import { forwardRef, useRef, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { motion, type Transition } from 'motion/react';
 import { GlassSlideToConfirm, setGlassTempo } from '@/components/liquid-glass';
@@ -86,7 +86,7 @@ export function SlideToConfirm({ children, onConfirm, successLabel = 'Done' }: {
 // ── Liquid glass background (Settings → Appearance → Background) ─────────────────────────
 // Glass only shows what it is made of when there is something behind it. "Liquid glass" (the
 // default) puts a soft wallpaper behind the app and makes panels, bars and buttons frosted glass:
-// CSS backdrop blur and saturation, a lit rim, and edge refraction from glassFx.ts.
+// the liquid glass kit (lg/) on what floats; calm surfaces for content.
 const BACKDROP_KEY = 'aufwind.ui.pref.backdrop';
 const WALL_KEY = 'aufwind.ui.pref.wallpaper';
 export const WALLPAPERS = [

@@ -3,8 +3,10 @@
  * to it), explains it in one or two sentences, and can be replayed from
  * Settings → Help. Keyboard: → / Enter next, ← back, Esc to skip.
  */
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { GLASS, useGlass } from '../design/lg/useGlass';
+
 import { useLocation, useNavigate } from 'react-router-dom';
 import { localKV } from '../sync/engine';
 import { useTheme } from './theme';
@@ -76,6 +78,9 @@ export function GuidedTour() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [i, go, finish]);
 
+  // The tour card floats above everything: kit glass, a fresh one for each step's card.
+  const card = useRef<HTMLDivElement>(null);
+  useGlass(card, GLASS.dialog, { on: i !== null && !!step, appear: true, remount: i });
   if (i === null || !step) return null;
   const z = 1;
   const pad = 8;
@@ -95,8 +100,8 @@ export function GuidedTour() {
         animate={r ? { left: r.x, top: r.y, width: r.w, height: r.h, borderRadius: 18, opacity: 1 } : { left: vw / 2, top: vh / 2, width: 0, height: 0, borderRadius: 18, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 170, damping: 26, duration: dur(0.7) }} />
       <AnimatePresence mode="wait">
-        <motion.div key={i} className="glass glass-strong tour-card" style={{ position: 'fixed', width: cardW, ...cardPos }}
-          initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: dur(0.45), delay: dur(0.15) } }} exit={{ opacity: 0, transition: { duration: dur(0.18) } }}>
+        <motion.div ref={card} key={i} className="glass glass-strong tour-card" style={{ position: 'fixed', width: cardW, ...cardPos }}
+          initial={{ y: 10, scale: 0.98 }} animate={{ y: 0, scale: 1, transition: { duration: dur(0.45), delay: dur(0.15) } }} exit={{ opacity: 0, transition: { duration: dur(0.18) } }}>
           <div className="small muted" style={{ marginBottom: 4 }}>{i + 1} of {TOUR_STEPS.length}</div>
           <h2 id="tour-title" style={{ margin: '0 0 8px', fontSize: 20, letterSpacing: '-0.02em' }}>{step.title}</h2>
           <p id="tour-body" style={{ margin: 0, color: 'var(--text-2)', lineHeight: 1.5 }}>{step.body}</p>

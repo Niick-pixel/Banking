@@ -18,7 +18,7 @@ import { CommandPalette } from './CommandPalette';
 import { todayISO } from '../lib/dates';
 import { useQuickAdd } from './QuickAdd';
 import { postDueCuotas, postDueRecurring, fixPaydaySavingsRules } from '../db/repo';
-import { Aurora, GlassDefs, shortMoney } from '../design/components';
+import { Aurora, shortMoney } from '../design/components';
 import { formatMoney } from '../lib/money';
 import { useLedger } from './data';
 import { useCoach } from './coach';
@@ -29,7 +29,8 @@ import { FxCalc } from './FxCalc';
 import { SPRING, reducedMotion } from '../design/motion';
 import { readPersisted, writePersisted, usePersisted } from './persist';
 import { GlassBackdrop, GlassBtn, GlassPill, useBackdrop } from '../design/liquid';
-import { useGlassFx } from '../design/glassFx';
+import { GLASS, useGlass, useGlassLight } from '../design/lg/useGlass';
+import { useTheme } from './theme';
 
 /** Page content fades and rises in; the old page fades out first. */
 function AnimatedOutlet() {
@@ -56,10 +57,13 @@ function AnimatedOutlet() {
 function SectionTabs() {
   const loc = useLocation();
   const s = sectionFor(loc.pathname);
-  if (!s || s.pages.length < 2) return null;
+  const bar = useRef<HTMLElement>(null);
+  const shown = !!s && s.pages.length >= 2;
+  useGlass(bar, GLASS.bar, { on: shown }); // one glass for the row; the selection inside stays its travelling pill
+  if (!s || !shown) return null;
   const here = canonicalPath(loc.pathname);
   return (
-    <nav className="section-tabs lens-row" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
+    <nav ref={bar} className="section-tabs lens-row" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
       {s.pages.map((p) => {
         const active = here === p.to;
         return (
@@ -78,8 +82,10 @@ function SectionTabs() {
 const badgeWhy = (id: string, n: number) => id === 'activity' ? `${n} bill${n === 1 ? '' : 's'} waiting for you to confirm (top of Activity)` : id === 'coach' ? `${n} Coach alert${n === 1 ? '' : 's'} worth a look` : `${n} need attention`;
 
 function TopSections({ currentId, badges, entry }: { currentId?: string; badges: Record<string, number>; entry: (s: (typeof SECTIONS)[number]) => string }) {
+  const bar = useRef<HTMLElement>(null);
+  useGlass(bar, GLASS.bar); // the sections float above the page: one glass bar, the selection keeps its travelling pill
   return (
-    <nav className="top-sections lens-row" role="tablist" aria-label="Main" data-tour="sidebar">
+    <nav ref={bar} className="top-sections lens-row" role="tablist" aria-label="Main" data-tour="sidebar">
       {SECTIONS.map((s) => {
         const active = currentId === s.id;
         const n = badges[s.id] ?? 0;
@@ -155,21 +161,35 @@ export default function Shell() {
   const syncText = !status ? 'Not saving to a folder' : status.phase === 'locked' ? 'Data file locked' : status.phase === 'error' ? 'Sync problem' : status.phase === 'offline' ? (status.pending ? `Offline · ${status.pending} change${status.pending === 1 ? '' : 's'} waiting` : 'Offline · up to date') : status.phase === 'syncing' || status.dirty ? 'Saving…' : `Saved ${ago(status.lastSyncedAt)}`;
 
   const glass = useBackdrop();
-  useGlassFx(glass);
+  // Liquid glass (kit): only the controls that float above the content.
+  useGlassLight();
+  const { resolved: tone } = useTheme();
+  const searchRef = useRef<HTMLButtonElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  useGlass(searchRef, GLASS.bar, { on: glass });
+  useGlass(toolsRef, GLASS.bar, { on: glass });
+  useGlass(addRef, GLASS.bar, { on: glass });
+  // Phone: the bottom bar and the + float above the page.
+  const tabbarRef = useRef<HTMLElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
+  useGlass(tabbarRef, GLASS.bar, { on: glass, adaptive: true });
+  useGlass(fabRef, GLASS.bar, { on: glass });
   const [layout, setLayout] = usePersisted<'sidebar' | 'top'>('pref.layout', 'sidebar');
   useEffect(() => { const on = (e: Event) => setLayout((e as CustomEvent<'sidebar' | 'top'>).detail); window.addEventListener('northstar:layout', on); return () => window.removeEventListener('northstar:layout', on); }, [setLayout]);
   const tools = (
     <div className="topbar-tools">
-      <Link to="/coach" className="btn ask-coach"><Sparkles size={15} aria-hidden /> Ask Coach</Link>
-      <FxCalc /><NotificationBell />
-      <GlassBtn className="btn btn-ink" aria-label="Add a movement (shortcut N)" data-tour="fab" onClick={() => qa.open()}><Plus size={16} strokeWidth={2.4} aria-hidden /> Add</GlassBtn>
+      <div ref={toolsRef} className="lg-capsule">
+        <Link to="/coach" className="btn ask-coach"><Sparkles size={15} aria-hidden /> Ask Coach</Link>
+        <FxCalc /><NotificationBell />
+      </div>
+      <GlassBtn ref={addRef} className="btn btn-ink lg-tint" aria-label="Add a movement (shortcut N)" data-tour="fab" onClick={() => qa.open()}><Plus size={16} strokeWidth={2.4} aria-hidden /> Add</GlassBtn>
     </div>
   );
 
   return (
     <>
       <Aurora />
-      <GlassDefs />
       {glass && <GlassBackdrop />}
       <a href="#main" className="skip-link">Skip to content</a>
       <div className="shell" data-layout={layout}>
@@ -205,7 +225,7 @@ export default function Shell() {
             </Link>
           </div>
         </nav>}
-        <main id="main" className="content">
+        <main id="main" className="content" data-section={current?.id ?? ''} data-tone={tone}>
           {isTauri() && !engine && !dismissed && (
             <div className="glass glass-strong" style={{ padding: 18, marginBottom: 18, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 240 }}><b>Where should Northstar Economy keep your data?</b><div className="small muted">Pick a folder in OneDrive so it's backed up and shared between your PCs.</div></div>
@@ -230,7 +250,7 @@ export default function Shell() {
           )}
           <UpdateBanner update={update} />
           <div className="topbar">
-            <button className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
+            <button ref={searchRef} className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
               <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
             </button>
             <SectionTabs />
@@ -239,7 +259,7 @@ export default function Shell() {
           <AnimatedOutlet />
         </main>
       </div>
-      <nav className="glass tabbar" aria-label="Main (mobile)">
+      <nav ref={tabbarRef} className="glass tabbar" aria-label="Main (mobile)">
         {/* The phone keeps five: what you check most, then everything else under More. */}
         <NavLink to="/" end className="tab"><LayoutDashboard size={18} aria-hidden />Home</NavLink>
         <NavLink to="/limits" className="tab"><Gauge size={18} aria-hidden />Limits</NavLink>
@@ -250,7 +270,7 @@ export default function Shell() {
       {note && <Toast message={note} onDone={() => setNote(null)} />}
       <CommandPalette pages={ALL_PAGES} />
       <GuidedTour />
-      <button className="fab fab-mobile" aria-label="Quick add (shortcut N)" onClick={() => qa.open()}><Plus size={28} strokeWidth={2.2} /></button>
+      <button ref={fabRef} className="fab fab-mobile lg-tint" aria-label="Quick add (shortcut N)" onClick={() => qa.open()}><Plus size={28} strokeWidth={2.2} /></button>
     </>
   );
 }
