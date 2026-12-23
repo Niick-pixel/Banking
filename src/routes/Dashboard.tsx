@@ -5,12 +5,11 @@
  *   3. Upcoming bills (14 days) + spending by category against budget
  */
 import { useMemo, useState } from 'react';
-import { useTheme } from '../app/theme';
 import { useWhereMoney } from './WhereMoney';
 import { classify, COLUMN, ruleContextOf } from '../domain/rules';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CreditCard, FileText, Landmark, Lightbulb, PiggyBank, Repeat, ShoppingBag, Trophy, Wallet, Flame, Info, ListChecks } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, CreditCard, FileText, Landmark, Lightbulb, PiggyBank, Repeat, ShoppingBag, Trophy, Info, ListChecks } from 'lucide-react';
 import { useLedger } from '../app/data';
 import { usePref } from '../app/prefs';
 import { useCssVar } from '../app/theme';
@@ -41,7 +40,6 @@ const dm = (iso: string) => `${Number(iso.slice(8, 10))} ${MS[Number(iso.slice(5
 const crc = (v: number) => formatMoney(v, 'CRC', { decimals: 0 });
 
 export default function Dashboard() {
-  const theme = useTheme();
   const l = useLedger();
   const where = useWhereMoney();
   const coach = useCoach();
@@ -151,15 +149,24 @@ export default function Dashboard() {
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 19 ? 'Good afternoon' : 'Good evening';
-  const ringColor = 'var(--tile)';
-  const C = 2 * Math.PI * 44;
+
+  // ── Headline cards: a small chart beside each number ──
+  const liquidIds = new Set(l.accounts.filter((a) => a.isLiquid && a.currency === 'CRC' && a.type !== 'credit_card').map((a) => a.id));
+  const liquidSeries = nw.map((p) => p.accounts.reduce((s0, a) => s0 + (liquidIds.has(a.accountId) ? a.balance : 0), 0));
+  const liqPrev = liquidSeries.length >= 2 ? liquidSeries.at(-2)! : undefined;
+  const liqDelta = liqPrev && liqPrev > 0 ? liquid / liqPrev - 1 : undefined;
+  const budgetUse = spendBudget > 0 ? spent / spendBudget : undefined;
+  const util = cards.totalLimit > 0 ? Math.min(1, owed / cards.totalLimit) : undefined;
 
   return (
-    <div className="home">
+    <div className="home home-v2">
       <header className="home-head">
-        <div>
+        <div style={{ minWidth: 0 }}>
           <div className="when">{DOW[new Date(`${today}T12:00:00Z`).getUTCDay()]}, {dm(today)} · All accounts</div>
           <h1>{greet}</h1>
+          <p className="home-line">{watch.length > 0
+            ? <><b>{watch.length === 1 ? '1 thing' : `${watch.length} things`} to watch:</b> {watch.map((w) => w.title.replace(/\.$/, '')).join('; ')}.</>
+            : 'Nothing urgent. Keep logging and the Coach watches the rest.'}</p>
         </div>
         <div className="page-actions" role="group" aria-label="Month">
           <button className="pill-btn" aria-label="Previous month" onClick={() => setMk(shift(mk, -1))}>‹</button>
@@ -169,42 +176,54 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <div className="home-row">
-        <section className="home-card health span-5" aria-label="Money health">
-          <div className="health-ring" role="img" aria-label={`Money health ${health.score} of 100, ${health.label}`}>
-            <svg viewBox="0 0 104 104" aria-hidden><circle cx="52" cy="52" r="44" fill="none" stroke="rgb(var(--shadow-rgb) / .08)" strokeWidth="9" /><circle cx="52" cy="52" r="44" fill="none" stroke={ringColor} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(C * health.score) / 100} ${C}`} /></svg>
-            <span className="val"><b>{health.score}</b><small>of 100</small></span>
-          </div>
-          <div className="health-body">
-            <h2>Money health <span className={`h-tag ${health.label === 'Good' ? 'good' : health.label === 'Fair' ? 'warn' : 'bad'}`}>{health.label}</span></h2>
-            {ef && essentials > 0 && <div className="runway"><b>{ef.liquidMonths.toFixed(1)} mo</b><span>cushion at current costs<br />target {efTarget} months</span></div>}
-            <div className="health-parts">{health.parts.map((p) => <span key={p.id} className="h-tag info" title={`${p.label}: ${Math.round(p.score)} of ${p.max} points`}>{p.label} {Math.round(p.score)}/{p.max}</span>)}</div>
-            {watch.length > 0
-              ? <p className="h-watch"><b>{watch.length === 1 ? '1 thing' : `${watch.length} things`} to watch:</b> {watch.map((w) => w.title.replace(/\.$/, '')).join('; ')}.</p>
-              : <p className="h-watch">Nothing urgent. Keep logging and the Coach watches the rest.</p>}
+      <div className="kpi-row" data-tour="kpis">
+        <section className="home-card kpi" aria-label={`Money health ${health.score} of 100, ${health.label}`}>
+          <div className="kpi-top"><span className="kpi-label">Money health</span><span className={`h-tag ${health.label === 'Good' ? 'good' : health.label === 'Fair' ? 'warn' : 'bad'}`}>{health.label}</span></div>
+          <div className="kpi-body">
+            <div className="kpi-main">
+              <div className="kpi-val">{health.score}<small>/100</small></div>
+              <div className="kpi-sub">{ef && essentials > 0 ? <>{ef.liquidMonths.toFixed(1)} mo cushion · target {efTarget}</> : 'Keep logging to score the month'}</div>
+            </div>
+            <Gauge value={health.score / 100} parts={health.parts.map((p) => ({ label: p.label, score: Math.round(p.score), max: p.max }))} />
           </div>
         </section>
 
-        <div className="h-tiles span-7" data-tour="kpis" data-tone={theme.resolved === 'dark' ? 'light' : 'dark'}>
-          <Link to="/net-worth" className="h-tile t1">
-            <span className="t-top">Available now<span className="t-ico"><Wallet size={15} aria-hidden /></span></span>
-            <span className="t-val">{crc(liquid)}</span>
-            <span className="t-foot">{run ? <><span className="chip-w">{shortMoney(run.safe.value)}</span> safe to spend until {dm(run.safe.until)}</> : 'in liquid accounts'}{where.total.hers > 0 && <> · {shortMoney(where.total.hers)} is hers</>}</span>
-          </Link>
-          <Link to={`/transactions?month=${mk}&col=living`} className="h-tile t2" title="Open these movements in Activity">
-            <span className="t-top">Living costs in {MN[month - 1]}<span className="t-ico"><Flame size={15} aria-hidden /></span></span>
-            <span className="t-val">{crc(spent)}</span>
-            <span className="t-foot">{spentDelta !== undefined ? <><span className="chip-w">{spentDelta >= 0 ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}{Math.abs(spentDelta * 100).toFixed(1)}%</span> vs same day in {MS[Number(shift(mk, -1).slice(5)) - 1]}</> : `${sum.insights.length ? '' : 'no spending yet'}`}</span>
-          </Link>
-          <Link to="/debts" className="h-tile t3">
-            <span className="t-top">Owed on cards<span className="t-ico"><CreditCard size={15} aria-hidden /></span></span>
-            <span className="t-val">{crc(owed)}</span>
-            <span className="t-foot">{nextCard ? <><span className="chip-w">{nextCard.daysToDue === 0 ? 'due today' : `${nextCard.daysToDue} days`}</span> {nextCard.account.name}</> : 'no card payment due'}{usdOwed > 0 && <> · +{formatMoney(usdOwed, 'USD')}</>}</span>
-          </Link>
-        </div>
+        <Link to="/net-worth" className="home-card kpi" aria-label={`Available now ${crc(liquid)}`}>
+          <div className="kpi-top"><span className="kpi-label">Available now</span>{liqDelta !== undefined && <span className={`kpi-trend ${liqDelta >= 0 ? 'up' : 'down'}`}>{liqDelta >= 0 ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}{Math.abs(liqDelta * 100).toFixed(1)}% vs last month</span>}</div>
+          <div className="kpi-val">{crc(liquid)}</div>
+          {liquidSeries.length >= 2 && <Spark values={liquidSeries} />}
+          <div className="kpi-sub">{run ? <><b className="money">{shortMoney(run.safe.value)}</b> safe to spend until {dm(run.safe.until)}</> : 'in liquid accounts'}{where.total.hers > 0 && <> · {shortMoney(where.total.hers)} is hers</>}</div>
+        </Link>
+
+        <Link to={`/transactions?month=${mk}&col=living`} className="home-card kpi" title="Open these movements in Activity">
+          <div className="kpi-top"><span className="kpi-label">Living costs in {MN[month - 1]}</span>{spentDelta !== undefined && <span className={`kpi-trend ${spentDelta > 0 ? 'down' : 'up'}`}>{spentDelta >= 0 ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}{Math.abs(spentDelta * 100).toFixed(1)}% vs same day</span>}</div>
+          <div className="kpi-body">
+            <div className="kpi-main">
+              <div className="kpi-val">{crc(spent)}</div>
+              <div className="kpi-sub">{spendBudget > 0 ? <>of {crc(spendBudget)} budgeted</> : 'no budgets set'}</div>
+            </div>
+            {budgetUse !== undefined && <Ring value={budgetUse} label={`${Math.round(budgetUse * 100)}% of the budget used`} />}
+          </div>
+        </Link>
+
+        <Link to="/debts" className="home-card kpi" aria-label={`Owed on cards ${crc(owed)}`}>
+          <div className="kpi-top"><span className="kpi-label">Owed on cards</span><span className="kpi-meta">{nextCard ? (nextCard.daysToDue === 0 ? 'due today' : `next due in ${nextCard.daysToDue} days`) : 'nothing due'}</span></div>
+          <div className="kpi-body">
+            <div className="kpi-main">
+              <div className="kpi-val">{crc(owed)}</div>
+              <div className="kpi-sub">{nextCard ? nextCard.account.name : 'no card payment due'}{usdOwed > 0 && <> · +{formatMoney(usdOwed, 'USD')}</>}</div>
+            </div>
+            {util !== undefined && (
+              <div className="kpi-split" role="img" aria-label={`${Math.round(util * 100)}% of card limits used`}>
+                <div className="kpi-split-bar"><span className="used" style={{ flex: util }} /><span className="free" style={{ flex: 1 - util }} /></div>
+                <div className="kpi-split-nums"><span className="used">{Math.round(util * 100)}% used</span><span className="free">{shortMoney(Math.max(0, cards.totalLimit - owed))} free</span></div>
+              </div>
+            )}
+          </div>
+        </Link>
       </div>
 
-      <div className="home-row">
+      <div className="home-row main-row">
         <section className="home-card span-8" aria-label="Cash flow">
           <div className="head">
             <h2>Cash flow</h2>
@@ -258,7 +277,7 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <div className="home-row">
+      <div className="home-row five-row">
         <section className="home-card span-4" aria-label="Upcoming bills">
           <div className="head"><h2>Upcoming bills <span className="small muted" style={{ fontWeight: 500 }}>{crc(billsTotal)} · 14 days</span></h2><Link to="/calendar">View all</Link></div>
           {bills.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing due in the next two weeks.</p> : (
@@ -302,12 +321,9 @@ export default function Dashboard() {
             {top.length === 0 && <li style={{ display: 'block' }} className="muted small">No spending yet this month.</li>}
           </ul>
         </section>
-        <RecentMovements month={mk} />
-      </div>
-
-      <div className="home-row">
-        <FundsAndDebts />
         <BudgetPace month={mk} />
+        <FundsAndDebts />
+        <RecentMovements month={mk} />
       </div>
     </div>
   );
@@ -324,3 +340,45 @@ const SOURCE: Record<'recurring' | 'tasa_cero' | 'debt' | 'card' | 'self_loan', 
   card: { Icon: CreditCard, label: 'Card payment', status: 'Card due' },
   self_loan: { Icon: PiggyBank, label: 'Pay yourself back', status: 'Planned' },
 };
+
+/** A half-circle gauge (0..1) with the score's parts as small numbers under it. */
+function Gauge({ value, parts }: { value: number; parts: { label: string; score: number; max: number }[] }) {
+  const v = Math.max(0, Math.min(1, value));
+  const r = 30, len = Math.PI * r;
+  const tone = v >= 0.7 ? 'var(--income)' : v >= 0.45 ? 'var(--debt)' : 'var(--expense)';
+  return (
+    <div className="kpi-gauge" aria-hidden>
+      <svg viewBox="0 0 72 40" width="72" height="40">
+        <path d="M6 36 A30 30 0 0 1 66 36" fill="none" stroke="rgb(var(--shadow-rgb) / .1)" strokeWidth="7" strokeLinecap="round" />
+        <path d="M6 36 A30 30 0 0 1 66 36" fill="none" stroke={tone} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${v * len} ${len}`} />
+      </svg>
+      <div className="kpi-gauge-parts">{parts.map((p) => <span key={p.label} title={`${p.label}: ${p.score} of ${p.max}`}>{p.score}</span>)}</div>
+    </div>
+  );
+}
+
+/** A ring (0..1, more than 1 is over and turns red). */
+function Ring({ value, label }: { value: number; label: string }) {
+  const r = 19, C = 2 * Math.PI * r, v = Math.min(1, value);
+  return (
+    <svg className="kpi-ring" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label={label}>
+      <circle cx="24" cy="24" r={r} fill="none" stroke="rgb(var(--shadow-rgb) / .1)" strokeWidth="6" />
+      <circle cx="24" cy="24" r={r} fill="none" stroke={value > 1 ? 'var(--expense)' : value > 0.9 ? 'var(--debt)' : 'var(--income)'} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${v * C} ${C}`} transform="rotate(-90 24 24)" />
+      <text x="24" y="27.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="currentColor">{Math.round(value * 100)}%</text>
+    </svg>
+  );
+}
+
+/** A small filled line of the months so far. */
+function Spark({ values }: { values: number[] }) {
+  const W = 300, H = 34;
+  const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 3 - ((v - min) / span) * (H - 6)] as const);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  return (
+    <svg className="kpi-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
+      <path d={`${line} L${W} ${H} L0 ${H} Z`} fill="color-mix(in srgb, var(--income) 14%, transparent)" />
+      <path d={line} fill="none" stroke="var(--income)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}

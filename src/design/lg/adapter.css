@@ -37,11 +37,11 @@
 
 /* ── Reduce transparency (the app's setting, or Windows'): the kit steps aside (useGlass.ts), and the
    floating pieces become solid instead of falling back to the old blur. ── */
-:root[data-transparency="reduced"] :is(.search-pill, .section-tabs, .top-sections, .lg-capsule, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
+:root[data-transparency="reduced"] :is(.search-pill, .section-tabs, .top-sections, .icon-nav, .lg-capsule, .today-panel, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
   background: var(--solid-surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root :is(.search-pill, .section-tabs, .top-sections, .lg-capsule, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
+  :root :is(.search-pill, .section-tabs, .top-sections, .icon-nav, .lg-capsule, .today-panel, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
     background: var(--solid-surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   }
 }

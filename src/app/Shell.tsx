@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Search, Settings as SettingsIcon, Plus, Sparkles, LayoutDashboard, Gauge, ArrowLeftRight, PieChart, Menu } from 'lucide-react';
 import { useSync, chooseFolder, suggestedFolder } from '../sync';
@@ -15,14 +15,14 @@ import { getMirror } from '../db/native';
 import { processBankAlerts, useBankAlertSync } from './bankalerts';
 import { engineSet, useEngine, windowHidden } from './engine';
 import { CommandPalette } from './CommandPalette';
-import { todayISO } from '../lib/dates';
+import { addDays, formatDateCR, todayISO } from '../lib/dates';
 import { useQuickAdd } from './QuickAdd';
 import { postDueCuotas, postDueRecurring, fixPaydaySavingsRules } from '../db/repo';
 import { Aurora, shortMoney } from '../design/components';
 import { formatMoney } from '../lib/money';
 import { useLedger } from './data';
 import { useCoach } from './coach';
-import { ALL_PAGES, canonicalPath, SECTIONS, SETTINGS_PATHS, sectionFor } from './nav';
+import { ALL_PAGES, SECTIONS, SETTINGS_PATHS, sectionFor } from './nav';
 import { GuidedTour } from './Tour';
 import { NotificationBell } from './Notifications';
 import { FxCalc } from './FxCalc';
@@ -31,6 +31,7 @@ import { readPersisted, writePersisted, usePersisted } from './persist';
 import { GlassBackdrop, GlassBtn, GlassPill, useBackdrop } from '../design/liquid';
 import { GLASS, useGlass, useGlassLight } from '../design/lg/useGlass';
 import { useTheme } from './theme';
+import { CornerTools, IconNav, SectionTabs, ShellCtx, TodayDrawer, badgeWhy, type ShellLayout } from './ShellParts';
 
 /** Page content fades and rises in; the old page fades out first. */
 function AnimatedOutlet() {
@@ -50,54 +51,6 @@ function AnimatedOutlet() {
         <div className="page-scroll">{outlet}</div>
       </motion.div>
     </AnimatePresence>
-  );
-}
-
-/** Tabs for the pages inside the current section. The selection travels as a liquid-glass lens. */
-function SectionTabs() {
-  const loc = useLocation();
-  const s = sectionFor(loc.pathname);
-  const bar = useRef<HTMLElement>(null);
-  const shown = !!s && s.pages.length >= 2;
-  useGlass(bar, GLASS.bar, { on: shown }); // one glass for the row; the selection inside stays its travelling pill
-  if (!s || !shown) return null;
-  const here = canonicalPath(loc.pathname);
-  return (
-    <nav ref={bar} className="section-tabs lens-row" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
-      {s.pages.map((p) => {
-        const active = here === p.to;
-        return (
-          <Link key={p.to} to={p.to} role="tab" aria-selected={active} className={`section-tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
-            {active && <GlassPill group={`tabs-${s.id}`} className="section-tab-pill" />}
-            <span className="lens-label">{p.label}</span>
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
-/** Top-bar layout: the sections as one row of pills in the middle of the top bar. */
-/** What a section's number counts, said on hover. */
-const badgeWhy = (id: string, n: number) => id === 'activity' ? `${n} bill${n === 1 ? '' : 's'} waiting for you to confirm (top of Activity)` : id === 'coach' ? `${n} Coach alert${n === 1 ? '' : 's'} worth a look` : `${n} need attention`;
-
-function TopSections({ currentId, badges, entry }: { currentId?: string; badges: Record<string, number>; entry: (s: (typeof SECTIONS)[number]) => string }) {
-  const bar = useRef<HTMLElement>(null);
-  useGlass(bar, GLASS.bar); // the sections float above the page: one glass bar, the selection keeps its travelling pill
-  return (
-    <nav ref={bar} className="top-sections lens-row" role="tablist" aria-label="Main" data-tour="sidebar">
-      {SECTIONS.map((s) => {
-        const active = currentId === s.id;
-        const n = badges[s.id] ?? 0;
-        return (
-          <NavLink key={s.id} to={entry(s)} end role="tab" aria-selected={active} title={s.blurb} className={`top-section ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} data-tour={`nav-${s.id}`}>
-            {active && <GlassPill group="top-sections" className="section-tab-pill" />}
-            <span className="lens-label">{s.label}</span>
-            {n > 0 && <span className="nav-badge" title={badgeWhy(s.id, n)} aria-label={badgeWhy(s.id, n)}>{n}</span>}
-          </NavLink>
-        );
-      })}
-    </nav>
   );
 }
 
@@ -175,13 +128,27 @@ export default function Shell() {
   const fabRef = useRef<HTMLButtonElement>(null);
   useGlass(tabbarRef, GLASS.bar, { on: glass, adaptive: true });
   useGlass(fabRef, GLASS.bar, { on: glass });
-  const [layout, setLayout] = usePersisted<'sidebar' | 'top'>('pref.layout', 'sidebar');
-  useEffect(() => { const on = (e: Event) => setLayout((e as CustomEvent<'sidebar' | 'top'>).detail); window.addEventListener('northstar:layout', on); return () => window.removeEventListener('northstar:layout', on); }, [setLayout]);
+  // v0.50: the centered layout is the default; the sidebar stays one click away in Settings.
+  const [layout, setLayout] = usePersisted<ShellLayout>('pref.shell', 'center');
+  useEffect(() => { const on = (e: Event) => setLayout((e as CustomEvent<ShellLayout>).detail); window.addEventListener('northstar:layout', on); return () => window.removeEventListener('northstar:layout', on); }, [setLayout]);
+  // Page headers that show the section tabs say so; otherwise the shell shows them above the page.
+  const [claims, setClaims] = useState(0);
+  const claim = useCallback(() => { setClaims((n) => n + 1); return () => setClaims((n) => n - 1); }, []);
+  const shellCtx = useMemo(() => ({ layout, claim }), [layout, claim]);
+  const center = layout === 'center';
+  const month = useCalendar(today, addDays(today, 31));
+  const nextBill = month.find((e) => e.status !== 'posted' && e.status !== 'skipped' && e.tone !== 'info' && e.tone !== 'income');
   const tools = (
     <div className="topbar-tools">
       <div ref={toolsRef} className="lg-capsule">
         <Link to="/coach" className="btn ask-coach"><Sparkles size={15} aria-hidden /> Ask Coach</Link>
         <FxCalc /><NotificationBell />
+        {center && (
+          <Link to="/calendar" className="status-line" title={syncText}>
+            <i className="status-dot" style={{ background: syncDot }} aria-hidden />
+            <span>{nextBill ? <>Next: {nextBill.title}{nextBill.amount !== undefined ? ` ${shortMoney(nextBill.amount)}` : ''} · {nextBill.date === today ? 'today' : nextBill.date === tomorrow ? 'tomorrow' : formatDateCR(nextBill.date).slice(0, 5)}</> : 'No bills in the next month'}</span>
+          </Link>
+        )}
       </div>
       <GlassBtn ref={addRef} className="btn btn-ink lg-tint" aria-label="Add a movement (shortcut N)" data-tour="fab" onClick={() => qa.open()}><Plus size={16} strokeWidth={2.4} aria-hidden /> Add</GlassBtn>
     </div>
@@ -192,8 +159,9 @@ export default function Shell() {
       <Aurora />
       {glass && <GlassBackdrop />}
       <a href="#main" className="skip-link">Skip to content</a>
+      <ShellCtx.Provider value={shellCtx}>
       <div className="shell" data-layout={layout}>
-        {layout === 'sidebar' && <nav className="glass sidebar" aria-label="Main" data-tour="sidebar">
+        {!center && <nav className="glass sidebar" aria-label="Main" data-tour="sidebar">
           <Link to="/" className="brand">
             <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={30} height={30} />
             <span>Northstar<small className="brand-tag">Economy · Personal · CRC</small></span>
@@ -234,31 +202,36 @@ export default function Shell() {
               <button className="btn btn-ghost btn-sm" onClick={() => setDismissed(true)}>Later</button>
             </div>
           )}
-          {layout === 'top' && (
-            <header className="topnav">
-              <Link to="/" className="brand">
-                <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={26} height={26} />
-                <span>Northstar</span>
-              </Link>
-              <TopSections currentId={current?.id} badges={badges} entry={entry} />
+          {center && (
+            <header className="topnav topnav-c">
+              <div className="topnav-left">
+                <Link to="/" className="brand" aria-label="Northstar Economy, Home">
+                  <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={24} height={24} />
+                  <span>Northstar</span>
+                </Link>
+                <button ref={searchRef} className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
+                  <Search size={14} aria-hidden /><span>Search…</span><kbd>Ctrl K</kbd>
+                </button>
+              </div>
+              <IconNav currentId={current?.id} badges={badges} entry={entry} />
               {tools}
-              <Link to="/settings" title={syncText} aria-label="Settings" className={`btn btn-ghost topnav-settings ${inSettings ? 'active' : ''}`} data-tour="settings" aria-current={inSettings ? 'page' : undefined}>
-                <SettingsIcon size={17} strokeWidth={1.9} aria-hidden />
-                {syncAttention && <span className="sync-dot" style={{ background: syncDot }} title={syncText} role="img" aria-label={syncText} />}
-              </Link>
             </header>
           )}
           <UpdateBanner update={update} />
-          <div className="topbar">
-            <button ref={searchRef} className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
-              <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
-            </button>
-            <SectionTabs />
-            {layout === 'sidebar' && tools}
-          </div>
+          {!center ? (
+            <div className="topbar">
+              <button ref={searchRef} className="search-pill" onClick={openPalette} data-tour="search" aria-keyshortcuts="Control+K">
+                <Search size={15} aria-hidden /><span>Search movements, pages, actions…</span><kbd>Ctrl K</kbd>
+              </button>
+              <SectionTabs />
+              {tools}
+            </div>
+          ) : claims === 0 && <div className="subnav"><SectionTabs /></div>}
           <AnimatedOutlet />
         </main>
       </div>
+      {center && <><CornerTools syncText={syncText} syncDot={syncDot} attention={syncAttention} /><TodayDrawer /></>}
+      </ShellCtx.Provider>
       <nav ref={tabbarRef} className="glass tabbar" aria-label="Main (mobile)">
         {/* The phone keeps five: what you check most, then everything else under More. */}
         <NavLink to="/" end className="tab"><LayoutDashboard size={18} aria-hidden />Home</NavLink>

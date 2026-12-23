@@ -7,13 +7,16 @@ kit in `src/design/lg/` (`glass.js`, `glass.css`, MIT), used through `useGlass()
 App-specific tuning lives in `src/design/lg/adapter.css` (loaded last). `src/design/glass.css` holds the
 wallpapers, the calm surfaces and the selection pills.
 
-1. **Glass only for what floats.** Top bar pieces (search, section tabs, the Coach/$⇄₡/bell capsule), + Add,
-   dialogs (`Sheet`), menus and popovers (bell, $⇄₡, column picker), the toast, the tour card, the lock card,
-   and on the phone the bottom bar and the + button. Nothing else.
+1. **Glass only for what floats.** Top bar pieces (search, the icon row of sections, the Coach/$⇄₡/bell
+   capsule with the status line), + Add, the section tabs beside a page's title, dialogs (`Sheet`), menus and
+   popovers (bell, $⇄₡, column picker, the Today drawer), the toast, the tour card, the lock card, and on the
+   phone the bottom bar and the + button. Nothing else. The bottom-left buttons and the "Today" edge tab are
+   small and calm (solid), to stay inside the count below.
 2. **Content is calm.** Cards, lists, tables, charts, forms, Home tiles and the sidebar get a translucent fill
    and a soft edge (`--calm-fill`, `--calm-edge`): no `backdrop-filter`, no refraction.
 3. **No glass on glass.** Inside a glass piece, children are plain (adapter.css removes their blur).
-4. **At most 6 glass pieces on screen** (normally 3–4, 5 with a menu open). **One tinted glass button per
+4. **At most 6 glass pieces on screen** (centered layout: 4–5 at rest, 6 with a menu or the Today drawer open;
+   sidebar layout: 3–4). **One tinted glass button per
    screen** (`.lg-tint`): + Add on desktop, the + on the phone.
 5. **Readability first.** Every text on glass is ≥ 4.5:1 with white *and* black behind it. Dialogs and menus
    use a dense fill (light .74, dark .86) for this. Re-measure when changing a fill.
@@ -25,9 +28,20 @@ wallpapers, the calm surfaces and the selection pills.
 8. **Always clean up.** `useGlass` calls `destroy()` on unmount and when the piece hides (`on: false`), so each
    `<filter>` goes with it. Opening and closing a dialog 50 times must leave the filter count unchanged.
 9. **Adapting glass needs labels.** `adaptive: true` (the phone bar) reads `data-tone` on what's under it:
-   `<main data-tone>` follows the theme, Home's tiles are marked the opposite. Label new dark or light blocks.
+   `<main data-tone>` follows the theme. Label any new dark block (or light block in the dark theme).
 10. **Respect the settings.** Reduce transparency (the app's or the system's), Background → Plain, increased
     contrast and reduced motion are all handled by `useGlass` and adapter.css, live, without a reload. Test all
     four after any glass change.
 11. **Keep the identity.** The app's palettes, fonts and icons stay. Don't bundle Apple fonts or icons, and
     don't add old-style fake glass (blur panels) back: the old `glassFx.ts` engine was removed on purpose.
+
+## Layout (v0.50)
+
+- **Centered** (default, Settings → Menu): top bar in three parts (name + search · icon row of sections ·
+  tools + Add), pages in one centered column (1480 px; Wide 1720, Centered 1240), each page's section tabs
+  beside its title (`HeadTabs` in `PageHeader`; the shell shows them itself only if a page has no header).
+  Bottom-left: light/dark and Settings. Right edge: Today. **Sidebar** is the older layout, kept as an option.
+- **Card grids**: rows of equal cards that fill the window. Home: 4 headline cards (small-caps label, one big
+  number, a small chart), the main row (chart 2/3, list 1/3), a row of 5. Calendar: month 3/4 with a Week
+  column, summary + 6 tiles 1/4, a row of 5, a row of 4. New pages should use the same rhythm.
+- Styles live in `src/design/layout.css`; shell pieces in `src/app/ShellParts.tsx`.

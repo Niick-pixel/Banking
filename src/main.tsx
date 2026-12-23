@@ -9,6 +9,7 @@ import '@fontsource-variable/plus-jakarta-sans';
 import './design/studio.css';
 import './design/animations.css';
 import './design/glass.css';
+import './design/layout.css'; // v0.50 centered layout and the Home / Calendar grids
 import './design/phone.css';
 import './design/lg/adapter.css'; // last: where the kit's glass replaces the app's old glass
 import { ThemeProvider } from './app/theme';
