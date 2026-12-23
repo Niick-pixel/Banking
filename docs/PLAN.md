@@ -130,6 +130,17 @@ I'm not recommending native SwiftUI. You live on Windows, and the web version ca
     - **Setup guide:** `docs/PHONE.md` gains "No signal" and a 2-minute "Check it's working".
     - Tests: engine (offline, and a change during an upload, which fails without the fix); e2e `offline.spec.ts` against the
       production build, every page offline (fails when the file list is empty); e2e `phone.spec.ts` (fails without the width fix).
+74. **v0.49 — Liquid glass, done properly.**
+    - **Glass only on what floats:** the top bar pieces, + Add, dialogs, menus and popovers, the toast, the tour and lock cards,
+      and the phone's bottom bar and +. It is the MIT liquid glass kit (`src/design/lg/`), through `useGlass()`: real
+      refraction, created and destroyed with the piece, appearing by bending rather than fading.
+    - **Content is calm:** cards, tiles, lists, tables and the sidebar have a translucent fill and a soft edge, no blur.
+      14–24 glass pieces per page (up to 8 stacked) became 3–4 (5 with a menu open).
+    - **Readable:** every text on glass ≥ 4.5:1 with white and black behind it; dialogs and menus use a dense fill.
+    - **Settings respected live:** reduce transparency (app or system) makes floating pieces solid, increased contrast,
+      reduced motion, Background → Plain. The phone bar turns light or dark with what's under it (`data-tone`).
+    - The old refraction engine (`glassFx.ts`) is gone. Rules for future work: `CLAUDE.md` → Glass rules.
+    - Checks: no `<filter>` leak after 50 opens, keyboard focus, 16.7 ms scroll frames, all tests.
 12. **Windows desktop**: Tauri installer, signed OTA updates, data vault in a cloud-synced folder. See `DESKTOP_PLAN.md` (D1–D6).
 
 ## Workbook findings & open questions
