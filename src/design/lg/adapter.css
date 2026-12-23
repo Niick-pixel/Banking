@@ -87,7 +87,7 @@
 }
 
 /* Gold as text (small trend labels): a deeper gold so it reads at 4.5:1 on the card glass. */
-:root[data-backdrop="glass"] { --money-out-text: #85570c; }
+:root[data-backdrop="glass"] { --money-out-text: #6b4300; }
 :root[data-backdrop="glass"][data-theme="dark"] { --money-out-text: #f0c46c; }
 /* "More spending than last month" is money going out, not over budget: gold, not crimson. */
 .lg-card .kpi-trend.down { color: var(--money-out-text); }
@@ -182,6 +182,12 @@ a.lg-card:hover { transform: translateY(-1px); }
 :root[data-backdrop="glass"] .lg-card .attn .btn-primary { background: var(--money-in); color: #fff; border-color: transparent; box-shadow: none; }
 :root[data-backdrop="glass"][data-theme="dark"] .lg-card .attn .btn-primary { color: #0b1430; }
 
+/* Card glass without a live filter (speed, measured), v2: the kit blurs what is behind each card on every repaint
+   (a pointer sweep over Home went from 17 ms to 83–133 ms frames; 24 px no better), and a pre-blurred image pinned to
+   each card (background-attachment: fixed) is repainted on every scroll frame (Coach scrolled at 50 ms frames). So the
+   blur lives in ONE still layer: the wallpaper's soft copy (glass.css, .glass-backdrop::after, the kit's card filter
+   baked in), shown below the top bar. Cards are only the kit's translucent fill over it: same look, they scroll and
+   hover without repainting. The old notes follow. */
 /* Card glass without a live filter (speed, measured): the kit blurs what is behind each card on every repaint of the
    card, and a pointer sweep over Home went from 17 ms to 83–133 ms frames (blur 24 px no better). Behind the cards
    there is only the still wallpaper, so the blur is done once, ahead of time: a small copy of the wallpaper with the
@@ -192,10 +198,10 @@ a.lg-card:hover { transform: translateY(-1px); }
   background: var(--card-fill), linear-gradient(color-mix(in srgb, var(--solid-surface) 74%, transparent), color-mix(in srgb, var(--solid-surface) 74%, transparent));
 }
 :root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(.lg-card, .corner-btn, .today-tab) {
-  background: var(--card-fill), url("../wallpapers/northstar-light-card.jpg") center / cover no-repeat fixed;
+  background: var(--card-fill);
 }
 :root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.lg-card, .corner-btn, .today-tab) {
-  background: var(--card-fill), url("../wallpapers/northstar-dark-card.jpg") center / cover no-repeat fixed;
+  background: var(--card-fill);
 }
 @media (prefers-reduced-transparency: reduce) { :root :is(.lg-card, .corner-btn, .today-tab) { background: var(--bg-raised) !important; } }
 @media (prefers-contrast: more) { :root .lg-card { background: var(--bg-raised) !important; } }
@@ -203,3 +209,104 @@ a.lg-card:hover { transform: translateY(-1px); }
    bright fold (measured 1.6:1 for the last letters in dark without it). */
 :root[data-backdrop="glass"][data-wall="northstar"] .home-head :is(.when, h1, .home-line) { text-shadow: 0 0 12px rgb(255 255 255 / .7), 0 0 2px rgb(255 255 255 / .6); }
 :root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"] .home-head :is(.when, h1, .home-line) { text-shadow: 0 0 12px rgb(4 10 30 / .85), 0 0 2px rgb(4 10 30 / .8); }
+
+/* ═══ v0.55 Card glass on every screen ═══
+   Every content card in the app (the old calm surfaces: .glass, .home-card, .panel, and the sidebar) gets the same card
+   glass as Home: the kit's card fill over the pre-blurred wallpaper pinned to the window, the kit's card shadow and rim.
+   Dialogs and menus stay what they are (kit glass, or calm and opaque when wide). Anything boxed inside a card is an
+   inset. With Background → Plain or Reduce transparency none of this applies (glass.css keeps the calm surfaces). */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(:is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body, .lg, .sheet, .lg-card) *):not(.tabbar):not(.lg):not(.sheet):not(.lg-card), .sidebar) {
+  --text: var(--card-ink); --text-dim: var(--card-soft); --text-2: var(--card-soft); --text-3: var(--card-soft);
+  --text-faint: color-mix(in srgb, var(--card-soft) 90%, transparent); --glass-stroke: var(--card-line);
+  color: var(--text); border-color: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: var(--card-fill), linear-gradient(color-mix(in srgb, var(--solid-surface) 74%, transparent), color-mix(in srgb, var(--solid-surface) 74%, transparent));
+  box-shadow: 0 14px 34px rgb(20 30 60 / .13), 0 2px 5px rgb(20 30 60 / .08), inset 0 0 0 .5px rgb(20 30 60 / .1),
+    inset 0 2px 3px rgb(255 255 255 / .85), inset 0 -8px 14px -8px rgb(20 30 60 / .16), inset 0 0 22px rgb(255 255 255 / .28);
+}
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(:is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body, .lg, .sheet, .lg-card) *):not(.tabbar):not(.lg):not(.sheet):not(.lg-card), .sidebar) {
+  background: var(--card-fill);
+}
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) :is(:is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body, .lg, .sheet, .lg-card) *):not(.tabbar):not(.lg):not(.sheet):not(.lg-card), .sidebar) {
+  background: var(--card-fill);
+  box-shadow: 0 16px 40px rgb(0 0 0 / .34), inset 0 1px 2px rgb(255 255 255 / .22), inset 0 0 0 .5px rgb(255 255 255 / .1), inset 0 0 24px rgb(255 255 255 / .05);
+}
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) .sidebar { border-radius: 0; box-shadow: inset -1px 0 0 rgb(255 255 255 / .4), 8px 0 30px rgb(20 30 60 / .08); }
+/* A box inside a card is a shallow dip in the same glass (an inset), never a second card. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.glass, .home-card, .panel, .lg-card):not(.sheet):not(.lg) :is(.glass, .group):not(.lg) {
+  background: var(--card-inset); border-color: transparent; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4), inset 0 1px 3px rgb(20 30 60 / .1);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-backdrop="glass"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.glass, .home-card, .panel, .lg-card):not(.sheet):not(.lg) :is(.glass, .group):not(.lg) { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+:root[data-backdrop="glass"] .debts-panel .glass { background: transparent !important; box-shadow: none !important; }
+/* Tracks on any card: the card's own track. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.glass, .home-card, .panel) :is(.bar-track, .progress, .track, .meter) { background: var(--card-track); }
+/* Tags and small coloured words on card glass: the kit's card colours. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.glass, .home-card, .panel) .h-tag.good { color: var(--card-up); }
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.glass, .home-card, .panel) :is(.h-tag.bad, .h-count) { color: var(--card-down); }
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.glass, .home-card, .panel) .h-tag.warn { color: var(--card-warn); }
+
+/* Page titles and their lines sit on the wallpaper: the same soft halo as Home's greeting. */
+:root[data-backdrop="glass"][data-wall="northstar"] .page-head > :first-child :is(h1, p, small, span) { text-shadow: 0 0 12px rgb(255 255 255 / .7), 0 0 2px rgb(255 255 255 / .6); }
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"] .page-head > :first-child :is(h1, p, small, span) { text-shadow: 0 0 12px rgb(4 10 30 / .85), 0 0 2px rgb(4 10 30 / .8); }
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-theme="dark"]) .page-head > :first-child p { color: var(--card-soft); }
+
+/* Meaning colours as text on light card glass: the kit's deeper greens, reds and ambers (the theme's own read
+   3.4–4.4:1 over the brighter parts of the wallpaper). Dark keeps the theme's light ones (they pass). */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]):not([data-theme="dark"]) :is(.glass, .home-card, .panel, .lg-card, .sidebar):not(.sheet):not(.lg) {
+  --win: 7 85 42; --loss: 146 20 15; --amber: 122 74 0; --save: 18 82 96; --hers-rgb: 128 30 84; --mine-rgb: 30 58 134;
+  --income: #07552a; --expense: #92140f; --debt: #7a4a00; --savings: rgb(18 82 96); --hers: rgb(128 30 84); --mine: rgb(30 58 134);
+}
+/* Chart legends name a series; their words use the card's ink (the swatch keeps the colour). */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) .recharts-legend-item-text { color: var(--text-dim) !important; }
+/* Words that sit right on the wallpaper between cards (section lines, counts, hints) get the same halo as titles;
+   cards, glass and dialogs drop it. */
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) .page-scroll { text-shadow: 0 0 3px rgb(255 255 255 / .9), 0 0 8px rgb(255 255 255 / .85), 0 0 16px rgb(255 255 255 / .6); }
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) .page-scroll { text-shadow: 0 0 3px rgb(4 10 30 / .95), 0 0 8px rgb(4 10 30 / .9), 0 0 16px rgb(4 10 30 / .7); }
+:root[data-backdrop="glass"] .page-scroll :is(.glass, .home-card, .panel, .lg-card, .lg, .sheet, .btn, input, select, textarea, .h-tag) { text-shadow: none; }
+/* Sticky table cells cover what scrolls under them: the same pinned glass as their card, so they match it. */
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(.tracker .sticky, .tracker thead th, .btable .bt-name, .btable thead th, .inv-table thead th) {
+  background: var(--card-fill), url("../wallpapers/northstar-light-card.jpg") center / cover no-repeat fixed;
+}
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.tracker .sticky, .tracker thead th, .btable .bt-name, .btable thead th, .inv-table thead th) {
+  background: var(--card-fill), url("../wallpapers/northstar-dark-card.jpg") center / cover no-repeat fixed;
+}
+/* Pill switches that sit right on the wallpaper (page headers, the Coach's area chips) get the card material, so
+   their unselected words read like the rest; inside a card they stay a dip. */
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(.segmented, .rq-steps):not(:is(.glass, .home-card, .panel, .lg-card, .lg, .sheet) *) {
+  --text: var(--card-ink); --text-dim: var(--card-soft); --text-2: var(--card-soft); --text-faint: var(--card-soft);
+  background: var(--card-fill); border-color: transparent; text-shadow: none;
+  box-shadow: 0 6px 16px rgb(20 30 60 / .1), inset 0 0 0 .5px rgb(20 30 60 / .1), inset 0 1px 2px rgb(255 255 255 / .85);
+}
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.segmented, .rq-steps):not(:is(.glass, .home-card, .panel, .lg-card, .lg, .sheet) *) {
+  background: var(--card-fill);
+  box-shadow: 0 8px 20px rgb(0 0 0 / .3), inset 0 1px 1px rgb(255 255 255 / .2);
+}
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) .segmented :is(button, .chipopt, .chipopt-label) { color: var(--text-dim); }
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) .segmented :is(button[aria-checked="true"], button[aria-pressed="true"], .chipopt.on, .chipopt.on .chipopt-label) { color: var(--text); }
+/* Soft tints behind small coloured words (pills) on light card glass: lighter, so the deeper words read. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]):not([data-theme="dark"]) :is(.glass, .home-card, .panel, .lg-card):not(.sheet):not(.lg) {
+  --income-soft: rgb(7 85 42 / .08); --expense-soft: rgb(146 20 15 / .07); --debt-soft: rgb(122 74 0 / .06); --savings-soft: rgb(18 82 96 / .08);
+}
+/* The page's own small grey words (hints, counts, labels between cards) use the kit's soft ink: on the wallpaper the
+   theme's light grey can't reach 4.5:1. */
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) .page-scroll { --text-dim: var(--card-soft); --text-2: var(--card-soft); --text-faint: var(--card-soft); }
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) .page-scroll { --text-dim: #e9edf4; --text-2: #e9edf4; --text-faint: #e9edf4; }
+/* Browsers give buttons no text shadow of their own; plain buttons on the wallpaper take the page's halo. */
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) .page-scroll button:not(.btn) { text-shadow: inherit; }
+/* Colour with meaning in charts, every screen (as on Home): money in is night blue, money out gold, savings a
+   quiet slate blue. Scoped to the graphics (chart areas, report bars and their legend dots) because words and
+   pills use --expense to mean "over budget", which stays crimson. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.recharts-wrapper, .rep-bars, .rep-legend) {
+  --income: var(--money-in); --expense: var(--money-out); --savings: var(--cat-3); --chart-3: var(--money-in); --chart-2: var(--money-out);
+  --win: 31 58 134; --loss: 168 115 26;
+}
+:root[data-backdrop="glass"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.recharts-wrapper, .rep-bars, .rep-legend) { --win: 157 186 255; --loss: 232 184 90; }
+/* The report legend's swatches are <i class="lg in|out|sav"> (an old name, not kit glass): keep their colours. */
+.rep-legend i.lg { backdrop-filter: none !important; box-shadow: none !important; filter: none !important; }
+.rep-legend i.lg.in { background: var(--income) !important; } .rep-legend i.lg.out { background: var(--expense) !important; } .rep-legend i.lg.sav { background: var(--savings) !important; }
+/* Movement lists: every amount is money in or money out, not a warning, so night blue in and gold out (as on
+   Home). Over-budget marks elsewhere keep crimson. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.tx-list, .act-col-head, .act-group-head, .month-totals) {
+  --income: var(--money-in); --expense: var(--money-out-text);
+}

@@ -15,6 +15,7 @@ import './design/lg/glass-cards.css'; // the kit's card glass (.lg-card, .lg-ins
 import './design/lg/adapter.css'; // last: where the kit's glass replaces the app's old glass
 import { ThemeProvider } from './app/theme';
 import Shell from './app/Shell';
+import { WindowFrame } from './app/WindowFrame';
 import { QuickAddProvider } from './app/QuickAdd';
 import Dashboard from './routes/Dashboard';
 import { CoachProvider } from './app/coach';
@@ -165,6 +166,7 @@ setTimeout(() => idle(preload), 1500);
 void ready.finally(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
+      <WindowFrame />
       <LockGate>
         <RouterProvider router={router} />
       </LockGate>
