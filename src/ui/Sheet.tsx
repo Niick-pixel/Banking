@@ -71,11 +71,13 @@ export function Toast({ message, action, onAction, onDone }: { message: string; 
   const box = useRef<HTMLDivElement>(null);
   useGlass(box, GLASS.bar, { appear: true });
   useEffect(() => { const t = setTimeout(onDone, 6000); return () => clearTimeout(t); }, [onDone]);
-  return (
+  // At the page level, never inside a window: glass inside glass can't see the page (it was blind in Add a movement).
+  return createPortal(
     <div ref={box} className="glass glass-strong toast" role="status">
       <span>{message}</span>
       {action && <GlassBtn className="btn btn-sm" onClick={() => { onAction?.(); onDone(); }}>{action}</GlassBtn>}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

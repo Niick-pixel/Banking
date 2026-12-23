@@ -952,7 +952,7 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .dq-chip { display: inline-flex; align-items: center; gap: 0; }
 .dq-saved .rq-step { display: inline-flex; gap: 4px; align-items: center; }
 .dq-name { max-width: 240px; }
-.dq-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: rgb(var(--accent) / .08); position: sticky; top: 0; z-index: 2; backdrop-filter: blur(12px); }
+.dq-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, rgb(var(--accent)) 8%, var(--bg-raised)); position: sticky; top: 0; z-index: 2; } /* solid: no blur on content */
 .dq-bulk select.input { width: 180px; }
 .dq-bulk .btn { display: inline-flex; gap: 6px; align-items: center; }
 .dq-tagin { display: inline-flex; gap: 6px; }

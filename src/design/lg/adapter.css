@@ -31,17 +31,18 @@
 /* ── Dialogs, menus, popovers, the tour and lock cards, toasts: the glass is the outer piece; nothing inside is glass again. ── */
 /* A dialog is full of amounts and fields to read, so its glass is denser than a bar's (readability first):
    the bend still shows at the rim, the middle stays quiet behind the text. */
-:is(.sheet, .bell-panel, .tour-card, .lock-card, .inv-colpick, .toast).lg.lg[data-on="light"] { --lg-fill: rgb(255 255 255 / .74); }
-:is(.sheet, .bell-panel, .tour-card, .lock-card, .inv-colpick, .toast).lg.lg[data-on="dark"] { --lg-fill: rgb(24 26 34 / .86); } /* .76 measured 3.6:1 on chips with white behind: too thin */
+/* v2: the kit's .lg-sheet fill (added by useGlass). Light goes to .65, the prompt's ceiling: at the kit's .62 five
+   small grey labels in Add a movement measured 4.1–4.4:1 over the real page. Dark keeps the kit's .6 (≥ 4.8:1 measured). */
+.lg-sheet.lg.lg[data-on="light"] { --lg-fill: rgb(248 249 252 / .65); }
 :is(.sheet, .bell-panel, .tour-card, .lock-card, .inv-colpick, .toast).lg :is(.glass, .group, .chipgroup-tray, .btn, .input, input, select, textarea) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* ── Reduce transparency (the app's setting, or Windows'): the kit steps aside (useGlass.ts), and the
    floating pieces become solid instead of falling back to the old blur. ── */
-:root[data-transparency="reduced"] :is(.search-pill, .section-tabs, .top-sections, .icon-nav, .lg-capsule, .today-panel, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
+:root[data-transparency="reduced"] :is(.search-pill, .topnav-left, .section-tabs, .top-sections, .icon-nav, .lg-capsule, .today-panel, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
   background: var(--solid-surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root :is(.search-pill, .section-tabs, .top-sections, .icon-nav, .lg-capsule, .today-panel, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
+  :root :is(.search-pill, .topnav-left, .section-tabs, .top-sections, .icon-nav, .lg-capsule, .today-panel, .sheet.panel, .bell-panel, .toast, .tour-card, .lock-card, .tabbar, .inv-colpick) {
     background: var(--solid-surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   }
 }
@@ -50,8 +51,20 @@
 /* The + is the phone's one tinted glass button, in its own green. */
 .fab.lg-tint.lg { --tint: rgb(var(--accent)); }
 /* The bottom bar adapts to what's under it (adapt(), data-tone on the content). */
-.tabbar.lg.lg[data-on="dark"] { --lg-fill: rgb(12 14 22 / .5); color: #fff; }
-.tabbar.lg.lg[data-on="light"] { --lg-fill: rgb(255 255 255 / .62); }
+.tabbar.lg.lg[data-on="dark"] { --lg-fill: rgb(12 14 22 / .3); color: #fff; } /* v2: 30%, the prompt's ceiling (was .5) */
+.tabbar.lg.lg[data-on="light"] { --lg-fill: rgb(255 255 255 / .3); } /* was .62 */
 .fab.lg-tint.lg.lg[data-on] { color: var(--text-on-accent); }
 /* Over dark content (e.g. Home's tiles in the light theme) the bar's labels turn light with it. */
 .tabbar.lg[data-on="dark"] .tab:not(.active) { color: rgb(255 255 255 / .86); }
+/* The fill is at its ceiling, so the small grey text in light windows moves a quarter of the way toward the main
+   text colour (the theme's own tones, just firmer): every label then reads ≥ 4.5:1 over the real page. */
+.lg-sheet.lg[data-on="light"] { --text-dim: color-mix(in srgb, var(--text-dim) 75%, var(--text)); --text-faint: color-mix(in srgb, var(--text-faint) 65%, var(--text)); --need-ink: #8c4005; }
+/* Increased contrast: the name + search capsule turns black like all glass; what's inside it turns white. */
+@media (prefers-contrast: more) {
+  .topnav-left.lg :is(.brand, .search-pill, .search-pill kbd) { color: #fff !important; }
+  .topnav-left.lg .search-pill { background: transparent !important; outline: 1px solid #fff; }
+  .icon-nav.lg .icon-nav-item:not(.active), .lg-capsule.lg :is(.btn, .bell) { color: #fff !important; }
+}
+/* Glass appears by moving and bending, never by fading its own opacity (rule 6): the toast slides up only. */
+.toast.lg { animation-name: ns-toast-lg; }
+@keyframes ns-toast-lg { from { transform: translate(-50%, 24px) scale(.96); } to { transform: translate(-50%, 0); } }
