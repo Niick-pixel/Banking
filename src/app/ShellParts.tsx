@@ -60,7 +60,7 @@ export const badgeWhy = (id: string, n: number) => id === 'activity' ? `${n} bil
 /** The sections as icons in one capsule; the current one also shows its name. */
 export function IconNav({ currentId, badges, entry }: { currentId?: string; badges: Record<string, number>; entry: (s: (typeof SECTIONS)[number]) => string }) {
   const bar = useRef<HTMLElement>(null);
-  useGlass(bar, GLASS.bar);
+  useGlass(bar, GLASS.bar, { adaptive: true });
   return (
     <nav ref={bar} className="icon-nav lens-row" aria-label="Main" data-tour="sidebar">
       {SECTIONS.map((s) => {

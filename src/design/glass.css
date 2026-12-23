@@ -35,7 +35,7 @@
 }
 
 /* ── Wallpapers: large, soft, overlapping light. Enough shape for the glass to bend, never busy. ── */
-.glass-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; background-color: #f4f2f8; }
+.glass-backdrop, .glass-backdrop.lg-backdrop { position: fixed; inset: 0; z-index: 0 !important; overflow: visible; pointer-events: none; background-color: #f4f2f8; }
 :root[data-wall="aurora"] .glass-backdrop, .wall-prev[data-w="aurora"] { background:
   radial-gradient(ellipse 42vw 38vh at 10% 14%, #ffc6dd 0%, transparent 70%),
   radial-gradient(ellipse 40vw 44vh at 88% 6%, #bcd6ff 0%, transparent 70%),

@@ -121,8 +121,7 @@ export default function Shell() {
   const searchRef = useRef<HTMLButtonElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  useGlass(searchRef, GLASS.bar, { on: glass });
-  useGlass(toolsRef, GLASS.bar, { on: glass });
+  useGlass(toolsRef, GLASS.bar, { on: glass, adaptive: true });
   useGlass(addRef, GLASS.bar, { on: glass });
   // Phone: the bottom bar and the + float above the page.
   const tabbarRef = useRef<HTMLElement>(null);
@@ -137,6 +136,11 @@ export default function Shell() {
   const claim = useCallback(() => { setClaims((n) => n + 1); return () => setClaims((n) => n - 1); }, []);
   const shellCtx = useMemo(() => ({ layout, claim }), [layout, claim]);
   const center = layout === 'center';
+  // Centered layout: the name and the search are one glass piece (the page scrolls under the bar, so the
+  // name can't sit bare on top of the content). The sidebar layout keeps the search pill as its own glass.
+  const leftRef = useRef<HTMLDivElement>(null);
+  useGlass(leftRef, GLASS.bar, { on: glass && center, adaptive: true, remount: layout });
+  useGlass(searchRef, GLASS.bar, { on: glass && !center, adaptive: true, remount: layout });
   const month = useCalendar(today, addDays(today, 31));
   const nextBill = month.find((e) => e.status !== 'posted' && e.status !== 'skipped' && e.tone !== 'info' && e.tone !== 'income');
   const tools = (
@@ -205,7 +209,7 @@ export default function Shell() {
           )}
           {center && (
             <header className="topnav topnav-c">
-              <div className="topnav-left">
+              <div ref={leftRef} className="topnav-left">
                 <Link to="/" className="brand" aria-label="Northstar Economy, Home">
                   <img src={`${import.meta.env.BASE_URL}icon.png`} alt="" width={24} height={24} />
                   <span>Northstar</span>

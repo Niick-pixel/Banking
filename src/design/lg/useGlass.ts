@@ -15,14 +15,17 @@ import type { GlassHandle, GlassOptions } from './glass.js';
 type Kit = typeof import('./glass.js');
 let kit: Kit | null = null;
 let loading: Promise<Kit> | null = null;
-const loadKit = () => (loading ??= import('./glass.js').then((k) => (kit = k)));
+// LG2-TEST: dev builds expose the kit (glassDoctor, stripes) for the glass test. Remove after approval.
+const loadKit = () => (loading ??= import('./glass.js').then((k) => { if (import.meta.env.DEV) (window as unknown as { __lg: Kit }).__lg = k; return (kit = k); }));
 
 export const GLASS = {
-  /** Bars, pills and buttons. */
-  bar: { depth: 14, bezel: 16, blur: 6 } satisfies GlassOptions,
-  /** Dialogs and menus: bigger glass is thicker. */
-  dialog: { depth: 34, bezel: 38, blur: 14 } satisfies GlassOptions,
+  /** Bars, pills and buttons: the kit's own defaults (liquid glass v2). */
+  bar: {} satisfies GlassOptions,
+  /** Dialogs, menus and popovers: thicker, frosted in the middle so their text reads (v2 prompt). */
+  dialog: { depth: 46, bezel: 38, blur: 18 } satisfies GlassOptions,
 };
+/** Pieces that hold text to read (dialogs, menus, the toast) get the kit's denser "sheet" fill. */
+const isSheet = (o: GlassOptions, el: HTMLElement) => o === GLASS.dialog || el.classList.contains('toast');
 
 const root = () => document.documentElement;
 // No glass when the app's Background is Plain, or transparency is reduced (the app's setting or Windows').
@@ -51,7 +54,7 @@ export function useGlass(ref: RefObject<HTMLElement | null>, opts: GlassOptions,
     let frame = 0;
     let alive = true;
     let adapted = false;
-    const off = () => { cancelAnimationFrame(frame); frame = 0; g?.destroy(); g = null; el.classList.remove('lg', 'lg-frost'); delete el.dataset.on; };
+    const off = () => { cancelAnimationFrame(frame); frame = 0; g?.destroy(); g = null; el.classList.remove('lg', 'lg-frost', 'lg-sheet'); delete el.dataset.on; };
     const sync = (first: boolean) => {
       if (transparencyReduced()) { off(); return; }
       el.dataset.on = tone();
@@ -60,6 +63,7 @@ export function useGlass(ref: RefObject<HTMLElement | null>, opts: GlassOptions,
         frame = requestAnimationFrame(() => {
           frame = 0;
           if (!alive || g || transparencyReduced()) return;
+          if (isSheet(opts, el)) el.classList.add('lg-sheet');
           g = kit!.glass(el, opts);
           if (first && appear && !motionOff()) g.appear();
           if (adaptive && !adapted) { adapted = true; kit!.adapt(el, anyScroll); }
