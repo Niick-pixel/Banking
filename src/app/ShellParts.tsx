@@ -7,7 +7,8 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { CalendarClock, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { CalendarClock, Moon, Palette, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { openThemeStudio } from './ThemeStudio';
 import { GlassPill } from '../design/liquid';
 import { GLASS, useGlass } from '../design/lg/useGlass';
 import { canonicalPath, SECTIONS, SETTINGS_PATHS, sectionFor } from './nav';
@@ -90,6 +91,9 @@ export function CornerTools({ syncText, syncDot, attention }: { syncText: string
     <div className="corner-tools">
       <button type="button" className="corner-btn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? 'Switch to light' : 'Switch to dark'} title={dark ? 'Light' : 'Dark'}>
         {dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+      </button>
+      <button type="button" className="corner-btn" onClick={openThemeStudio} aria-label="Theme studio" title="Theme studio">
+        <Palette size={16} aria-hidden />
       </button>
       <Link to="/settings" className={`corner-btn ${inSettings ? 'active' : ''}`} aria-label="Settings" title={`Settings · ${syncText}`} data-tour="settings" aria-current={inSettings ? 'page' : undefined}>
         <SlidersHorizontal size={16} aria-hidden />

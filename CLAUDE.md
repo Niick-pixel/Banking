@@ -40,8 +40,19 @@ wallpapers, the calm surfaces and the selection pills.
 - **Centered** (default, Settings → Menu): top bar in three parts (name + search · icon row of sections ·
   tools + Add), pages in one centered column (1480 px; Wide 1720, Centered 1240), each page's section tabs
   beside its title (`HeadTabs` in `PageHeader`; the shell shows them itself only if a page has no header).
-  Bottom-left: light/dark and Settings. Right edge: Today. **Sidebar** is the older layout, kept as an option.
+  Bottom-left: light/dark, Theme studio and Settings (calm). Right edge: Today. **Sidebar** is the older layout, kept as an option.
 - **Card grids**: rows of equal cards that fill the window. Home: 4 headline cards (small-caps label, one big
   number, a small chart), the main row (chart 2/3, list 1/3), a row of 5. Calendar: month 3/4 with a Week
   column, summary + 6 tiles 1/4, a row of 5, a row of 4. New pages should use the same rhythm.
 - Styles live in `src/design/layout.css`; shell pieces in `src/app/ShellParts.tsx`.
+
+## Theme studio (v0.51)
+
+- `src/app/ThemeStudio.tsx`, opened from the bottom-left palette button, Settings → Appearance and the search
+  palette ("theme studio"); it's one `Sheet` (one glass piece). Your accent and typeface are inline `--accent`,
+  `--on-accent`, `--font-sans`, `--font-display` on `<html>`, set in `theme.tsx`.
+- The accent is passed through `readableAccent` (`src/design/accent.ts`) for the theme's card and page, so it
+  always reads at 4.5:1; `accent.test.ts` checks every swatch on every theme in both modes. Never use the accent
+  for money in or out (those keep `--income` / `--expense`).
+- Typefaces are system stacks only: nothing is downloaded or bundled.
+- "Looks" (localStorage `aufwind.looks`) store theme, mode, accent, glass, type, size and wallpaper.

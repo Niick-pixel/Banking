@@ -153,6 +153,16 @@ I'm not recommending native SwiftUI. You live on Windows, and the web version ca
       over twice the average), the month at a glance with six tiles, then the picked day, coming next, to confirm, recurring
       and suggested side by side, and by weekday, by category, biggest days and streaks at the bottom.
     - Phone: unchanged bottom bar; page tabs swipe in one row under the title.
+76. **v0.51 — Theme studio.** One window for the whole look, with a live preview drawn from your own numbers:
+    - **Starting points:** six ready combinations (The original, The ledger book, Quiet focus, Clean desk,
+      After hours, Long session).
+    - **Your own choices:** theme and mode, an **accent** (23 swatches or any colour; nudged per theme and mode so it
+      always reads at 4.5:1), glass (Liquid, Frosted, Solid, Plain), size, **type** (six system typefaces, nothing
+      downloaded) and wallpaper.
+    - **Looks:** save the combination under a name and put it back on in one click.
+    - **Where to open it:** the bottom-left palette button, Settings → Appearance, or "theme studio" in the search.
+    - **Fix found on the way:** with Background → Plain, the filled buttons in Paper, Graphite, Sage, Terracotta
+      and Ledger lost their colour, and red Delete buttons lost theirs everywhere. Both are restored.
 12. **Windows desktop**: Tauri installer, signed OTA updates, data vault in a cloud-synced folder. See `DESKTOP_PLAN.md` (D1–D6).
 
 ## Workbook findings & open questions

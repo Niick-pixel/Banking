@@ -4,6 +4,7 @@ import { Sheet } from '../ui/Sheet';
 import { useQuickAdd } from './QuickAdd';
 import { useLock } from './LockGate';
 import { useTheme } from './theme';
+import { openThemeStudio } from './ThemeStudio';
 import { getEngine } from '../sync';
 import { lockEnabled } from './lock';
 
@@ -36,6 +37,7 @@ export function CommandPalette({ pages }: { pages: { to: string; label: string; 
       { id: 'statement', label: 'Enter statement balances', keywords: 'reconcile net worth bank', run: close(() => nav('/net-worth')) },
       { id: 'save', label: 'Save to data folder now', keywords: 'sync onedrive', run: close(() => void getEngine()?.syncNow()) },
       { id: 'theme', label: `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`, keywords: 'theme appearance', run: close(() => setTheme(theme === 'dark' ? 'light' : 'dark')) },
+      { id: 'theme-studio', label: 'Open the Theme studio', keywords: 'theme studio accent colour color font type look appearance wallpaper', run: close(openThemeStudio) },
       ...(lockEnabled() ? [{ id: 'lock', label: 'Lock Northstar Economy now', keywords: 'pin security', run: close(lockNow) }] : []),
     ];
   }, [pages, qa, nav, lockNow, setTheme, theme]);

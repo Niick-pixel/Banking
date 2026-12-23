@@ -1,4 +1,5 @@
 import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom';
+import { ThemeStudio, useThemeStudio } from './ThemeStudio';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Search, Settings as SettingsIcon, Plus, Sparkles, LayoutDashboard, Gauge, ArrowLeftRight, PieChart, Menu } from 'lucide-react';
@@ -230,6 +231,7 @@ export default function Shell() {
           <AnimatedOutlet />
         </main>
       </div>
+      <ThemeStudioHost />
       {center && <><CornerTools syncText={syncText} syncDot={syncDot} attention={syncAttention} /><TodayDrawer /></>}
       </ShellCtx.Provider>
       <nav ref={tabbarRef} className="glass tabbar" aria-label="Main (mobile)">
@@ -292,4 +294,10 @@ function SidebarAccounts({ syncText, syncDot }: { syncText: string; syncDot: str
       <div className="side-sync"><i style={{ background: syncDot }} aria-hidden />{syncText}</div>
     </div>
   );
+}
+
+/** The Theme studio window, opened from the corner, Settings or the search palette. */
+function ThemeStudioHost() {
+  const [open, setOpen] = useThemeStudio();
+  return <ThemeStudio open={open} onClose={() => setOpen(false)} />;
 }
