@@ -6,7 +6,7 @@ import { useCssVar } from '../app/theme';
 import { Glass, Money, Pill, Segmented } from '../design/components';
 import { EmbedHead, Sheet } from '../ui/Sheet';
 import { emergencyFund, netWorthSeries } from '../domain/networth';
-import { computeTracker } from '../domain/tracker';
+import { computeTracker, finishedMonthsAverage } from '../domain/tracker';
 import { saveSnapshot } from '../db/repo';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, lastDayOfMonth, todayISO } from '../lib/dates';
@@ -16,13 +16,14 @@ import { GlassBtn } from '../design/liquid';
 const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const mLabel = (mk: string) => `${M[Number(mk.slice(5)) - 1]} ${mk.slice(2, 4)}`;
 
-/** Average monthly Fixed + Living spending over months with data (same as the workbook). */
+/** Average monthly Fixed + Living spending over the finished months with data (the month under way is left out). */
 export function useEssentials(year: number) {
   const l = useLedger();
+  const thisMonth = todayISO().slice(0, 7);
   return useMemo(() => {
     const t = computeTracker(year, l.transactions, l.categories, l.budgets, l.flowCtx);
-    return t.sections.filter((s) => s.group === 'Fixed' || s.group === 'Living').reduce((s, x) => s + x.subtotal.avg, 0);
-  }, [l, year]);
+    return finishedMonthsAverage(t, ['Fixed', 'Living'], thisMonth);
+  }, [l, year, thisMonth]);
 }
 
 export default function NetWorth({ embedded }: { embedded?: boolean } = {}) {
@@ -33,11 +34,11 @@ export default function NetWorth({ embedded }: { embedded?: boolean } = {}) {
   const [entry, setEntry] = useState(false);
   const [target, setTarget] = usePref('efTargetMonths');
   const [line, grid, axis] = useCssVar(['--chart-1', '--chart-grid', '--chart-axis']);
-  const series = useMemo(() => netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments }, year, today), [l, year, today]);
+  const series = useMemo(() => netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments, toCRC: l.toCRC }, year, today), [l, year, today]);
   const essentials = useEssentials(year);
   const current = series.at(-1);
   const potBal = new Map(l.pots.map((p) => [p.id, l.balances.get(p.accountId)?.pots.get(p.id) ?? 0]));
-  const ef = current ? emergencyFund(current, l.accounts, l.pots, potBal, essentials) : null;
+  const ef = current ? emergencyFund(current, l.accounts, l.pots, potBal, essentials, l.toCRC) : null;
   const acc = l.account;
   const years = [...new Set([...l.transactions.map((t) => Number(t.date.slice(0, 4))), Number(today.slice(0, 4))])].sort();
   const accountIds = [...new Set(series.flatMap((s) => s.accounts.map((a) => a.accountId)))];
@@ -101,12 +102,12 @@ export default function NetWorth({ embedded }: { embedded?: boolean } = {}) {
                     <tr className="group-row"><th className="sticky">Assets</th><td colSpan={series.length} /></tr>
                     {accountIds.filter((id) => acc.get(id)?.type !== 'credit_card').map((id) => (
                       <tr key={id}><th className="sticky" scope="row">{acc.get(id)?.name}</th>
-                        {series.map((s) => { const a = s.accounts.find((x) => x.accountId === id); return <td key={s.month} className="num" title={a?.source === 'statement' ? 'From your statement' : 'From the ledger'}>{a ? formatMoney(a.balance, 'CRC', { parens: true }) : '—'}{a?.source === 'statement' && <sup style={{ color: 'var(--income)' }}> S</sup>}</td>; })}</tr>
+                        {series.map((s) => { const a = s.accounts.find((x) => x.accountId === id); return <td key={s.month} className="num" title={a?.source === 'statement' ? 'From your statement' : 'From the ledger'}>{a ? formatMoney(a.balance, acc.get(id)?.currency ?? 'CRC', { parens: true }) : '—'}{a?.source === 'statement' && <sup style={{ color: 'var(--income)' }}> S</sup>}</td>; })}</tr>
                     ))}
                     <tr className="subtotal"><th className="sticky">Total assets</th>{series.map((s) => <td key={s.month} className="num">{formatMoney(s.assets, 'CRC', { parens: true })}</td>)}</tr>
                     <tr className="group-row"><th className="sticky">Liabilities</th><td colSpan={series.length} /></tr>
                     {debtIds.map((id) => (
-                      <tr key={id}><th className="sticky" scope="row">{l.debts.find((d) => d.id === id)?.creditor}</th>{series.map((s) => <td key={s.month} className="num">{formatMoney(s.debts.find((d) => d.debtId === id)?.balance ?? 0, 'CRC')}</td>)}</tr>
+                      <tr key={id}><th className="sticky" scope="row">{l.debts.find((d) => d.id === id)?.creditor}</th>{series.map((s) => <td key={s.month} className="num">{formatMoney(s.debts.find((d) => d.debtId === id)?.balance ?? 0, l.debts.find((d) => d.id === id)?.currency ?? 'CRC')}</td>)}</tr>
                     ))}
                     {series.some((s) => s.creditCards > 0) && <tr><th className="sticky">Credit cards</th>{series.map((s) => <td key={s.month} className="num">{formatMoney(Math.max(0, s.creditCards), 'CRC')}</td>)}</tr>}
                     {series.some((s) => s.tasaCeroPending > 0) && <tr><th className="sticky">Tasa Cero (not yet billed)</th>{series.map((s) => <td key={s.month} className="num">{formatMoney(s.tasaCeroPending, 'CRC')}</td>)}</tr>}

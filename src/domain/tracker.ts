@@ -19,6 +19,7 @@ export interface TrackerRow {
   vsBudget: number;         // budget − avg
   pctOfIncome: number;      // ytd / ytd income
   over: boolean[];          // per month: expense over budget / saving under budget
+  monthBudgets: number[];   // 12 budgets: a month's own budget, else the default
 }
 export interface TrackerSection { group: Category['group']; rows: TrackerRow[]; subtotal: { budget: number; months: number[]; ytd: number; avg: number } }
 export interface Tracker {
@@ -64,14 +65,15 @@ export function computeTracker(year: number, txs: Transaction[], categories: Cat
       const budget = budgetFor(budgets, category.id, '*');
       const ytd = sum(months);
       const avg = Math.round(ytd / monthsWithData);
+      const monthBudgets = Array.from({ length: 12 }, (_, m) => budgetFor(budgets, category.id, mk(m)));
       const over = months.map((v, m) => {
-        const b = budgetFor(budgets, category.id, mk(m));
+        const b = monthBudgets[m]!;
         if (!b || !v) return false;
         if (group === 'Income') return false;
         if (group === 'Savings') return v < b;
         return v > b;
       });
-      return { category, memo: isCardPaymentCategory(category) || undefined, budget, months, ytd, avg, vsBudget: budget - avg, pctOfIncome: ytdIncome ? ytd / ytdIncome : 0, over };
+      return { category, memo: isCardPaymentCategory(category) || undefined, budget, months, ytd, avg, vsBudget: budget - avg, pctOfIncome: ytdIncome ? ytd / ytdIncome : 0, over, monthBudgets };
     });
     const counted = rows.filter((r) => !r.memo);
     const months = Array.from({ length: 12 }, (_, m) => sum(counted.map((r) => r.months[m]!)));
@@ -98,12 +100,26 @@ export function budgetAlerts(t: Tracker, today: ISODate, warnAt = 0.8): BudgetAl
     if (!['Fixed', 'Living', 'Discretionary'].includes(s.group)) continue; // spending only: payments are in Plans
     for (const r of s.rows) {
       const spent = r.months[m - 1]!;
-      if (!r.budget || spent <= 0) continue;
-      const pct = spent / r.budget;
+      const budget = r.monthBudgets[m - 1]!; // this month's own budget (v0.61: was the default, so a raised December still alerted)
+      if (!budget || spent <= 0) continue;
+      const pct = spent / budget;
       // Fixed costs are lumpy (rent lands once), so only project living/discretionary.
       const projected = ['Living', 'Discretionary'].includes(s.group) ? Math.round((spent / d) * dim) : spent;
-      if (pct >= warnAt) out.push({ category: r.category, spent, budget: r.budget, pct, projected, level: pct > 1 ? 'over' : pct === 1 ? 'full' : 'warn' });
+      if (pct >= warnAt) out.push({ category: r.category, spent, budget, pct, projected, level: pct > 1 ? 'over' : pct === 1 ? 'full' : 'warn' });
     }
   }
   return out.sort((a, b) => b.pct - a.pct);
+}
+
+/**
+ * Average monthly spending in `groups` (e.g. Fixed + Living, the essentials), over the year's FINISHED months
+ * with income (before `currentMonth`): the month under way is only part-spent and would pull the average down.
+ * Falls back to the tracker's own average (current month included) when no earlier month has income.
+ */
+export function finishedMonthsAverage(t: Tracker, groups: Category['group'][], currentMonth: string): number {
+  const mk = (m: number) => `${t.year}-${String(m + 1).padStart(2, '0')}`;
+  const sections = t.sections.filter((s) => groups.includes(s.group));
+  const done = t.income.map((v, m) => (v > 0 && mk(m) < currentMonth ? m : -1)).filter((m) => m >= 0);
+  if (!done.length) return sum(sections.map((s) => s.subtotal.avg));
+  return Math.round(sum(done.map((m) => sum(sections.map((s) => s.subtotal.months[m]!)))) / done.length);
 }

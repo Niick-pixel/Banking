@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accelerate, amortize, debtServiceRatio, fundProgress, monthlyInterest, nextPaymentDate, payoffStrategy, paymentForTerm, scenarios, selfLoanProgress, verdict } from './debts';
+import { accelerate, amortize, averageMonthlyIncome, debtServiceRatio, fundProgress, monthlyInterest, nextPaymentDate, payoffStrategy, paymentForTerm, scenarios, selfLoanProgress, verdict } from './debts';
 import { crc, debt, tx } from '../test/factories';
 import type { Category, SelfLoan } from './schemas';
 
@@ -114,5 +114,16 @@ describe('loanPicture: one story for a loan with a fund', () => {
     expect(p.leftToSave).toBe(0);
     expect(p.saved).toBe(497_000_00);
     expect(p.payoffDate).toBe('2026-12-09');
+  });
+});
+
+describe('average monthly income', () => {
+  const f = (month: string, income: number) => ({ month, income });
+  it('leaves out the month under way', () => {
+    expect(averageMonthlyIncome([f('2026-09', crc(600_000)), f('2026-10', crc(800_000)), f('2026-11', crc(100_000))], '2026-11')).toBe(crc(700_000));
+  });
+  it('uses the current month only when no earlier month has income', () => {
+    expect(averageMonthlyIncome([f('2026-10', 0), f('2026-11', crc(300_000))], '2026-11')).toBe(crc(300_000));
+    expect(averageMonthlyIncome([], '2026-11')).toBe(0);
   });
 });

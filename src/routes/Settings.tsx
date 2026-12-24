@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { openThemeStudio } from '../app/ThemeStudio';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Bell, Landmark, Coins, Compass, ArrowUp, ArrowDown, Database, DollarSign, HelpCircle, LayoutDashboard, Palette, PieChart, RefreshCw, Shield, type LucideIcon } from 'lucide-react';
 import { Glass, Pill, Segmented } from '../design/components';
 import { PageHeader } from '../ui/Sheet';
@@ -9,7 +9,7 @@ import { APP_VERSION, chooseFolder, leaveOneDrive, connectOneDrive, hasSavedFold
 import { isTauri, supportsFolderAccess } from '../sync/backends';
 import { checkForUpdate, type UpdateInfo } from '../sync/updater';
 import { PALETTES, useTheme, type Appearance } from '../app/theme';
-import { SPRING, enterExit } from '../design/motion';
+import { SPRING } from '../design/motion';
 import { healthKey, useHealth, useHealthAll, useLedger } from '../app/data';
 import { backupFileText, backupIsEncrypted, restoreFromFileText } from '../sync/backup';
 import { EncryptionPanel } from './EncryptionPanel';
@@ -620,7 +620,7 @@ function OneDrivePanel({ run, connected }: { run: (label: string, fn: () => Prom
         <div style={{ display: 'grid', gap: 8 }}>
           <span className="small muted">1 · Paste the Application (client) ID of your Microsoft app registration.</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input className="input" style={{ flex: '1 1 260px' }} placeholder="00000000-0000-0000-0000-000000000000" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <input className="input" style={{ flex: '1 1 260px' }} aria-label="Application (client) ID" placeholder="00000000-0000-0000-0000-000000000000" value={typed} onChange={(e) => setTyped(e.target.value)} />
             <GlassBtn className="btn btn-primary" disabled={!/^[0-9a-f-]{36}$/i.test(typed.trim())} onClick={() => void import('../sync/onedrive').then((od) => { od.setClientId(typed); setId(typed.trim()); setWho(null); })}>Save</GlassBtn>
           </div>
         </div>
@@ -634,7 +634,7 @@ function OneDrivePanel({ run, connected }: { run: (label: string, fn: () => Prom
                 <GlassBtn key={sp.folderId} className="btn btn-primary" onClick={() => void run('Connected to OneDrive', () => connectOneDrive(sp))}>Use OneDrive{sp.folderPath}{sp.modified ? ` · saved ${sp.modified.slice(0, 10)}` : ''}</GlassBtn>
               )) : <span className="small muted">Not found by search yet (new files can take a few minutes to be indexed). Type the folder instead:</span>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <input className="input" style={{ flex: '1 1 220px' }} placeholder="Folder in OneDrive, e.g. Northstar Economy" value={path} onChange={(e) => setPath(e.target.value)} />
+              <input className="input" style={{ flex: '1 1 220px' }} aria-label="Folder in OneDrive" placeholder="Folder in OneDrive, e.g. Northstar Economy" value={path} onChange={(e) => setPath(e.target.value)} />
               <GlassBtn className="btn" disabled={!path.trim()} onClick={() => void run('Connected to OneDrive', async () => { const od = await import('../sync/onedrive'); const sp = await od.spotByPath(path); if (!sp) throw new Error(`No folder "${path}" in your OneDrive.`); await connectOneDrive(sp); })}>Use this folder</GlassBtn>
             </div>
           </div>
@@ -870,9 +870,8 @@ export default function Settings() {
         </nav>
         <div className="scroll-box" style={{ minWidth: 0, height: '100%', paddingRight: 4 }} tabIndex={0} aria-label={current.label}>
           {msg && <Glass strong pad={12} style={{ marginBottom: 12 }} role="status">{msg}</Glass>}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={cat} className="settings-panel" aria-label={current.label}
-              {...enterExit('base')}>
+          {/* v0.61: switches at once (it faded out, then in: a blank gap on every switch). */}
+          <div key={cat} className="settings-panel" aria-label={current.label}>
               {cat === 'appearance' && <AppearancePanel />}
               {cat === 'dashboard' && <DashboardPanel />}
               {cat === 'coach' && <CoachPanel />}
@@ -885,8 +884,7 @@ export default function Settings() {
               {cat === 'security' && <SecurityPanel />}
               {cat === 'updates' && <UpdatesPanel onMsg={setMsg} />}
               {cat === 'help' && <HelpPanel />}
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </div>
       </div>
     </div>

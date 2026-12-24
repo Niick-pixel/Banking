@@ -15,7 +15,7 @@ import { GlassBtn } from '../design/liquid';
 
 export function useCards() {
   const l = useLedger();
-  return useMemo(() => cardsSummary(l.accounts, l.balances, l.snapshots, todayISO()), [l.accounts, l.balances, l.snapshots]);
+  return useMemo(() => cardsSummary(l.accounts, l.balances, l.snapshots, todayISO(), l.toCRC), [l.accounts, l.balances, l.snapshots, l.toCRC]);
 }
 
 const dueText = (c: CardStatus) => (c.daysToDue === undefined ? 'no due day set' : c.daysToDue === 0 ? 'due today' : c.daysToDue === 1 ? 'due tomorrow' : `due ${formatDateCR(c.nextDue!).slice(0, 5)} · in ${c.daysToDue} days`);
@@ -40,7 +40,7 @@ export function CardsWidget({ compact }: { compact?: boolean }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <h2 className="card-h" style={{ margin: 0 }}>Credit cards <InfoTip text="What you owe on all your cards together, from your last balance check-in plus anything logged on the cards since. Paying a card moves money from checking to the card: it lowers the debt and isn't counted as spending again (the purchases already were)." /></h2>
-          <div className="money" style={{ fontSize: compact ? 24 : 30, fontWeight: 780, color: 'var(--debt)' }}>{formatMoney(s.totalOwed, 'CRC')}</div>
+          <div className="money" style={{ fontSize: compact ? 24 : 30, fontWeight: 780, color: 'var(--debt)' }}>{formatMoney(s.totalOwedCRC, 'CRC')}</div>
           <div className="small muted">owed on {s.cards.length} card{s.cards.length > 1 ? 's' : ''}{s.utilization !== undefined ? ` · ${Math.round(s.utilization * 100)}% of limits used` : ''}</div>
         </div>
         <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

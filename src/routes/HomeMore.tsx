@@ -119,7 +119,7 @@ export function BudgetPace({ month }: { month: string }) {
         </div>
         <ul className="h-watchlist">
           {watch.map((x) => (
-            <li key={x.c.id}><Link to={`/transactions?month=${month}&cat=${x.c.id}`}>{x.c.name}</Link>
+            <li key={x.c.id}><Link to={`/transactions?month=${month}&cat=${x.c.id}`} title={x.c.name}>{x.c.name}</Link>
               <span className="h-mini"><span style={{ width: `${Math.min(1, x.pct) * 100}%` }} className={x.pct > 1 ? 'over' : x.pct > timePct + 0.1 ? 'warn' : ''} /></span>
               <span className="small" title={`${Math.round(x.pct * 100)}%`}>{x.pct * 100 > 999 ? '>999%' : `${Math.round(x.pct * 100)}%`}</span></li>
           ))}

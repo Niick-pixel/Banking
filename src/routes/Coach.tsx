@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertOctagon, AlertTriangle, BellOff, ChevronDown, Info, Lightbulb, ThumbsDown, Trophy, X } from 'lucide-react';
@@ -223,7 +223,7 @@ export function InsightCard({ i, compact, full }: { i: Insight; compact?: boolea
         {i.action && !['log_reason', 'update_balance'].includes(i.action.kind) && <GlassBtn className="btn btn-sm btn-primary" onClick={() => void act()}>{i.action.label}</GlassBtn>}
         {!compact && extras.map((x) => <GlassBtn key={x.label} className="btn btn-sm" onClick={x.run}>{x.label}</GlassBtn>)}
         {full && cat && !extras.some((x) => x.label.startsWith('See ')) && <GlassBtn className="btn btn-sm" onClick={() => nav(`/transactions?month=${month}&cat=${cat.id}`)}>See {cat.name} movements</GlassBtn>}
-        {full && cat && primaryTo !== '/budget' && <GlassBtn className="btn btn-sm" onClick={() => nav('/budget')}>Open the budget</GlassBtn>}
+        {full && cat && primaryTo !== '/tracker' && <GlassBtn className="btn btn-sm" onClick={() => nav('/tracker')}>Open the budget</GlassBtn>}
         {!compact && !i.requiresReason && <button className="btn btn-sm btn-ghost" title="Hide it until tomorrow" onClick={() => void coach.snooze(i, 1)}>Remind me tomorrow</button>}
         {full && !i.requiresReason && <button className="btn btn-sm btn-ghost" title="Hide it for 3 days" onClick={() => void coach.snooze(i, 3)}>In 3 days</button>}
         {full && !i.requiresReason && <button className="btn btn-sm btn-ghost" title="Hide it for a week" onClick={() => void coach.snooze(i, 7)}>In a week</button>}
@@ -353,23 +353,6 @@ export function SafeToSpendCard() {
   );
 }
 
-export function CoachTop() {
-  const { run } = useCoach();
-  if (!run) return null;
-  const top = run.dispatch.top;
-  return (
-    <div style={{ display: 'grid', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <h2 className="card-h">Coach</h2>
-        <Link to="/coach" className="small">Inbox ({run.dispatch.inbox.length}) →</Link>
-      </div>
-      {top.length === 0 ? <p className="muted small" style={{ margin: 0 }}>Nothing needs you right now.</p> : (
-        <div style={{ display: 'grid', gap: 10 }}><AnimatePresence>{top.map((i) => <InsightCard key={i.dedupeKey} i={i} compact />)}</AnimatePresence></div>
-      )}
-    </div>
-  );
-}
-
 // ── The Coach page: one window ─────────────────────────────────────────────
 function Inbox() {
   const { run, patchState } = useCoach();
@@ -484,6 +467,8 @@ function WantsPanel() {
   const { run, state, addWant, decideWant } = useCoach();
   const loc = useLocation();
   const [name, setName] = useState(new URLSearchParams(loc.search).get('store') ?? '');
+  // The cooling-off action can land here while already on /coach: fill the field from each new ?store=.
+  useEffect(() => { const s = new URLSearchParams(loc.search).get('store'); if (s) setName(s); }, [loc.search]);
   const [raw, setRaw] = useState('');
   const amount = parseAmountInput(raw, 'CRC');
   const now = Date.now();

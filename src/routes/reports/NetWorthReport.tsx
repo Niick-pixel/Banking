@@ -21,7 +21,7 @@ export default function NetWorthReport() {
   const [view, setView] = useState<'trend' | 'stacked'>('trend');
 
   const rows = useMemo<Row[]>(() => {
-    const inp = { accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments };
+    const inp = { accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments, toCRC: l.toCRC };
     const out: Row[] = [];
     const y0 = Number(range.from.slice(0, 4)) - 1, y1 = Number(range.to.slice(0, 4));
     for (let y = y0; y <= y1; y++) {

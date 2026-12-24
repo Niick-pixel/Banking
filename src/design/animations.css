@@ -34,7 +34,7 @@
 
 /* Opening things: month sections, <details>, repair banners. */
 details[open] > :not(summary) { animation: ns-slide-down calc(.35s * var(--motion, 1)) var(--ease-out) backwards; }
-.repair-banner { animation: ns-slide-down calc(.45s * var(--motion, 1)) var(--ease-out) backwards; }
+/* .repair-banner: no entrance animation (it showed on every visit, v0.61). */
 
 /* Popovers, tooltips and toasts. */
 .infotip-pop { animation: ns-pop calc(.22s * var(--motion, 1)) var(--ease-pop) backwards; transform-origin: top left; }
