@@ -62,10 +62,10 @@ export function PaydayChecklist({ r, compact, onGo }: { r: PaydayRoutineApi; com
             <span className="payday-what">
               <button type="button" className="payday-link" onClick={() => go(s.to)}>{s.title}</button>
               <small>{s.detail}</small>
-              {items.length > 0 && !s.done && (
+              {items.length > 0 && !s.done && !compact && (
                 <span className="payday-items">
-                  {items.slice(0, compact ? 3 : 6).map((x, j) => <span key={j}><span>{x.title} <small>{formatDateCR(x.date).slice(0, 5)}</small></span>{x.amount !== undefined && <b className="money">{crc(x.amount)}</b>}</span>)}
-                  {items.length > (compact ? 3 : 6) && <small>and {items.length - (compact ? 3 : 6)} more</small>}
+                  {items.slice(0, 6).map((x, j) => <span key={j}><span>{x.title} <small>{formatDateCR(x.date).slice(0, 5)}</small></span>{x.amount !== undefined && <b className="money">{crc(x.amount)}</b>}</span>)}
+                  {items.length > 6 && <small>and {items.length - 6} more</small>}
                 </span>
               )}
             </span>

@@ -383,7 +383,7 @@ function FxPanel() {
     <>
       <Section title="Dollar expenses" sub="When you add an expense in dollars, Northstar Economy converts it to colones at the rate of the day it was made. The rate, its date and source are saved with the expense, and you can always type your own (e.g. the exact rate on your card statement).">
         <Row label="Latest saved rate" hint="The newest rate on this device. Used when you're offline.">
-          <span className="fx-saved">{saved ? <><b className="money">{formatMoney(saved.rate, 'CRC')}</b> per $1 <span className="small muted">· {rateLabel({ ...saved.info, origin: 'fresh' }, today)}</span></> : <span className="muted small">None yet: one is saved the first time a rate is fetched.</span>}</span>
+          <span className="fx-saved">{saved ? <><b className="money">{formatMoney(saved.rate, 'CRC', { decimals: 2 })}</b> per $1 <span className="small muted">· {rateLabel({ ...saved.info, origin: 'fresh' }, today)}</span></> : <span className="muted small">None yet: one is saved the first time a rate is fetched.</span>}</span>
         </Row>
         <Row label="Where rates come from">
           <Segmented<FxPrefs['source']> label="Rate source" value={fx.source} onChange={(source) => save({ source })} options={[{ value: 'auto', label: 'BCCR, then market' }, { value: 'bccr', label: 'BCCR only' }, { value: 'market', label: 'Market only' }, { value: 'manual', label: 'I type it' }]} />
@@ -397,7 +397,7 @@ function FxPanel() {
         <Row label="Email you subscribed with"><input className="input" type="email" aria-label="BCCR email" defaultValue={fx.bccrEmail} onBlur={(e) => save({ bccrEmail: e.target.value.trim() })} /></Row>
         <Row label="Token" hint="Stored in your data file (encrypted if you turned encryption on)."><input className="input" aria-label="BCCR token" defaultValue={fx.bccrToken} autoComplete="off" spellCheck={false} onBlur={(e) => save({ bccrToken: e.target.value.trim() })} /></Row>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <GlassBtn className="btn" onClick={async () => { setTest('Checking…'); try { const q = await rateWithInfo(todayISO(), fx); setTest(q ? `${formatMoney(q.rate, 'CRC')} per $1 · ${rateLabel(q.info, todayISO())}` : 'No rate available right now. You can still type rates by hand.'); } catch (e) { setTest(`Failed: ${e}`); } }}>Test: get today's rate</GlassBtn>
+          <GlassBtn className="btn" onClick={async () => { setTest('Checking…'); try { const q = await rateWithInfo(todayISO(), fx); setTest(q ? `${formatMoney(q.rate, 'CRC', { decimals: 2 })} per $1 · ${rateLabel(q.info, todayISO())}` : 'No rate available right now. You can still type rates by hand.'); } catch (e) { setTest(`Failed: ${e}`); } }}>Test: get today's rate</GlassBtn>
           {test && <span className="small" role="status">{test}</span>}
         </div>
       </Section>

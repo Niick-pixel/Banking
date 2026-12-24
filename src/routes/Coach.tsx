@@ -369,8 +369,8 @@ function Inbox() {
   return (
     <div className="coach-grid fill">
       <div className="coach-main">
-        <ChipGroup<AreaId> multi label="About" note="all when none picked" value={filter} onChange={setFilter}
-          options={counts.map(({ a, n, worst }) => ({ value: a, label: `${AREAS[a].label} ${n}${worst ? ' •' : ''}`, tone: worst === 'critical' ? 'loss' as const : undefined }))} aside={`${list.length} of ${inbox.length}`} />
+        {inbox.length > 0 && <ChipGroup<AreaId> multi label="About" note="all when none picked" value={filter} onChange={setFilter}
+          options={counts.map(({ a, n, worst }) => ({ value: a, label: `${AREAS[a].label} ${n}${worst ? ' •' : ''}`, tone: worst === 'critical' ? 'loss' as const : undefined }))} aside={`${list.length} of ${inbox.length}`} />}
         {/* v0.59: one alert at a time, the most important first (the inbox is ranked). Dismiss, snooze or act on it
             and the next one slides in, until none are left. ‹ › (or ← →) look ahead without dismissing anything. */}
         <div className="scroll-box fill stack coach-deck-box" aria-label="Coach alerts">
@@ -433,7 +433,7 @@ function SnoozedList() {
         <ul>
           {list.map(({ insight: i, until }) => (
             <li key={i.dedupeKey}>
-              <span className="coach-snoozed-what"><span>{i.title}</span><small>Back {returnsWhen(until, today)} ({formatDateCR(until).slice(0, 5)})</small></span>
+              <span className="coach-snoozed-what"><span>{i.title}</span><small>Back {returnsWhen(until, today)}{/^on \d/.test(returnsWhen(until, today)) ? '' : ` (${formatDateCR(until).slice(0, 5)})`}</small></span>
               <button className="btn btn-ghost btn-sm" onClick={() => wake(i.dedupeKey)}>Bring back now</button>
             </li>
           ))}
