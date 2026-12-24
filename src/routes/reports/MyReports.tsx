@@ -116,7 +116,7 @@ export default function MyReports() {
                   <div key={r.id} className="rq-saved-row">
                     <span className="nm"><b>{r.name}</b><span className="small faint">{MEASURES.find((m) => m.value === r.measure)?.label} by {SPLITS.find((s) => s.value === r.split)?.label.toLowerCase()} · {RANGE_LABEL[r.range.preset]}{r.filters.length ? ` · ${r.filters.length} filter${r.filters.length > 1 ? 's' : ''}` : ''}</span></span>
                     <button className="icon-btn" aria-label={`Edit ${r.name}`} title="Edit" onClick={() => setEditing(r)}><Pencil size={14} /></button>
-                    <button className="icon-btn" aria-label={`Delete ${r.name}`} title="Delete" onClick={() => deleteSpec(r.id)}><Trash2 size={14} /></button>
+                    <button className="icon-btn" aria-label={`Delete ${r.name}`} title="Delete" onClick={() => { if (window.confirm(`Delete the report “${r.name}”? It is also removed from any dashboard that shows it.`)) deleteSpec(r.id); }}><Trash2 size={14} /></button>
                   </div>
                 ))}
               </div>

@@ -86,6 +86,9 @@ export default function Rules() {
   );
 }
 
+/** The split lines' percentages added up (they must make 100). */
+const splitSum = (lines: { pct: number }[]) => Math.round(lines.reduce((s, x) => s + x.pct, 0) * 100) / 100;
+
 function Editor({ rule, onClose, onSave }: { rule: UserRule; onClose: () => void; onSave: (r: UserRule) => void }) {
   const l = useLedger();
   const [r, setR] = useState<UserRule>(rule);
@@ -95,7 +98,7 @@ function Editor({ rule, onClose, onSave }: { rule: UserRule; onClose: () => void
   const sample = useMemo(() => previewRules(l.transactions, [{ ...r, active: true }]), [r, l.transactions]);
   const problems = [
     ...r.triggers.flatMap((t) => (t.field === 'description' || t.field === 'notes') ? (!t.value.trim() ? ['A text trigger is empty'] : t.op === 'regex' && badPattern(t.value) ? [`Pattern: ${badPattern(t.value)}`] : []) : t.field === 'account' && !t.value ? ['Choose an account'] : t.field === 'weekday' && !t.days.length ? ['Pick at least one day'] : []),
-    ...r.actions.flatMap((a) => a.type === 'category' && !a.categoryId ? ['Choose a category'] : a.type === 'tag' && !a.tag.trim() ? ['The tag is empty'] : a.type === 'rename' && !a.description.trim() ? ['The new name is empty'] : a.type === 'split' && a.lines.some((x) => !x.categoryId || x.pct <= 0) ? ['Each split line needs a category and a %'] : []),
+    ...r.actions.flatMap((a) => a.type === 'category' && !a.categoryId ? ['Choose a category'] : a.type === 'tag' && !a.tag.trim() ? ['The tag is empty'] : a.type === 'rename' && !a.description.trim() ? ['The new name is empty'] : a.type === 'split' && a.lines.some((x) => !x.categoryId || x.pct <= 0) ? ['Each split line needs a category and a %'] : a.type === 'split' && splitSum(a.lines) !== 100 ? [`The split adds up to ${splitSum(a.lines)}%, not 100%`] : []),
     ...(!r.triggers.length ? ['Add at least one trigger'] : []), ...(!r.actions.length ? ['Add at least one action'] : []),
   ];
   const accounts = l.accounts.filter((a) => !a.archived);
@@ -153,6 +156,7 @@ function Editor({ rule, onClose, onSave }: { rule: UserRule; onClose: () => void
                   <CategorySelect categories={l.categories} groups={['Fixed', 'Living', 'Discretionary']} label="Split category" value={ln.categoryId} onChange={(v) => setA(i, { ...a, lines: a.lines.map((x, j) => (j === k ? { ...x, categoryId: v } : x)) })} />
                 </span>)}
                 <button className="btn btn-ghost btn-sm" onClick={() => setA(i, { ...a, lines: [...a.lines, { categoryId: '', pct: 10 }] })}><Plus size={13} /> Line</button>
+                {splitSum(a.lines) !== 100 && <span role="alert" className="small" style={{ color: 'var(--expense)' }}>Adds up to {splitSum(a.lines)}%; make the lines add up to 100%.</span>}
               </span>}
               {(a.type === 'unneeded' || a.type === 'reviewed') && <span className="small faint">{a.type === 'unneeded' ? 'Counts in Weak spots as something you didn’t need.' : 'Takes it off To review.'}</span>}
               <button className="icon-btn" aria-label="Remove action" onClick={() => set({ actions: r.actions.filter((_, j) => j !== i) })}><X size={15} /></button>

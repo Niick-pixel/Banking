@@ -620,7 +620,7 @@ function OneDrivePanel({ run, connected }: { run: (label: string, fn: () => Prom
         <div style={{ display: 'grid', gap: 8 }}>
           <span className="small muted">1 · Paste the Application (client) ID of your Microsoft app registration.</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input className="input" style={{ flex: '1 1 260px' }} placeholder="00000000-0000-0000-0000-000000000000" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <input className="input" style={{ flex: '1 1 260px' }} aria-label="Application (client) ID" placeholder="00000000-0000-0000-0000-000000000000" value={typed} onChange={(e) => setTyped(e.target.value)} />
             <GlassBtn className="btn btn-primary" disabled={!/^[0-9a-f-]{36}$/i.test(typed.trim())} onClick={() => void import('../sync/onedrive').then((od) => { od.setClientId(typed); setId(typed.trim()); setWho(null); })}>Save</GlassBtn>
           </div>
         </div>
@@ -634,7 +634,7 @@ function OneDrivePanel({ run, connected }: { run: (label: string, fn: () => Prom
                 <GlassBtn key={sp.folderId} className="btn btn-primary" onClick={() => void run('Connected to OneDrive', () => connectOneDrive(sp))}>Use OneDrive{sp.folderPath}{sp.modified ? ` · saved ${sp.modified.slice(0, 10)}` : ''}</GlassBtn>
               )) : <span className="small muted">Not found by search yet (new files can take a few minutes to be indexed). Type the folder instead:</span>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <input className="input" style={{ flex: '1 1 220px' }} placeholder="Folder in OneDrive, e.g. Northstar Economy" value={path} onChange={(e) => setPath(e.target.value)} />
+              <input className="input" style={{ flex: '1 1 220px' }} aria-label="Folder in OneDrive" placeholder="Folder in OneDrive, e.g. Northstar Economy" value={path} onChange={(e) => setPath(e.target.value)} />
               <GlassBtn className="btn" disabled={!path.trim()} onClick={() => void run('Connected to OneDrive', async () => { const od = await import('../sync/onedrive'); const sp = await od.spotByPath(path); if (!sp) throw new Error(`No folder "${path}" in your OneDrive.`); await connectOneDrive(sp); })}>Use this folder</GlassBtn>
             </div>
           </div>

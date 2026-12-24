@@ -338,14 +338,17 @@ function DebtForm({ debt, onDone }: { debt?: Debt; onDone: () => void }) {
 function ConfirmForm({ debt, onDone }: { debt: Debt; onDone: () => void }) {
   const [raw, setRaw] = useState(debt.confirmedBalance ? String(debt.confirmedBalance.amount / 100) : '');
   const [date, setDate] = useState(todayISO());
+  const amount = parseAmountInput(raw, 'CRC');
+  const problem = raw.trim() && amount === null ? 'That amount isn’t a number.' : !date ? 'Pick the date of the balance.' : '';
   return (
-    <form onSubmit={(e) => { e.preventDefault(); const a = parseAmountInput(raw, 'CRC'); if (a !== null) void saveDebt({ ...debt, confirmedBalance: { date, amount: a } }).then(onDone); }} style={{ display: 'grid', gap: 12 }}>
+    <form onSubmit={(e) => { e.preventDefault(); if (amount !== null && date) void saveDebt({ ...debt, confirmedBalance: { date, amount } }).then(onDone); }} style={{ display: 'grid', gap: 12 }}>
       <p className="small muted" style={{ margin: 0 }}>What does {debt.creditor} (or the statement) say you owe? The app compares this with your logged payments and flags any gap.</p>
       <div className="grid2">
         <div className="field"><label htmlFor="cf-a">Balance owed</label><input id="cf-a" data-autofocus className="input" inputMode="decimal" value={raw} onChange={(e) => setRaw(e.target.value)} /></div>
         <div className="field"><label htmlFor="cf-d">As of</label><input id="cf-d" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit">Confirm</GlassBtn></div>
+      {problem && <p role="alert" className="small" style={{ color: 'var(--expense)', margin: 0 }}>{problem}</p>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><GlassBtn className="btn btn-primary" type="submit" disabled={amount === null || !date}>Confirm</GlassBtn></div>
     </form>
   );
 }
