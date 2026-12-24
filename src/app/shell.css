@@ -565,6 +565,12 @@ h2 { font-size: 15px; }
 .qa-strip .chipgroup-inline { grid-template-columns: auto minmax(0, 1fr); }
 .qa-strip .chipgroup:first-child { flex: 1 1 420px; }
 .qa-date { width: 128px; height: 28px; font-size: 12px; }
+/* Paste alert: a plain box above the date row (never glass: the window is calm) */
+.qa-paste { display: grid; gap: 6px; width: 100%; padding: 8px 10px; border-radius: 14px; background: rgb(var(--accent) / .06); border: 1px solid var(--glass-stroke); }
+.qa-paste textarea { width: 100%; min-height: 58px; resize: vertical; font-size: 12.5px; line-height: 1.4; padding: 6px 8px; }
+.qa-paste-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.qa-pasted { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 4px 6px 4px 10px; }
+.qa-paste-btn { display: inline-flex; gap: 6px; align-items: center; }
 .qa-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, .9fr); gap: 16px; height: 100%; }
 .qa-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .qa-col > .group, .qa-context, .qa-note, .qa-summary { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-chip); align-content: start; }
