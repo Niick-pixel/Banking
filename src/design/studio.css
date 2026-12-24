@@ -994,3 +994,6 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 
 /* Lists drawn a part at a time (src/ui/Progressive.tsx): the "show more" row at the end. */
 .more-on-scroll { display: flex; justify-content: center; padding: 10px 0 4px; }
+/* v0.56 Home Spend by category: payments on cards and loans, one quiet line under the list (not spending). */
+.h-debt-line { flex: none; color: var(--text-dim); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.h-debt-line:hover { color: var(--text); text-decoration: underline; }

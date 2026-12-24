@@ -142,11 +142,16 @@ export default function Dashboard() {
   const billsTotal = bills.reduce((s, b) => s + (b.amount ?? 0), 0);
 
   // ── Spending by category ──
-  const spendRows = [...(f?.byCategory ?? [])].map(([id, v]) => ({ c: l.category.get(id)!, v })).filter((x) => x.c && SPEND_GROUPS.includes(x.c.group as (typeof SPEND_GROUPS)[number]) && x.v > 0).sort((a, b) => b.v - a.v);
-  const spendTotal = spendRows.reduce((s, x) => s + x.v, 0);
+  // Same basis as the Living costs card (v0.56): what you consumed, by category. Card payments, loan principal and
+  // savings are not spending (the purchases were already counted), so they are one line of their own below.
+  const spendRows = [...(f?.livingByCategory ?? [])].map(([id, v]) => ({ c: l.category.get(id)!, v })).filter((x) => x.c && x.v > 0).sort((a, b) => b.v - a.v);
+  const spendTotal = Math.max(0, f?.expenses ?? 0);
+  const uncategorized = Math.max(0, spendTotal - spendRows.reduce((s, x) => s + x.v, 0));
+  const paidOnDebts = f ? f.cardPaid + f.loanPaid : 0;
   const spendBudget = spendCats.reduce((s, c) => s + budgetFor(l.budgets, c.id, mk), 0);
   const top = spendRows.slice(0, 4);
-  const rest = spendRows.slice(4).reduce((s, x) => s + x.v, 0);
+  const rest = spendRows.slice(4).reduce((s, x) => s + x.v, 0) + uncategorized;
+  const restCount = spendRows.slice(4).length + (uncategorized > 0 ? 1 : 0);
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 19 ? 'Good afternoon' : 'Good evening';
@@ -304,7 +309,8 @@ export default function Dashboard() {
 
         <section className="home-card lg-card span-4" aria-label="Spending by category">
           <div className="head"><h2>Spend by category</h2><span className="small muted">{MN[month - 1]}</span></div>
-          <div className="spend-total"><b>{crc(spendTotal)}</b>{spendBudget > 0 && <span className={`h-tag ${spendTotal <= spendBudget ? 'good' : 'bad'}`}>{crc(Math.abs(spendBudget - spendTotal))} {spendTotal <= spendBudget ? 'under budget' : 'over budget'}</span>}</div>
+          <div className="spend-total"><b>{crc(spendTotal)}</b>{spendBudget > 0 && <span className={`h-tag ${spendTotal <= spendBudget ? 'good' : 'bad'}`}>{crc(Math.abs(spendBudget - spendTotal))} {spendTotal <= spendBudget ? 'under budget' : 'over budget'}</span>}
+            {paidOnDebts > 0 && <Link to="/debts" className="h-debt-line small" title={`Also paid ${crc(paidOnDebts)} on credit cards and loans this month. Not spending: the purchases were already counted when you made them.`}>+{shortMoney(paidOnDebts)} to debts</Link>}</div>
           {spendTotal > 0 && (
             <div className="h-stack" role="img" aria-label={`Split: ${top.map((x) => `${x.c.name} ${Math.round((x.v / spendTotal) * 100)}%`).join(', ')}${rest ? `, everything else ${Math.round((rest / spendTotal) * 100)}%` : ''}`}>
               {top.map((x, k) => <span key={x.c.id} style={{ flex: x.v, background: `var(--cat-${k + 1})` }} />)}
@@ -318,8 +324,8 @@ export default function Dashboard() {
               const st = pct === undefined ? { t: 'No budget', c: '' } : pct > 1 ? { t: `${Math.round((pct - 1) * 100)}% over`, c: 'over' } : pct >= 0.9 ? { t: 'On budget', c: '' } : { t: `${Math.round((1 - pct) * 100)}% under`, c: 'under' };
               return (<li key={x.c.id}><i style={{ background: `var(--cat-${k + 1})` }} /><Link to={`/transactions?month=${mk}&cat=${x.c.id}`}>{x.c.name}</Link><span className={`st ${st.c}`}>{st.t}</span><span className="amt">{crc(x.v)}</span></li>);
             })}
-            {rest > 0 && <li><i style={{ background: 'var(--cat-5)' }} /><Link to="/tracker">Everything else</Link><span className="st">{spendRows.length - 4} categories</span><span className="amt">{crc(rest)}</span></li>}
-            {top.length === 0 && <li style={{ display: 'block' }} className="muted small">No spending yet this month.</li>}
+            {rest > 0 && <li><i style={{ background: 'var(--cat-5)' }} /><Link to="/tracker">Everything else</Link><span className="st">{restCount === 1 && uncategorized > 0 ? 'no category' : `${restCount} ${restCount === 1 ? 'category' : 'categories'}`}</span><span className="amt">{crc(rest)}</span></li>}
+            {top.length === 0 && rest === 0 && <li style={{ display: 'block' }} className="muted small">No spending yet this month.</li>}
           </ul>
         </section>
         <BudgetPace month={mk} />

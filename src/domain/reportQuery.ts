@@ -196,7 +196,7 @@ export function topN(rows: QueryRow[], n: number, label = 'Everything else'): Qu
 
 // ── Month flows over a range ────────────────────────────────────────────────
 
-/** All MonthFlow fields added up over the range (byCategory merged). */
+/** All MonthFlow fields added up over the range (byCategory and livingByCategory merged). */
 export function sumFlows(flows: Map<string, MonthFlow>, r: MonthRange): MonthFlow {
   const t = emptyFlow(`${r.from}..${r.to}`);
   for (const mk of monthsBetween(r.from, r.to)) {
@@ -205,6 +205,7 @@ export function sumFlows(flows: Map<string, MonthFlow>, r: MonthRange): MonthFlo
     const acc = t as unknown as Record<string, number>, add = f as unknown as Record<string, number>;
     for (const k of Object.keys(acc)) if (typeof acc[k] === 'number') acc[k] = acc[k]! + (add[k] ?? 0);
     for (const [c, v] of f.byCategory) t.byCategory.set(c, (t.byCategory.get(c) ?? 0) + v);
+    for (const [c, v] of f.livingByCategory ?? []) t.livingByCategory.set(c, (t.livingByCategory.get(c) ?? 0) + v);
   }
   return t;
 }

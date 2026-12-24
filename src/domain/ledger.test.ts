@@ -110,6 +110,27 @@ describe('expenses', () => {
     expect(f.expenses).toBe(crc(25_000));
     expect(accountBalances(accs, [buy, pay]).get('card')!.total).toBe(0);
   });
+  it('living costs by category hold only what was consumed: no card payments, loan principal or savings', () => {
+    const card = account('card', 'credit_card');
+    const accs = [checking, card, savings];
+    const c2: FlowContext = { accountType: (id) => accs.find((a) => a.id === id)?.type };
+    const txs = [
+      tx({ kind: 'expense', date: '2026-11-03', from: { accountId: 'card' }, amount: crc(25_000), categoryId: 'groceries' }),
+      tx({ kind: 'expense', date: '2026-11-04', from: { accountId: 'checking' }, amount: crc(10_000), categoryId: 'dining' }),
+      tx({ kind: 'transfer', date: '2026-11-20', from: { accountId: 'checking' }, to: { accountId: 'card' }, amount: crc(25_000), categoryId: 'card-pay' }),
+      tx({ kind: 'debt_payment', date: '2026-11-25', from: { accountId: 'checking' }, amount: crc(40_000), debtId: 'gf', categoryId: 'loan-gf', interestPortion: 0 }),
+      tx({ kind: 'savings', direction: 'deposit', date: '2026-11-15', from: { accountId: 'checking' }, to: { accountId: 'savings' }, amount: crc(30_000), categoryId: 'sav-mine' }),
+    ];
+    const f = monthlyFlows(txs, c2).get('2026-11')!;
+    expect(f.expenses).toBe(crc(35_000));
+    expect([...f.livingByCategory.values()].reduce((s, v) => s + v, 0)).toBe(f.expenses);
+    expect(f.livingByCategory.get('groceries')).toBe(crc(25_000));
+    expect(f.livingByCategory.has('card-pay')).toBe(false);
+    expect(f.livingByCategory.has('loan-gf')).toBe(false);
+    expect(f.livingByCategory.has('sav-mine')).toBe(false);
+    // byCategory, which the budgets read, is unchanged: it still holds all of them.
+    expect(f.byCategory.get('loan-gf')).toBe(crc(40_000));
+  });
 });
 
 describe('debt confirmation', () => {
