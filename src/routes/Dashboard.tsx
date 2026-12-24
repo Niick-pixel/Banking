@@ -26,7 +26,7 @@ import { useCalendar } from '../app/useRecurring';
 import { useCoach } from '../app/coach';
 import { useCards } from './CardsWidget';
 import { useSetup } from './Setup';
-import { SPEND_GROUPS, dailySpending } from '../domain/spending';
+import { SPEND_GROUPS } from '../domain/spending';
 import { moneyHealth, weekStart } from '../domain/healthScore';
 import { shortMoney } from '../design/components';
 import type { Severity } from '../coach/types';
@@ -63,7 +63,24 @@ export default function Dashboard() {
   const cards = useCards();
   const [axis, grid] = useCssVar(['--chart-axis', '--chart-grid']);
   const [cIn, cOut] = useCssVar(['--money-in', '--money-out']);
-  const daily = useMemo(() => dailySpending(l.transactions, addDays(today, -400), today), [l.transactions, today]);
+  // Living costs by day, by the rule book (the same basis as the Living costs tile, f.expenses): expenses in their
+  // column, refunds subtracted, dollars converted, and of a loan payment only its interest (v0.61: before, the "vs same
+  // day" trend counted whole loan and card payments and skipped dollars, so it compared a different number).
+  const livingOf = useMemo(() => {
+    const rctx = ruleContextOf(l.flowCtx);
+    return (t: (typeof l.transactions)[number]): number => {
+      if (t.date > today || t.kind === 'adjustment') return 0;
+      if (t.kind === 'debt_payment') return t.tags.includes('settled') ? 0 : (l.flowCtx.toBase?.(t.interestPortion, t) ?? (t.currency === 'CRC' ? t.interestPortion : 0));
+      const ty = classify(t, rctx);
+      if (COLUMN[ty] !== 'living') return 0;
+      return (ty === 'refund' ? -1 : 1) * (l.flowCtx.toBase?.(t.amount, t) ?? (t.currency === 'CRC' ? t.amount : 0));
+    };
+  }, [l, today]);
+  const daily = useMemo(() => {
+    const byDay = new Map<string, number>(), from = addDays(today, -400);
+    for (const t of l.transactions) { if (t.date < from) break; if (t.dateEstimated) continue; const v = livingOf(t); if (v) byDay.set(t.date, (byDay.get(t.date) ?? 0) + v); }
+    return { byDay };
+  }, [l.transactions, today, livingOf]);
 
   if (!l.ready) return <div className="fit" aria-busy="true" />;
   if (!l.accounts.length) {
@@ -111,11 +128,11 @@ export default function Dashboard() {
     for (const t of l.transactions) {
       if (t.date < from) break;
       if (t.date > today || t.kind === 'adjustment') continue;
-      const ty = classify(t, rctx), col = COLUMN[ty];
-      const a = (ty === 'refund' ? -1 : 1) * (l.flowCtx.toBase?.(t.amount, t) ?? (t.currency === 'CRC' ? t.amount : 0));
       const w = weekStart(t.date);
-      if (col === 'income') incomeBy.set(w, (incomeBy.get(w) ?? 0) + a);
-      else if (col === 'living') outBy.set(w, (outBy.get(w) ?? 0) + (t.kind === 'debt_payment' ? (l.flowCtx.toBase?.(t.interestPortion, t) ?? t.interestPortion) : a));
+      const out = livingOf(t); // loan interest included (v0.61: its branch could never run, so weekly "out" missed it)
+      if (out) { outBy.set(w, (outBy.get(w) ?? 0) + out); continue; }
+      const ty = classify(t, rctx);
+      if (COLUMN[ty] === 'income') incomeBy.set(w, (incomeBy.get(w) ?? 0) + (l.flowCtx.toBase?.(t.amount, t) ?? (t.currency === 'CRC' ? t.amount : 0)));
     }
     for (let k = 8; k >= 0; k--) { const w = addDays(thisWeek, -7 * k); flow.push({ label: dm(w), in: incomeBy.get(w) ?? 0, out: outBy.get(w) ?? 0, fc: false, title: `Week of ${dm(w)}` }); }
     if (run) {
@@ -149,7 +166,9 @@ export default function Dashboard() {
   const spendTotal = Math.max(0, f?.expenses ?? 0);
   const uncategorized = Math.max(0, spendTotal - spendRows.reduce((s, x) => s + x.v, 0));
   const paidOnDebts = f ? f.cardPaid + f.loanPaid : 0;
-  const spendBudget = spendCats.reduce((s, c) => s + budgetFor(l.budgets, c.id, mk), 0);
+  // Living costs are compared with living budgets only: loan and card payments aren't in the spent figure, so their
+  // budgets (Debt Service) can't be in the budget figure either (v0.61: they were, so a paid loan read as "under budget").
+  const spendBudget = spendCats.filter((c) => c.group !== 'Debt Service').reduce((s, c) => s + budgetFor(l.budgets, c.id, mk), 0);
   const top = spendRows.slice(0, 4);
   const rest = spendRows.slice(4).reduce((s, x) => s + x.v, 0) + uncategorized;
   const restCount = spendRows.slice(4).length + (uncategorized > 0 ? 1 : 0);
@@ -321,8 +340,8 @@ export default function Dashboard() {
           <ul className="h-cats">
             {top.map((x, k) => {
               const b = budgetFor(l.budgets, x.c.id, mk);
-              const pct = b > 0 ? x.v / b : undefined;
-              const st = pct === undefined ? { t: 'No budget', c: '' } : pct > 1 ? { t: `${Math.round((pct - 1) * 100)}% over`, c: 'over' } : pct >= 0.9 ? { t: 'On budget', c: '' } : { t: `${Math.round((1 - pct) * 100)}% under`, c: 'under' };
+              const pct = b > 0 && x.c.group !== 'Debt Service' ? x.v / b : undefined; // a loan's row here is its interest only
+              const st = x.c.group === 'Debt Service' ? { t: 'interest', c: '' } : pct === undefined ? { t: 'No budget', c: '' } : pct > 1 ? { t: `${Math.round((pct - 1) * 100)}% over`, c: 'over' } : pct >= 0.9 ? { t: 'On budget', c: '' } : { t: `${Math.round((1 - pct) * 100)}% under`, c: 'under' };
               return (<li key={x.c.id}><i style={{ background: `var(--cat-${k + 1})` }} /><Link to={`/transactions?month=${mk}&cat=${x.c.id}`}>{x.c.name}</Link><span className={`st ${st.c}`}>{st.t}</span><span className="amt">{crc(x.v)}</span></li>);
             })}
             {rest > 0 && <li><i style={{ background: 'var(--cat-5)' }} /><Link to="/tracker">Everything else</Link><span className="st">{restCount === 1 && uncategorized > 0 ? 'no category' : `${restCount} ${restCount === 1 ? 'category' : 'categories'}`}</span><span className="amt">{crc(rest)}</span></li>}

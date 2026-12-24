@@ -43,6 +43,12 @@ describe('tracker', () => {
     const a = budgetAlerts(t, '2026-11-10');
     expect(a[0]).toMatchObject({ level: 'over', projected: crc(150_000) });
   });
+  it("alerts use the month's own budget, not the default", () => {
+    const nov: Budget = { ...budget('food', crc(100_000)), id: 'food-nov', month: '2026-11' };
+    const t2 = computeTracker(2026, txs, cats, [budget('food', crc(40_000)), nov], ctx);
+    const a = budgetAlerts(t2, '2026-11-10').find((x) => x.category.id === 'food');
+    expect(a).toBeUndefined(); // ₡50k of a ₡100k November budget is 50 %: no alert (the default ₡40k would say "over")
+  });
 });
 
 const REAL = 'private/Financial_Tracker.xlsx';
