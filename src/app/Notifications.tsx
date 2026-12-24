@@ -21,6 +21,9 @@ import { useFundMoves } from '../routes/FundMovesFix';
 import { formatMoney } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { GlassBtn, glassArrive } from '../design/liquid';
+import { usePaydayRoutine } from './PaydayRoutine';
+import { downloadBackup, useBackupDue, useLastBackup } from './backupReminder';
+import { backupAgeText } from '../domain/backupReminder';
 
 type Level = 'critical' | 'warning' | 'info';
 interface Note {
@@ -41,8 +44,18 @@ export function useNotifications(): Note[] {
   const moves = useFundMoves();
   const today = todayISO();
   const week = useCalendar(plusDays(today, 0), plusDays(today, 7));
+  const payday = usePaydayRoutine();
+  const backupDue = useBackupDue();
+  const lastBackup = useLastBackup();
   return useMemo(() => {
     const out: Note[] = [];
+    // Payday routine: one note while steps are left (the checklist itself is on Balance check-in and in Today).
+    if (payday && payday.done < payday.steps.length) {
+      const left = payday.steps.filter((s) => !s.done);
+      out.push({ id: `payday:${payday.payday}`, level: 'info', icon: 'savings', title: `Payday routine: ${payday.done} of ${payday.steps.length} done`, body: `Next: ${left.slice(0, 2).map((s) => s.title.toLowerCase()).join(', then ')}${left.length > 2 ? '…' : '.'}`, primary: { label: 'Open the checklist', to: '/check-in#payday' } });
+    }
+    // A backup file, when none was downloaded in 30 days (and nothing backs up by itself).
+    if (backupDue) out.push({ id: `backup:${today.slice(0, 7)}`, level: 'info', icon: 'info', title: 'Time for a backup', body: `${backupAgeText(lastBackup, Date.now())} One file keeps a full copy of your data.`, primary: { label: 'Download backup', run: async () => { await downloadBackup(); } } });
     // Coach: only what needs action now.
     for (const i of coach?.run?.dispatch.inbox ?? []) {
       if (i.severity !== 'critical' && i.severity !== 'warning') continue;
@@ -69,7 +82,7 @@ export function useNotifications(): Note[] {
     for (const h of health) if (h.level !== 'info' && h.id !== 'fund-moves') out.push({ id: `health:${h.id}:${h.title}`, level: h.level === 'error' ? 'critical' : 'warning', icon: 'info', title: h.title, body: h.detail, primary: { label: 'Open', to: h.to } });
     const rank = { critical: 0, warning: 1, info: 2 };
     return out.sort((a, b) => rank[a.level] - rank[b.level]);
-  }, [coach, pending, week, l.accounts, l.snapshots, moves, health, today]);
+  }, [coach, pending, week, l.accounts, l.snapshots, moves, health, today, payday, backupDue, lastBackup]);
 }
 
 const ICONS = { alert: AlertTriangle, bill: CalendarClock, bank: Landmark, savings: PiggyBank, info: Info };

@@ -22,6 +22,9 @@ import { ensureInvestmentCategory } from './investment';
 import { isCardPaymentCategory } from '../domain/cards';
 import { cardDebtSplit, COLUMN, isPersonDebt, type MoveType } from '../domain/rules';
 import { GlassBtn } from '../design/liquid';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { ClipboardPaste, X } from 'lucide-react';
+import { parseAlertText, patternLabel, planPaste, type PasteFill } from '../domain/pastealert';
 
 /** The account that holds money put into stock to resell (an investment): created once. */
 /** The Income category store sales go to: yours if you have one ("Sales", "Ventas"…), else "Store sales" is created once. */
@@ -36,7 +39,7 @@ export type Kind = 'expense' | 'refund' | 'income' | 'sale' | 'investment' | 'tr
 /** Sale of something that isn't in the inventory (a one-off thing you sold). */
 const OTHER = 'other';
 /** What a new movement starts with when the caller already knows it (e.g. a Coach card: the bill's category and usual amount). */
-export interface Preset { personDir?: 'gave' | 'paid'; debtId?: string; categoryId?: string; amount?: number; description?: string }
+export interface Preset { personDir?: 'gave' | 'paid'; debtId?: string; categoryId?: string; amount?: number; description?: string; /** Open the paste box (true), or fill from this shared text. */ paste?: true | string }
 interface Ctx { open: (tx?: Transaction, kind?: Kind, productId?: string, preset?: Preset) => void }
 const QuickAddCtx = createContext<Ctx>({ open: () => {} });
 export const useQuickAdd = () => useContext(QuickAddCtx);
@@ -72,6 +75,23 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
+  // Started from a phone shortcut (?add=1, ?add=paste) or shared to the app (Share → Northstar: ?text=…):
+  // open Add once, then take the request out of the address so a reload doesn't open it again.
+  const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const add = params.get('add');
+    const shared = pathname === '/' ? [params.get('title'), params.get('text'), params.get('url')].filter(Boolean).join('\n').trim() : '';
+    if (!add && !shared) return;
+    open(undefined, undefined, undefined, shared ? { paste: shared } : add === 'paste' ? { paste: true } : undefined);
+    const next = new URLSearchParams(params);
+    for (const k of ['add', ...(shared ? ['title', 'text', 'url'] : [])]) next.delete(k);
+    setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <QuickAddCtx.Provider value={{ open }}>
       {children}
@@ -196,6 +216,9 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
 
   // A transfer between spending money and a fund/savings account is really saving: offer to record it as such.
   const keepPlaces = useRef<string | null>(null);
+  const pendingFill = useRef<{ from: string; to: string; cat: string } | null>(null);
+  /** The time, reference and bank of a pasted alert, kept in the movement's notes. */
+  const pasteNotes = useRef('');
   const splitKey = (k: string) => { const [a, p] = k.split('|'); return p ? { accountId: a!, potId: p } : { accountId: a! }; };
   const crosses = kind === 'transfer' && from && to && from !== to ? crossesSavings(splitKey(from), splitKey(to), { accountType: (id) => l.account.get(id)?.type }) : null;
   function recordAsSavings() {
@@ -278,6 +301,8 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
   // Keep from/to sensible when switching kind.
   useEffect(() => {
     if (edit) return;
+    // Filled from a pasted alert: the kind changed with it, so its places and category stay.
+    if (pendingFill.current) { const f = pendingFill.current; pendingFill.current = null; setFrom(f.from); setTo(f.to); setCategoryId(f.cat); if (kind !== 'person') setPersonDir(''); return; }
     if (keepPlaces.current !== null) { setCategoryId(keepPlaces.current); keepPlaces.current = null; return; }
     // Every place is picked by you; only the accounts that fit this kind are offered.
     setFrom(''); setTo('');
@@ -319,7 +344,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
     const now = Date.now();
     const base = {
       id: edit?.id ?? newId(), date, dateEstimated: edit && edit.date === date ? edit.dateEstimated : false, currency: 'CRC' as const,
-      description: description.trim(), tags: kind === 'expense' && feeOnCard.current ? [...new Set([...(edit?.tags ?? []).filter((x) => x !== 'card-payment'), 'card-charge'])] : kind === 'card_payment' ? (edit?.tags ?? []).filter((x) => x !== 'card-charge') : edit?.tags ?? [], notes: edit?.notes ?? '', importBatchId: edit?.importBatchId,
+      description: description.trim(), tags: kind === 'expense' && feeOnCard.current ? [...new Set([...(edit?.tags ?? []).filter((x) => x !== 'card-payment'), 'card-charge'])] : kind === 'card_payment' ? (edit?.tags ?? []).filter((x) => x !== 'card-charge') : edit?.tags ?? [], notes: edit?.notes ?? pasteNotes.current, importBatchId: edit?.importBatchId,
       createdAt: edit?.createdAt ?? now, updatedAt: now, fx,
     };
     const f = keySide(from), t = keySide(to);
@@ -397,6 +422,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
     const auditId = await lastAuditId();
     if (again) {
       setAmountRaw(''); setUsdRaw(''); setDescription(''); setCategoryId(''); setProductId(''); setQty(1); lastFill.current = ''; setSplitWith(''); setShareRaw(''); setItems([]); setShowItems(false);
+      pasteNotes.current = ''; setPasted(null);
       setToast({ msg: `Saved ${formatMoney(amount, 'CRC')}${fx ? ` (${formatMoney(fx.amount as Minor, 'USD')})` : ''}`, auditId });
       amountRef.current?.focus();
     } else onDone();
@@ -492,13 +518,86 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
     none: 'A correction: only fixes a balance.',
   } as const)[COLUMN[moveType]];
 
-  const strip = l.accounts.length ? (
+  // Paste a bank or SINPE Móvil alert: it fills the form, never saves. Nothing readable: the form stays as it was.
+  const [pasteBox, setPasteBox] = useState<{ text: string; msg: string } | null>(preset?.paste === true ? { text: '', msg: '' } : null);
+  const [pasted, setPasted] = useState<(PasteFill & { converted: boolean }) | null>(null);
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
+  const canRead = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+  function applyFill(f: PasteFill) {
+    const k: Kind = f.formKind;
+    const fromKey = f.accountId ? sideKey({ accountId: f.accountId }) : '';
+    const toKey = f.toAccountId ? sideKey({ accountId: f.toAccountId }) : '';
+    // Dollars: an expense keeps them (converted at that day's rate); the other kinds take colones, at today's rate.
+    const converted = f.currency === 'USD' && k !== 'expense';
+    if (f.currency === 'USD' && k === 'expense') { setCur('USD'); setUsdRaw(String(f.amount / 100)); }
+    else { setCur('CRC'); setAmountRaw(String(Math.round(converted ? l.toCRC(f.amount, 'USD') : f.amount) / 100)); }
+    if (f.description) setDescription(f.description);
+    setDate(f.date);
+    pasteNotes.current = f.notes;
+    setKindSet(true);
+    if (k === kind) { if (fromKey) setFrom(fromKey); if (toKey) setTo(toKey); if (f.categoryId) setCategoryId(f.categoryId); }
+    else { pendingFill.current = { from: fromKey, to: toKey, cat: f.categoryId ?? '' }; setKind(k); }
+    setPasted({ ...f, converted });
+    setError('');
+  }
+  function readAlert(text: string) {
+    const p = parseAlertText(text, todayISO());
+    if (!p) {
+      setPasteBox({ text, msg: text.trim() ? 'No amount found in that, so nothing was filled in. Paste the whole alert, or type the movement yourself.' : 'Paste the alert here first.' });
+      setTimeout(() => pasteRef.current?.focus());
+      return;
+    }
+    applyFill(planPaste(p, { accounts: l.accounts, categories: l.categories, transactions: l.transactions, today: todayISO() }));
+    setPasteBox(null);
+  }
+  async function pasteFromClipboard() {
+    let text = '';
+    try { text = canRead ? await navigator.clipboard.readText() : ''; } catch { text = ''; }
+    if (text.trim()) readAlert(text);
+    else { setPasteBox({ text: '', msg: '' }); setTimeout(() => pasteRef.current?.focus()); }
+  }
+  // Shared to the app: read it as soon as the window opens.
+  useEffect(() => {
+    if (typeof preset?.paste === 'string' && l.ready) readAlert(preset.paste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [l.ready]);
+  const pasteUi = pasteBox ? (
+    <div className="qa-paste" role="group" aria-label="Paste a bank alert">
+      <label htmlFor="qa-paste-text" className="small">
+        <b>Paste a bank or SINPE Móvil alert</b> <span className="faint">· long-press and Paste (or Ctrl+V). It fills the form; you check it and save.</span>
+      </label>
+      <textarea id="qa-paste-text" ref={pasteRef} className="input" rows={3} value={pasteBox.text} placeholder="Compra por ₡12.345,00 en COMERCIO… or SINPE Móvil: … le transfirió ₡5.000…"
+        onChange={(e) => setPasteBox({ text: e.target.value, msg: '' })}
+        onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); readAlert(pasteBox.text); } }} />
+      <div className="qa-paste-row">
+        {pasteBox.msg && <span className="small" role="alert" style={{ color: 'var(--expense)' }}>{pasteBox.msg}</span>}
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+          {canRead && <button type="button" className="btn btn-sm btn-ghost" onClick={() => void pasteFromClipboard()}>Read clipboard</button>}
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPasteBox(null)}>Cancel</button>
+          <button type="button" className="btn btn-sm" onClick={() => readAlert(pasteBox.text)}>Fill the form</button>
+        </span>
+      </div>
+    </div>
+  ) : pasted ? (
+    <div className="qa-paste qa-pasted" role="status">
+      <span className="small">
+        Filled from a <b>{patternLabel(pasted.alert)}</b> <span className="faint">· {Math.round(pasted.confidence * 100)}% sure</span>
+        {pasted.missing.length ? <> · not in the alert: {pasted.missing.join(', ')}</> : null}
+        {pasted.converted ? <> · dollars turned into colones at today’s rate</> : null}
+        . Check it, then Save.
+        {pasted.duplicate && <> <b style={{ color: 'var(--expense)' }}>Already logged?</b> “{pasted.duplicate.description}” on {pasted.duplicate.date.split('-').reverse().join('/')} has the same amount.</>}
+      </span>
+      <button type="button" className="btn btn-sm btn-ghost" aria-label="Hide this note" onClick={() => setPasted(null)}><X size={14} /></button>
+    </div>
+  ) : null;
+
+  const strip = l.accounts.length ? (<>{pasteUi}
     <div className={`qa-strip${!kindSet ? ' qa-locked' : ''}${need(!date)}`}>
       <ChipGroup<string> inline size="sm" compact label="Date" value={dateChoice} required onChange={(v) => { if (v === 'today') setDate(dayChip(0)); else if (v === 'yesterday') setDate(dayChip(1)); else if (v === 'two') setDate(dayChip(2)); }}
         options={[{ value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }, { value: 'two', label: '2 days ago' }, ...(dateChoice === 'other' && date ? [{ value: 'other', label: date.split('-').reverse().join('/') }] : [])]} />
       <input className="input qa-date" type="date" aria-label="Another date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
     </div>
-  ) : undefined;
+  </>) : undefined;
 
   const footer = (
     <>
@@ -515,7 +614,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
 
   return (
     <Sheet open={open} onClose={onDone} wide xl dirty={dirty} title={edit ? 'Edit movement' : 'Add a movement'} caption={kindSet ? kindLabel : 'pick a kind'}
-      actions={<span className="small faint key-hint" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><kbd>Tab</kbd> next <kbd>1–9</kbd> pick <kbd>Esc</kbd> close</span>}
+      actions={<>{!edit && l.accounts.length > 0 && <button type="button" className="btn btn-sm qa-paste-btn" onClick={() => void pasteFromClipboard()} title="Fill the form from a bank or SINPE Móvil alert you copied"><ClipboardPaste size={14} /> Paste alert</button>}<span className="small faint key-hint" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><kbd>Tab</kbd> next <kbd>1–9</kbd> pick <kbd>Esc</kbd> close</span></>}
       strip={strip} footer={footer}>
       {!l.accounts.length ? <p className="muted">Add an account or import your workbook first.</p> : (
       <form ref={formRef} className={`qa-grid ${kind === 'expense' && showItems ? 'has-items' : ''} ${kindSet ? '' : 'kind-pending'}`} onSubmit={(e) => { e.preventDefault(); tryCommit(false); }}

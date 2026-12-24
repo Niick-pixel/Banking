@@ -19,6 +19,7 @@ import { useCoach } from './coach';
 import { useCalendar, usePendingReminders } from './useRecurring';
 import { addDays, formatDateCR, todayISO } from '../lib/dates';
 import { formatMoney } from '../lib/money';
+import { PaydaySection } from './PaydayRoutine';
 
 export type ShellLayout = 'center' | 'sidebar';
 /** The layout in use, and a way for page headers to say "I show the section tabs" (so the shell doesn't). */
@@ -174,6 +175,7 @@ function TodayBody({ onClose }: { onClose: () => void }) {
       </div>
       <Row k="Spent today" v={formatMoney(spent, 'CRC')} sub={`${n} movement${n === 1 ? '' : 's'}`} />
       {safe && <Row k="Safe to spend" v={formatMoney(safe.value, 'CRC')} sub={`until ${formatDateCR(safe.until)}`} />}
+      <PaydaySection onClose={onClose} />
       <div className="today-sec">
         <div className="label">To confirm · {pending.length}</div>
         {pending.length === 0 ? <p className="small muted">Nothing waiting.</p>

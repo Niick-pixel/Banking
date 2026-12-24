@@ -7,6 +7,8 @@ import type { CheckupRecord } from '../coach/checkup';
 import type { UserRule } from './userRules';
 import type { ImportPreset } from '../import/statement';
 import type { SavedFilter } from './finder';
+import type { YearlyCostsPref } from './yearlycosts';
+import type { StepId } from './payday';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -66,6 +68,12 @@ export const PREF_DEFAULTS = {
   savedFilters: [] as SavedFilter[],
   /** The last day you went through "Since last time" for recurring items. */
   sinceLastRun: '' as string,
+  /** Plan → Yearly costs: the ones you added, and the found ones you removed. */
+  yearlyCosts: { items: [], hidden: [] } as YearlyCostsPref,
+  /** Payday routine (bell, Today, Balance check-in): on or off, and the steps ticked, by payday. */
+  paydayRoutine: { enabled: true, ticks: {} as Record<string, StepId[]> },
+  /** A gentle reminder in the bell when no backup file was downloaded in 30 days. */
+  backupReminder: true,
 };
 
 export interface ReviewProgress { step: number; doneAt?: number; commitment?: string }
