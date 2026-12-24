@@ -113,15 +113,10 @@
    the backdrop layer is fixed, so they cover the window and stay still while pages scroll. ── */
 :root[data-wall="northstar"] .glass-backdrop, .wall-prev[data-w="northstar"] { background: #c9d6ea url("./wallpapers/northstar-light.jpg") center / cover no-repeat; }
 :root[data-theme="dark"][data-wall="northstar"] .glass-backdrop, :root[data-theme="dark"] .wall-prev[data-w="northstar"] { background: #0a1430 url("./wallpapers/northstar-dark.jpg") center / cover no-repeat; }
-/* Card glass (adapter.css): below the top bar the wallpaper shows through a soft copy of itself, blurred once ahead of
-   time with the kit's card filter. Cards are translucent over it, so their colour follows the wallpaper with no filter
-   at run time. The bar and the page title keep the sharp wallpaper for the glass to bend. */
-:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) .glass-backdrop::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: url("./wallpapers/northstar-light-card.jpg") center / cover no-repeat;
-  -webkit-mask-image: linear-gradient(transparent 0 72px, #000 150px); mask-image: linear-gradient(transparent 0 72px, #000 150px);
-}
-:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) .glass-backdrop::after { background-image: url("./wallpapers/northstar-dark-card.jpg"); }
+/* The wallpaper stays sharp everywhere. Its soft copy (blurred once ahead of time with the kit's card filter) is painted
+   only inside cards, lined up by cardTint.ts. */
+:root[data-wall="northstar"] { --card-img: url("./wallpapers/northstar-light-card.jpg"); }
+:root[data-theme="dark"][data-wall="northstar"] { --card-img: url("./wallpapers/northstar-dark-card.jpg"); }
 
 /* ── Patterned wallpapers (v0.33): crisp, simple shapes the glass visibly bends at its rim. ── */
 :root[data-wall="waves"] .glass-backdrop, .wall-prev[data-w="waves"] { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='none'%3E%3Crect width='1600' height='1000' fill='%23f6f3f8'/%3E%3Cpath d='M0 140 C 260 80, 520 200, 800 140 S 1340 80, 1600 140 V 1000 H 0 Z' fill='%23ffd0e2'/%3E%3Cpath d='M0 330 C 260 262, 520 398, 800 330 S 1340 262, 1600 330 V 1000 H 0 Z' fill='%23fde3b8'/%3E%3Cpath d='M0 520 C 260 444, 520 596, 800 520 S 1340 444, 1600 520 V 1000 H 0 Z' fill='%23cfe0ff'/%3E%3Cpath d='M0 710 C 260 626, 520 794, 800 710 S 1340 626, 1600 710 V 1000 H 0 Z' fill='%23dfd2ff'/%3E%3Cpath d='M0 880 C 260 788, 520 972, 800 880 S 1340 788, 1600 880 V 1000 H 0 Z' fill='%23c8efdf'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
@@ -152,7 +147,7 @@
   --calm-fill: color-mix(in srgb, var(--solid-surface) 80%, transparent);
   --calm-edge: rgb(var(--shadow-rgb) / .08);
 }
-:root[data-backdrop="glass"] :is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body) *):not(.tabbar):not(.lg):not(.lg-card),
+:root[data-backdrop="glass"] :is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body) *):not(.tabbar):not(.sheet):not(.lg):not(.lg-card),
 :root[data-backdrop="glass"] .sidebar {
   background: var(--calm-fill);
   border: 1px solid var(--calm-edge);
@@ -249,6 +244,10 @@
    while you use them): calm and opaque, in the glass sheets' own colours, with the same rim and shadow. */
 :root[data-backdrop="glass"] .sheet.sheet-wide.panel:not(.lg) { background: rgb(248 249 252); }
 :root[data-backdrop="glass"][data-theme="dark"] .sheet.sheet-wide.panel:not(.lg) { background: rgb(22 24 33); }
+/* With the Northstar wallpaper they carry its soft copy, so the pane is tinted like glass but nothing shows through. */
+:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) .sheet.sheet-wide.panel:not(.lg) { background: linear-gradient(165deg, rgb(255 255 255 / .8), rgb(255 255 255 / .66)), var(--card-img) center / cover no-repeat rgb(248 249 252); }
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) .sheet.sheet-wide.panel:not(.lg) { background: linear-gradient(165deg, rgb(20 24 38 / .72), rgb(12 15 26 / .84)), var(--card-img) center / cover no-repeat rgb(22 24 33); }
+:root[data-backdrop="glass"] .sheet-root:has(> .sheet-wide) .sheet-scrim { background: rgb(var(--shadow-rgb) / .3); }
 :root[data-backdrop="glass"] .sheet :is(.sheet-strip, .sheet-foot) { background: transparent; border-color: var(--lg-line); }
 :root[data-backdrop="glass"] .sheet :is(.glass, .group, .qa-col > .glass) { background: rgb(255 255 255 / .22); border-color: var(--lg-rim-soft); }
 :root[data-backdrop="glass"][data-theme="dark"] .sheet :is(.glass, .group) { background: rgb(255 255 255 / .04); }

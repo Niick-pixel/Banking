@@ -39,8 +39,7 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
   // pane on every keystroke, click and hover, and over Add a movement (96 % of the window) typing lagged by half a
   // second; the Theme studio took a third of a second to open. Those are calm and opaque instead (glass.css).
   useGlass(ref, GLASS.dialog, { on: open && !xl && !wide, appear: true });
-  // It opens at once: a moving glass pane re-draws its whole filter on every frame it moves, and the old spring took
-  // half a second of that. Only the dim scrim behind fades in.
+  // Both kinds spring in. The wide ones have no filter to re-draw, so moving them costs nothing.
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -49,7 +48,7 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
           <motion.div
             ref={ref} role="dialog" aria-modal="true" aria-label={title}
             className={`panel sheet ${wide || xl ? 'sheet-wide' : ''} ${xl ? 'sheet-xl' : ''}`}
-            {...(wide || xl ? { initial: false as const, animate: { opacity: 1 } } : glassArrive({ y: 18, scaleX: 0.95, scaleY: 0.9 }))}
+            {...(wide || xl ? glassArrive({ y: 22, scaleX: 0.97, scaleY: 0.95 }) : glassArrive({ y: 18, scaleX: 0.95, scaleY: 0.9 }))}
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1 } }}
           >
             <div className="sheet-head">
