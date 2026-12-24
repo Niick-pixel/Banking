@@ -118,6 +118,8 @@ pub fn due_reason(now: u64, last_tick: u64, last_loop: u64, tz_offset: i64) -> O
 
 pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
     if let Some(w) = app.get_webview_window("main") {
+        // The app draws its own title strip; make sure the native bar is off whatever was restored.
+        let _ = w.set_decorations(false);
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();

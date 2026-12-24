@@ -90,7 +90,9 @@ theme's greens, reds and ambers are deepened so they pass 4.5:1.
 transparent strip (`--frame-h`, `html.frameless`) with min / max / close in the theme's ink (close hovers #c42b1c).
 It and the top bar are `data-tauri-drag-region`: drag and Windows snapping, double-click to maximize. Close still
 goes through CloseRequested, so "close to the tray" applies. The window permissions are in
-`src-tauri/capabilities/default.json`. Browser and phone keep their own chrome.
+`src-tauri/capabilities/default.json`. Browser and phone keep their own chrome. The window-state plugin must never restore
+`DECORATIONS` (lib.rs leaves it out, and `show_main` turns them off): a state saved by an older version brought the
+native bar back on top of the strip, so the window had two close buttons (fixed in v0.56.1).
 
 **Proofs for a look change** (scripts are not in the repo; rebuild them as needed): `glassDoctor()` ok on every page,
 light and dark; real-pixel contrast of every visible text (text colour vs a screenshot with text hidden) ≥ 4.5:1;
