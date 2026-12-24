@@ -113,3 +113,12 @@ describe('end-dates in plain words', () => {
     expect(monthWords('2028-01', '2027')).toBe('January 2028');
   });
 });
+
+describe('v0.62: the step-down sentence when nothing is charged yet this month', () => {
+  it('starts from the first month with a cuota, never "₡0 a month you pay now"', () => {
+    const t = { months: [{ month: '2026-12', total: 0, ending: [] }, { month: '2027-01', total: 90_000_00, ending: [] }, { month: '2027-12', total: 0, ending: [] }], endings: [], now: 0, then: 0, thenMonth: '2027-12', allFree: true };
+    const s = stepDownSentence(t as never, '2026');
+    expect(s).not.toContain('₡0 a month');
+    expect(s).toContain('₡90,000 a month');
+  });
+});

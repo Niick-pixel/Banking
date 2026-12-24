@@ -32,6 +32,8 @@ export interface WindfallInput {
 
 export interface WindfallLine {
   id: string; kind: WindfallKind; label: string;
+  /** The rate shown is a usual card rate because none was entered. */
+  rateGuessed?: true;
   /** What this line could still take (the debt's balance, what the goal is missing, the cushion's gap). */
   need: number;
   /** The most it can take when you adjust it (a debt can't be paid past zero). */
@@ -50,11 +52,18 @@ export interface WindfallLine {
 const STEP = 1_000_00; // the fun share is a round number of thousands
 
 /** Debts in the order they're paid: interest-bearing ones highest rate first (cards before loans on a tie), then family loans. */
+/** A credit card with no rate entered is treated as a typical Costa Rican card rate (about 48 % a year), so it is
+ *  never ranked below a cheap loan just because its rate is unknown (v0.62). */
+export const CARD_RATE_GUESS_BPS = 4800;
+export const rateFor = (d: Pick<WindfallDebtIn, 'kind' | 'annualRateBps'>) => (d.kind === 'card' && !d.annualRateBps ? CARD_RATE_GUESS_BPS : d.annualRateBps);
+/** Before any extra debt payment, this many months of essentials go to the cushion (a starter buffer). */
+export const STARTER_CUSHION_MONTHS = 1;
+
 export function debtOrder(debts: WindfallDebtIn[]): WindfallDebtIn[] {
   return debts.filter((d) => d.balance > 0).sort((a, b) => {
     const fa = a.kind === 'family' ? 1 : 0, fb = b.kind === 'family' ? 1 : 0;
     if (fa !== fb) return fa - fb;
-    return b.annualRateBps - a.annualRateBps || (a.kind === 'card' ? 0 : 1) - (b.kind === 'card' ? 0 : 1) || a.balance - b.balance;
+    return rateFor(b) - rateFor(a) || (a.kind === 'card' ? 0 : 1) - (b.kind === 'card' ? 0 : 1) || a.balance - b.balance;
   });
 }
 
@@ -67,13 +76,17 @@ export function proposeSplit(inp: WindfallInput): WindfallLine[] {
   let left = total - fun;
   const take = (need: number) => { const t = Math.max(0, Math.min(left, need)); left -= t; return t; };
   const lines: WindfallLine[] = [];
+  // 1. A starter cushion (one month of essentials), so the next surprise doesn't go back on a card.
+  const starterGap = Math.max(0, Math.min(cushionGap(inp.cushion), Math.round(STARTER_CUSHION_MONTHS * inp.cushion.monthlyEssentials) - inp.cushion.balance));
+  const starter = take(starterGap);
+  // 2. Debts, most expensive first.
   for (const d of debtOrder(inp.debts)) {
     lines.push({
-      id: `debt:${d.id}`, kind: d.kind, label: d.name, need: d.balance, max: d.balance, amount: take(d.balance), rateBps: d.annualRateBps, balance: d.balance,
+      id: `debt:${d.id}`, kind: d.kind, label: d.name, need: d.balance, max: d.balance, amount: take(d.balance), rateBps: rateFor(d), rateGuessed: rateFor(d) !== d.annualRateBps || undefined, balance: d.balance,
       ...(d.kind === 'card' ? { cardAccountId: d.id } : { debtId: d.id }),
     });
   }
-  const cushion: WindfallLine = { id: 'cushion', kind: 'cushion', label: inp.cushion.label, need: cushionGap(inp.cushion), max: total, amount: take(cushionGap(inp.cushion)), balance: inp.cushion.balance, to: inp.cushion.to };
+  const cushion: WindfallLine = { id: 'cushion', kind: 'cushion', label: inp.cushion.label, need: cushionGap(inp.cushion), max: total, amount: starter + take(cushionGap(inp.cushion) - starter), balance: inp.cushion.balance, to: inp.cushion.to };
   lines.push(cushion);
   const goals = [...inp.goals].filter((g) => g.target > g.saved).sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999') || (a.target - a.saved) - (b.target - b.saved));
   for (const g of goals) {

@@ -101,3 +101,19 @@ describe('doing it', () => {
     expect(txs.reduce((s, t) => s + ('amount' in t ? t.amount : 0), 0)).toBe(800_000_00 - 120_000_00);
   });
 });
+
+describe('v0.62: a fair first proposal', () => {
+  const base = { funPct: 0, goals: [], cushion: { label: 'Cushion', balance: 10_000_00, monthlyEssentials: 400_000_00, targetMonths: 3, to: { accountId: 'sav' } } } as const;
+  it('fills one month of cushion first, then the costliest debt; a card with no rate counts as a usual card', () => {
+    const lines = proposeSplit({ ...base, amount: 900_000_00, debts: [
+      { id: 'car', name: 'Car loan', kind: 'debt', balance: 3_000_000_00, annualRateBps: 1150 },
+      { id: 'visa', name: 'Visa', kind: 'card', balance: 300_000_00, annualRateBps: 0 },
+    ] } as never);
+    const by = Object.fromEntries(lines.map((l) => [l.id, l]));
+    expect(by.cushion!.amount).toBe(390_000_00); // up to one month: 400k − 10k
+    expect(by['debt:visa']!.amount).toBe(300_000_00); // the card goes first (about 48 %)
+    expect(by['debt:visa']!.rateGuessed).toBe(true);
+    expect(by['debt:car']!.amount).toBe(210_000_00);
+    expect(lines.reduce((s, l) => s + l.amount, 0)).toBe(900_000_00);
+  });
+});

@@ -175,9 +175,9 @@ function CostForm({ cost, funds, onSave, onRemove }: { cost: YearlyCost | null; 
       <fieldset className="yc-months"><legend className="small">Falls due in</legend>
         {MONTHS_SHORT.map((m, i) => <button key={m} type="button" className={`chip ${months.includes(i + 1) ? 'on' : ''}`} aria-pressed={months.includes(i + 1)} onClick={() => toggle(i + 1)}>{m}</button>)}
       </fieldset>
-      <div className="field"><label htmlFor="yc-f">Its money is kept in <span className="small faint">optional</span> <InfoTip text="A fund (or savings account) where you put the monthly twelfth. The page then compares what it holds with what should be saved by now." /></label>
+      <div className="field"><label htmlFor="yc-f">Its money is kept in <span className="faint" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>(optional)</span> <InfoTip text="A fund (or savings account) where you put the monthly twelfth. The page then compares what it holds with what should be saved by now." /></label>
         <select id="yc-f" className="input" value={fund} onChange={(e) => setFund(e.target.value)}><option value="">No fund</option>{funds.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</select></div>
-      <div className="field"><label htmlFor="yc-note">Note <span className="small faint">optional</span></label><input id="yc-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+      <div className="field"><label htmlFor="yc-note">Note <span className="faint" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>(optional)</span></label><input id="yc-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
       {err && <p className="small" role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         {onRemove && <GlassBtn type="button" className="btn btn-ghost" style={{ marginRight: 'auto' }} onClick={onRemove}>Remove</GlassBtn>}

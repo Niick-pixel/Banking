@@ -116,6 +116,21 @@ is found by aria-selected / aria-checked / aria-current="page" / `.active` / `.o
   rule (`livingOf` in Dashboard.tsx: the rule book's living column, refunds netted, dollars converted, a loan payment's
   interest only), and living costs are compared with living budgets only (no Debt Service).
 
+## Features added in v0.62 (where they live)
+- **Paste alert** (Add a movement → "Paste alert", phone shortcut `/?add=paste`, share target `/?text=`):
+  `src/domain/pastealert.ts` reads BAC / BCR / BN / Promerica / Davivienda / SINPE Móvil wording; it only fills the
+  form, never saves. Manifest shortcuts and `share_target` are in `public/manifest.webmanifest`.
+- **Year in review** `/reports/year` (`src/domain/yearreview.ts`): same bases as Home and Reports (`l.flows`).
+- **Aguinaldo** `/plan/windfall` (`src/domain/windfallplan.ts`): one month of cushion first, then debts by rate (a card
+  with no rate counts as ~48 %, `CARD_RATE_GUESS_BPS`), the rest of the cushion, goals, capped fun. "Do it" writes through
+  `saveTransactions` with an undo toast.
+- **Yearly costs** `/plan/yearly` (`src/domain/yearlycosts.ts`, pref `yearlyCosts`): found from history + your own, the
+  1/12 plan and what each linked fund should hold by now.
+- **Tasa Cero step-down** (`stepDownTimeline` in installments.ts), **payday routine** (`src/domain/payday.ts`,
+  `src/app/PaydayRoutine.tsx`, pref `paydayRoutine`: bell, Today and Balance check-in), Coach **Done for today** and
+  snoozed return dates (`src/coach/doneToday.ts`), the rate's **date and source** (`src/fx/rateLabel.ts`), and the
+  **backup reminder** (`src/domain/backupReminder.ts`, pref `backupReminder`).
+
 ## Three levels (v0.55, "Glass polish")
 
 1. **Clear glass floats**: the kit's `glass()` through `useGlass`, only for the pieces in rule 1, plus the month

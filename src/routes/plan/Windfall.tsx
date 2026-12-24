@@ -184,7 +184,7 @@ function SplitRow({ line, total, onChange, effect }: { line: WindfallLine; total
   const [raw, setRaw] = useState<string | null>(null);
   const max = Math.min(line.max, total);
   const sub = line.kind === 'card' || line.kind === 'debt' || line.kind === 'family'
-    ? `${crc(line.balance ?? 0)} owed${line.rateBps ? ` · ${(line.rateBps / 100).toFixed(line.rateBps % 100 ? 1 : 0)}% a year` : line.kind === 'family' ? ' · no interest' : ''}`
+    ? `${crc(line.balance ?? 0)} owed${line.rateBps ? ` · ${line.rateGuessed ? 'about ' : ''}${(line.rateBps / 100).toFixed(line.rateBps % 100 ? 1 : 0)}% a year${line.rateGuessed ? ' (a usual card rate; add yours on the card)' : ''}` : line.kind === 'family' ? ' · no interest' : ''}`
     : line.kind === 'cushion' ? (line.need > 0 ? `${crc(line.need)} short of your target` : 'At your target')
     : line.kind === 'goal' ? `${crc(line.saved ?? 0)} of ${crc(line.target ?? 0)}`
     : 'Spend it on whatever you like';

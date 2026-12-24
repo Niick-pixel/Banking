@@ -172,6 +172,10 @@ export function stepDownSentence(t: StepDown, thisYear: string): string {
   const crc0 = (n: number) => formatMoney(Math.round(n), 'CRC', { decimals: 0 });
   if (!t.thenMonth) return t.now ? `Your Tasa Cero cuotas stay at ${crc0(t.now)} a month for the next ${t.months.length} months.` : 'No Tasa Cero cuotas in the coming months.';
   const by = monthWords(t.thenMonth, thisYear);
-  if (t.allFree) return `By ${by} you're free of Tasa Cero: the ${crc0(t.now)} a month you pay now is yours again.`;
-  return `By ${by} your Tasa Cero payments drop from ${crc0(t.now)} to ${crc0(t.then)} a month.`;
+  // Nothing charged this month yet (a new purchase's first cuota is next month): start from the first month that has one.
+  const first = t.now ? undefined : t.months.find((m) => m.total > 0);
+  const from = t.now || first?.total || 0;
+  const pay = first ? `the ${crc0(from)} a month you'll pay from ${monthWords(first.month, thisYear)}` : `the ${crc0(from)} a month you pay now`;
+  if (t.allFree) return `By ${by} you're free of Tasa Cero: ${pay} is yours again.`;
+  return first ? `From ${monthWords(first.month, thisYear)} you'll pay ${crc0(from)} a month; by ${by} it drops to ${crc0(t.then)}.` : `By ${by} your Tasa Cero payments drop from ${crc0(t.now)} to ${crc0(t.then)} a month.`;
 }

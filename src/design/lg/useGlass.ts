@@ -15,7 +15,7 @@ import type { GlassHandle, GlassOptions } from './glass.js';
 type Kit = typeof import('./glass.js');
 let kit: Kit | null = null;
 let loading: Promise<Kit> | null = null;
-const loadKit = () => (loading ??= import('./glass.js').then((k) => (kit = k)));
+const loadKit = () => (loading ??= import('./glass.js').then((k) => ((window as any).__lg = k, kit = k))); // TEMP-LG
 
 export const GLASS = {
   /** Bars, pills and buttons. v0.57: thicker and clearer than the kit's defaults (depth 26, blur 8), so what passes
