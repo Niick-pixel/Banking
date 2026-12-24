@@ -93,13 +93,13 @@ function MoneyInput({ onSubmit, label, cta }: { onSubmit: (v: number) => Promise
 }
 
 /** One insight: what, how much, one action, and the math behind it. */
-export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
+export function InsightCard({ i, compact, full }: { i: Insight; compact?: boolean; full?: boolean }) {
   const coach = useCoach();
   const nav = useNavigate();
   const qa = useQuickAdd();
   const l = useLedger();
   const { dur } = useTheme();
-  const [why, setWhy] = useState(false);
+  const [why, setWhy] = useState(!!full); // alone on the page (the deck), the card opens with its math showing
   const [reason, setReason] = useState('');
   const [split, setSplit] = useState(false);
   const [done, setDone] = useState('');
@@ -115,6 +115,11 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
   const catId = categoryOf(i, txCat);
   const cat = catId ? l.category.get(catId) : undefined;
   const trend = compact ? null : trendFor(i, l.flows, todayISO(), cat?.id, cat?.name);
+  // Alone on the page there is room for what's behind the alert: this month's latest movements in its category.
+  const month = String(p.month ?? todayISO().slice(0, 7));
+  const recent = full && cat ? l.transactions
+    .filter((t) => (t as { categoryId?: string }).categoryId === cat.id && t.date.slice(0, 7) === month && t.date <= todayISO())
+    .sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5) : [];
   const tx = p.transactionId ? l.transactions.find((t) => t.id === p.transactionId) : undefined;
   const billRule = i.ruleId === 'R8' && typeof p.ruleId === 'string' ? l.recurring.find((r) => r.id === p.ruleId) : undefined;
   const primaryTo = typeof p.to === 'string' ? p.to.split(/[?#]/)[0] : '';
@@ -194,6 +199,18 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
       {trend && trend.months.some((m) => m.value !== 0) && <TrendStrip t={trend} />}
       {compact && <p className="insight-body small">{plain?.means ?? i.body}</p>}
 
+      {recent.length > 0 && (
+        <div className="insight-recent">
+          <span className="small muted">Latest in {cat!.name} this month</span>
+          {recent.map((t) => (
+            <button key={t.id} type="button" className="fund-act-row" onClick={() => qa.open(t)}>
+              <span className="muted">{formatDateCR(t.date).slice(0, 5)}</span>
+              <span className="fund-act-what">{t.description || cat!.name}</span>
+              <span className="money" style={{ color: 'var(--expense)' }}>{crc(Math.abs(legsOf(t).reduce((a, x) => a + Math.min(0, x.amount), 0)))}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {i.requiresReason && (
         <form className="coach-inline" onSubmit={async (e) => { e.preventDefault(); if (reason.trim()) await coach.giveReason(i, reason.trim()); }}>
           <input className="input" aria-label="Reason" placeholder="Why? e.g. vet emergency, will return on the 30th" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -205,7 +222,11 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
       <div className="insight-actions">
         {i.action && !['log_reason', 'update_balance'].includes(i.action.kind) && <GlassBtn className="btn btn-sm btn-primary" onClick={() => void act()}>{i.action.label}</GlassBtn>}
         {!compact && extras.map((x) => <GlassBtn key={x.label} className="btn btn-sm" onClick={x.run}>{x.label}</GlassBtn>)}
+        {full && cat && !extras.some((x) => x.label.startsWith('See ')) && <GlassBtn className="btn btn-sm" onClick={() => nav(`/transactions?month=${month}&cat=${cat.id}`)}>See {cat.name} movements</GlassBtn>}
+        {full && cat && primaryTo !== '/budget' && <GlassBtn className="btn btn-sm" onClick={() => nav('/budget')}>Open the budget</GlassBtn>}
         {!compact && !i.requiresReason && <button className="btn btn-sm btn-ghost" title="Hide it until tomorrow" onClick={() => void coach.snooze(i, 1)}>Remind me tomorrow</button>}
+        {full && !i.requiresReason && <button className="btn btn-sm btn-ghost" title="Hide it for 3 days" onClick={() => void coach.snooze(i, 3)}>In 3 days</button>}
+        {full && !i.requiresReason && <button className="btn btn-sm btn-ghost" title="Hide it for a week" onClick={() => void coach.snooze(i, 7)}>In a week</button>}
         <button className="btn btn-sm btn-ghost why-btn" aria-expanded={why} onClick={() => setWhy((x) => !x)}>
           Show the math <motion.span animate={{ rotate: why ? 180 : 0 }} transition={{ duration: dur(0.3) }} style={{ display: 'inline-flex' }}><ChevronDown size={14} /></motion.span>
         </button>
@@ -356,7 +377,6 @@ function Inbox() {
   if (!run) return null;
   const inbox = run.dispatch.inbox;
   const list = inbox.filter((i) => !filter.length || filter.includes(areaOf(i)));
-  const groups = AREA_ORDER.map((a) => ({ area: AREAS[a], items: list.filter((i) => areaOf(i) === a) })).filter((g) => g.items.length);
   const counts = AREA_ORDER.map((a) => {
     const its = inbox.filter((i) => areaOf(i) === a);
     const worst = its.some((i) => i.severity === 'critical') ? 'critical' : its.some((i) => i.severity === 'warning') ? 'warning' : undefined;
@@ -367,14 +387,11 @@ function Inbox() {
       <div className="coach-main">
         <ChipGroup<AreaId> multi label="About" note="all when none picked" value={filter} onChange={setFilter}
           options={counts.map(({ a, n, worst }) => ({ value: a, label: `${AREAS[a].label} ${n}${worst ? ' •' : ''}`, tone: worst === 'critical' ? 'loss' as const : undefined }))} aside={`${list.length} of ${inbox.length}`} />
-        <div className="scroll-box fill stack" tabIndex={0} aria-label="Coach alerts">
+        {/* v0.59: one alert at a time, the most important first (the inbox is ranked). Dismiss, snooze or act on it
+            and the next one slides in, until none are left. ‹ › (or ← →) look ahead without dismissing anything. */}
+        <div className="scroll-box fill stack coach-deck-box" aria-label="Coach alerts">
         {list.length === 0 ? <Glass strong><p className="muted" style={{ margin: 0 }}>Nothing needs you right now. The Coach checks again every time you log something.</p></Glass>
-          : groups.map((g) => (
-            <section key={g.area.id} className="coach-area" aria-label={g.area.label}>
-              <header className="coach-area-head"><h2>{g.area.label} <span className="n">n {g.items.length}</span></h2><span className="small muted">{g.area.blurb}</span></header>
-              <AnimatePresence>{g.items.map((i) => <InsightCard key={i.dedupeKey} i={i} />)}</AnimatePresence>
-            </section>
-          ))}
+          : <Deck list={list} />}
         {run.dispatch.hidden > 0 && (
           <p className="small muted">{run.dispatch.hidden} dismissed or snoozed. <button className="btn btn-ghost btn-sm" onClick={() => void patchState({ dismissed: {}, snoozed: {} })}>Show them again</button></p>
         )}
@@ -386,6 +403,35 @@ function Inbox() {
         <ForecastPanel />
         <WantsPanel />
       </div>
+    </div>
+  );
+}
+
+/** The alerts as a deck: one card on top, the rest peeking out behind it. */
+function Deck({ list }: { list: Insight[] }) {
+  const [pos, setPos] = useState(0);
+  const at = Math.min(pos, list.length - 1); // when the top card leaves, the next one moves into its place
+  const i = list[at];
+  if (!i) return null;
+  const left = list.length - 1;
+  const go = (d: number) => setPos(Math.max(0, Math.min(list.length - 1, at + d)));
+  return (
+    <div className="coach-deck" tabIndex={0} aria-label={`Alert ${at + 1} of ${list.length}`}
+      onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); }}>
+      <div className="coach-deck-bar">
+        <span className="small"><b>{at + 1}</b> of {list.length} · {AREAS[areaOf(i)].label}</span>
+        <span className="coach-deck-dots" aria-hidden>{list.slice(0, 12).map((x, k) => <i key={x.dedupeKey} className={`${k === at ? 'on' : ''} sev-${x.severity}`} />)}{list.length > 12 && <em>+{list.length - 12}</em>}</span>
+        <span className="coach-deck-nav">
+          <button className="icon-btn" aria-label="Previous alert" disabled={at === 0} onClick={() => go(-1)}><ChevronDown size={16} style={{ transform: 'rotate(90deg)' }} /></button>
+          <button className="icon-btn" aria-label="Next alert (keeps this one)" disabled={at >= list.length - 1} onClick={() => go(1)}><ChevronDown size={16} style={{ transform: 'rotate(-90deg)' }} /></button>
+        </span>
+      </div>
+      <div className={`coach-deck-stack behind-${Math.min(2, left)}`}>
+        <AnimatePresence mode="wait" initial={false}>
+          <InsightCard key={i.dedupeKey} i={i} full />
+        </AnimatePresence>
+      </div>
+      {left > 0 && <p className="small muted coach-deck-left">{left} more after this one</p>}
     </div>
   );
 }
