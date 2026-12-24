@@ -18,18 +18,26 @@ let loading: Promise<Kit> | null = null;
 const loadKit = () => (loading ??= import('./glass.js').then((k) => (kit = k)));
 
 export const GLASS = {
-  /** Bars, pills and buttons: the kit's own defaults (liquid glass v2). */
-  bar: {} satisfies GlassOptions,
+  /** Bars, pills and buttons. v0.57: thicker and clearer than the kit's defaults (depth 26, blur 8), so what passes
+   *  under the top bar visibly bends at the rims instead of melting into frost. */
+  bar: { depth: 34, blur: 4, fringe: .08 } satisfies GlassOptions,
   /** Dialogs, menus and popovers: thicker, frosted in the middle so their text reads (v2 prompt). */
   dialog: { depth: 46, bezel: 38, blur: 18 } satisfies GlassOptions,
+  /** The travelling selection of a switch: a clear lens that magnifies a little. The kit's switch thumb
+   *  ({ bezel 15, depth 14, zoom .12, fringe .07 }) is made for a 46 px switch; the app's pills are 26–34 px, where
+   *  that bent the whole pill and split the words into colours. Scaled to the pill: rim a third of its height. */
+  lens: { blur: 0, bezel: 9, depth: 9, zoom: .05, fringe: .025 } satisfies GlassOptions,
 };
+
+/** Run `fn` with the kit, loading it on first use. */
+export const withKit = (fn: (k: Kit) => void) => { if (kit) fn(kit); else void loadKit().then(fn); };
 /** Pieces that hold text to read (dialogs, menus, the toast) get the kit's denser "sheet" fill. */
 const isSheet = (o: GlassOptions, el: HTMLElement) => o === GLASS.dialog || el.classList.contains('toast');
 
 const root = () => document.documentElement;
 // No glass when the app's Background is Plain, or transparency is reduced (the app's setting or Windows').
-const transparencyReduced = () => root().getAttribute('data-backdrop') !== 'glass' || root().getAttribute('data-transparency') === 'reduced' || matchMedia('(prefers-reduced-transparency: reduce)').matches;
-const motionOff = () => root().getAttribute('data-motion') === 'off';
+export const transparencyReduced = () => root().getAttribute('data-backdrop') !== 'glass' || root().getAttribute('data-transparency') === 'reduced' || matchMedia('(prefers-reduced-transparency: reduce)').matches;
+export const motionOff = () => root().getAttribute('data-motion') === 'off';
 const tone = () => (root().getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
 
 const lit = new WeakSet<Element>();
@@ -39,9 +47,10 @@ export function useGlassLight(ref: RefObject<HTMLElement | null>) {
   useEffect(() => { const el = ref.current; if (!el || lit.has(el)) return; lit.add(el); void loadKit().then((k) => k.light(el)); });
 }
 
-/** Bending into view re-runs the piece's whole filter on every frame for 0.4 s: only small pieces do it (the
- *  toast, the tab row); dialogs and menus appear at once. */
-const SMALL = 90_000; // px², e.g. 450 × 200
+/** Bending into view re-runs the piece's whole filter on every frame for 0.4 s. v0.57: standard dialogs and
+ *  menus do it too, as they spring in (glassArrive); measured on the production build it holds 60 fps at these
+ *  sizes. Only bigger glass (none today: wide and extra-large dialogs are calm) would skip it. */
+const SMALL = 440_000; // px², e.g. a standard 560 × 780 dialog
 
 /** Turn the element in `ref` into glass while `on` is true. `appear`: bend into view when it mounts.
  *  It follows the app's settings live: Background or Reduce transparency switched in Settings takes

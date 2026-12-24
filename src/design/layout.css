@@ -368,3 +368,20 @@ html.frameless .sidebar { height: calc(100vh - var(--frame-h)); }
 html.frameless .lock { min-height: calc(100vh - var(--frame-h)); margin-top: var(--frame-h); }
 html.frameless .sheet { max-height: calc(100vh - 48px - var(--frame-h)); }
 html.frameless .today-panel { top: calc(76px + var(--frame-h)); max-height: calc(100vh - 110px - var(--frame-h)); }
+
+/* v0.57 The tab row stays put: the header is three columns (title · tabs · the page's buttons), with the tabs in
+   the middle one, centred under the icon row. A page with more or fewer buttons can't push them sideways. */
+.shell[data-layout="center"] .page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 16px; }
+.shell[data-layout="center"] .page-head > :first-child { grid-column: 1; }
+.shell[data-layout="center"] .page-head-tabs { grid-column: 2; display: flex; justify-content: center; min-width: 0; }
+.shell[data-layout="center"] .page-head > .page-actions { grid-column: 3; justify-self: end; }
+.page-head-tabs:not(:has(.section-tabs)) { display: none !important; }
+.shell:not([data-layout="center"]) .page-head-tabs { display: none; }
+.page-head-tabs .section-tabs { margin: 0; }
+/* Narrow windows: tabs get a row of their own under the title. */
+@media (max-width: 1180px) {
+  .shell[data-layout="center"] .page-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .shell[data-layout="center"] .page-head-tabs { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+  .shell[data-layout="center"] .page-head > .page-actions { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 1180px) { .shell[data-layout="center"] .page-head-tabs { padding: 4px 10px 10px 4px; margin: 4px -10px -10px -4px; } }

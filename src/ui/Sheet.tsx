@@ -3,7 +3,7 @@ import { HeadTabs } from '../app/ShellParts';
 import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { GlassBtn } from '../design/liquid';
+import { GlassBtn, glassArrive } from '../design/liquid';
 import { GLASS, useGlass } from '../design/lg/useGlass';
 
 /**
@@ -49,9 +49,8 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
           <motion.div
             ref={ref} role="dialog" aria-modal="true" aria-label={title}
             className={`panel sheet ${wide || xl ? 'sheet-wide' : ''} ${xl ? 'sheet-xl' : ''}`}
-            initial={false}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            {...(wide || xl ? { initial: false as const, animate: { opacity: 1 } } : glassArrive({ y: 18, scaleX: 0.95, scaleY: 0.9 }))}
+            exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1 } }}
           >
             <div className="sheet-head">
               <h2>{title}</h2>
@@ -106,7 +105,10 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
         <h1>{title}</h1>
         {sub && <p>{sub}</p>}
       </div>
-      <div className="page-actions"><HeadTabs />{children}</div>
+      {/* The tab row has its own column, centred in the header, so a page's own buttons never push it sideways
+          (v0.57): every page of a section shows it in the same place. */}
+      <div className="page-head-tabs"><HeadTabs /></div>
+      <div className="page-actions">{children}</div>
     </header>
   );
 }

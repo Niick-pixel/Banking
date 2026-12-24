@@ -1,3 +1,4 @@
+import { glassArrive } from '../design/liquid';
 /**
  * Pieces of the centered layout (v0.50): the section tabs that sit in each page's header, the icon
  * row of sections in the middle of the top bar, the two buttons in the bottom-left corner, and the
@@ -9,7 +10,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { CalendarClock, Moon, Palette, SlidersHorizontal, Sun, X } from 'lucide-react';
 import { openThemeStudio } from './ThemeStudio';
-import { GlassPill } from '../design/liquid';
+import { LiquidRow } from '../design/LiquidRow';
 import { GLASS, useGlass } from '../design/lg/useGlass';
 import { canonicalPath, SECTIONS, SETTINGS_PATHS, sectionFor } from './nav';
 import { useTheme } from './theme';
@@ -27,23 +28,20 @@ export const ShellCtx = createContext<{ layout: ShellLayout; claim: () => () => 
 export function SectionTabs() {
   const loc = useLocation();
   const s = sectionFor(loc.pathname);
-  const bar = useRef<HTMLElement>(null);
-  const shown = !!s && s.pages.length >= 2;
-  useGlass(bar, GLASS.bar, { on: shown }); // one glass for the row; the selection inside stays its travelling pill
-  if (!s || !shown) return null;
+  if (!s || s.pages.length < 2) return null;
   const here = canonicalPath(loc.pathname);
+  // One floating liquid row (LiquidRow): the selection is a lens that travels, stretches and springs to the tab.
   return (
-    <nav ref={bar} className="section-tabs lens-row" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
+    <LiquidRow as="nav" floating className="section-tabs" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
       {s.pages.map((p) => {
         const active = here === p.to;
         return (
-          <Link key={p.to} to={p.to} role="tab" aria-selected={active} className={`section-tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
-            {active && <GlassPill group={`tabs-${s.id}`} className="section-tab-pill" />}
+          <Link key={p.to} to={p.to} role="tab" data-lq aria-selected={active} className={`section-tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
             <span className="lens-label">{p.label}</span>
           </Link>
         );
       })}
-    </nav>
+    </LiquidRow>
   );
 }
 
@@ -83,25 +81,22 @@ export const badgeWhy = (id: string, n: number) => id === 'activity' ? `${n} bil
 
 /** The sections as icons in one capsule; the current one also shows its name. */
 export function IconNav({ currentId, badges, entry }: { currentId?: string; badges: Record<string, number>; entry: (s: (typeof SECTIONS)[number]) => string }) {
-  const bar = useRef<HTMLElement>(null);
-  useGlass(bar, GLASS.bar, { adaptive: true });
   return (
-    <nav ref={bar} className="icon-nav lens-row" aria-label="Main" data-tour="sidebar">
+    <LiquidRow as="nav" floating adaptive className="icon-nav" aria-label="Main" data-tour="sidebar">
       {SECTIONS.map((s) => {
         const active = currentId === s.id;
         const n = badges[s.id] ?? 0;
         const Icon = s.icon;
         return (
-          <NavLink key={s.id} to={entry(s)} end title={`${s.label}: ${s.blurb}`} aria-label={n ? `${s.label}, ${badgeWhy(s.id, n)}` : s.label}
+          <NavLink key={s.id} to={entry(s)} end data-lq title={`${s.label}: ${s.blurb}`} aria-label={n ? `${s.label}, ${badgeWhy(s.id, n)}` : s.label}
             className={`icon-nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} data-tour={`nav-${s.id}`}>
-            {active && <GlassPill group="icon-nav" className="icon-nav-pill" radius={999} />}
             <Icon size={17} strokeWidth={1.9} aria-hidden />
             {active && <span className="icon-nav-label">{s.label}</span>}
             {n > 0 && <span className="icon-nav-badge" aria-hidden>{n > 9 ? '9+' : n}</span>}
           </NavLink>
         );
       })}
-    </nav>
+    </LiquidRow>
   );
 }
 
@@ -148,7 +143,7 @@ export function TodayDrawer() {
         <AnimatePresence>
           {open && (
             <motion.div ref={panel} id="today-panel" role="dialog" aria-label="Today" className="glass glass-strong today-panel"
-              initial={false} animate={{ x: 0 }} /* opens at once: moving glass re-draws its filter every frame */ exit={{ x: 24, opacity: 0, transition: { duration: 0.12 } }}>
+              {...glassArrive({ x: 36, scaleX: 0.86, scaleY: 0.97 })} exit={{ x: 24, scaleX: 0.94, opacity: 0, transition: { duration: 0.12 } }}>
               <TodayBody onClose={() => setOpen(false)} />
             </motion.div>
           )}

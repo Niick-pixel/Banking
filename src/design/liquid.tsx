@@ -140,3 +140,18 @@ export const useWallpaper = (): Wallpaper => useSyncExternalStore(sub, () => wal
 export function GlassBackdrop() {
   return <div className="glass-backdrop lg-backdrop" aria-hidden />; // the kit's backdrop role: what the glass bends
 }
+
+/**
+ * How a piece of glass arrives (v0.57): it drops in squashed and springs to shape, overshooting a touch, like a
+ * drop of water landing; its refraction bends in at the same time (useGlass `appear`). `from` says where it comes
+ * from (a menu from the bar above it, the Today drawer from the edge). Animations off: it is just there.
+ */
+export function glassArrive(from: { x?: number; y?: number; scaleX?: number; scaleY?: number }) {
+  if (typeof document !== 'undefined' && (document.documentElement.getAttribute('data-motion') === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    return { initial: false as const, animate: { x: 0, y: 0, scaleX: 1, scaleY: 1 } };
+  }
+  return {
+    initial: { x: 0, y: 0, scaleX: 1, scaleY: 1, ...from },
+    animate: { x: 0, y: 0, scaleX: 1, scaleY: 1, transition: { type: 'spring' as const, stiffness: 430, damping: 22, mass: 0.75 } },
+  };
+}
