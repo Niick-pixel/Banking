@@ -101,9 +101,12 @@ is found by aria-selected / aria-checked / aria-current="page" / `.active` / `.o
   wallpaper shrunk into it for up to a second ("faded, then frosty"). The CSS default is the window size
   (`var(--ct-size, 100vw 100vh)`), never `cover`. Proof: count painted frames with a card lacking `--ct-pos` after
   each switch (CPU slowed 4×): it must be 0 (v0.58.0 had 2–6).
-- **Known cost, measured v0.59:** the picture inside cards makes Coach (19 cards) scroll at 67 ms p95 frames in
-  headless Chromium (17 ms without it; a smaller or screen-size image doesn't help; `will-change: transform` on cards
-  gets 50 ms). Check on the installed app before trading it away.
+- **Many cards on one page cost scrolling** (measured v0.59): the picture inside each card made Coach (19 cards)
+  scroll at 67 ms p95 frames (17 ms without it; a smaller or screen-size image doesn't help; `will-change: transform`
+  gets 50 ms). So Coach is a deck (v0.60): ONE alert at a time, ranked, opened fully (`InsightCard full`: the math
+  open, this month's latest movements in its category, snooze 1 / 3 / 7 days, budget and movement links); dismiss,
+  snooze or act and the next slides in; ‹ › and ← → look ahead without dismissing. The cards peeking out behind it are
+  plain fill. Coach now scrolls at 17 ms. Keep long lists of cards out of new pages the same way.
 
 ## Three levels (v0.55, "Glass polish")
 

@@ -44,8 +44,17 @@ test('the Coach answers from the background worker and follows its switch', asyn
   const errors = await openSeeded(page);
   await page.goto('/coach');
   await expect(page.locator('.insight').first()).toBeVisible();
-  const shown = await page.locator('.insight').count();
+  // The inbox is a deck (v0.60): one alert at a time, with "1 of N" above it.
+  await expect(page.locator('.coach-deck .insight')).toHaveCount(1);
+  const total = async () => Number((await page.locator('.coach-deck-bar').innerText()).match(/of (\d+)/)?.[1] ?? 0);
+  const shown = await total();
   expect(shown).toBeGreaterThan(3);
+  // ‹ › look ahead without dismissing; dismissing brings the next one in.
+  const first = await page.locator('.coach-deck .insight-title').innerText();
+  await page.getByRole('button', { name: 'Next alert (keeps this one)' }).click();
+  await expect(page.locator('.coach-deck .insight-title')).not.toHaveText(first);
+  await page.getByRole('button', { name: 'Previous alert' }).click();
+  await expect(page.locator('.coach-deck .insight-title')).toHaveText(first);
   const setEnabled = (on: boolean) => page.evaluate(async ({ on, dbMod, prefsMod }) => {
     const { db } = await import(dbMod); const { PREF_DEFAULTS } = await import(prefsMod);
     const r = await db.prefs.get('coach');
@@ -55,7 +64,8 @@ test('the Coach answers from the background worker and follows its switch', asyn
   await expect(page.locator('.insight')).toHaveCount(0);
   await expect(page.getByText(/Coach is off/i)).toBeVisible();
   await setEnabled(true);
-  await expect(page.locator('.insight')).toHaveCount(shown);
+  await expect(page.locator('.coach-deck .insight')).toHaveCount(1);
+  await expect.poll(total).toBe(shown);
   expect(errors).toEqual([]);
 });
 

@@ -997,3 +997,27 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 /* v0.56 Home Spend by category: payments on cards and loans, one quiet line under the list (not spending). */
 .h-debt-line { flex: none; color: var(--text-dim); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .h-debt-line:hover { color: var(--text); text-decoration: underline; }
+
+/* v0.59 Coach as a deck: one alert at a time, the next ones peeking out behind it (plain fill, no wallpaper picture:
+   only the top card is real card glass, so the page scrolls as light as Home). */
+.coach-deck { display: grid; gap: 10px; outline: none; }
+.coach-deck:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 4px; border-radius: var(--r-card); }
+.coach-deck-bar { display: flex; align-items: center; gap: 12px; padding: 0 4px; }
+.coach-deck-nav { margin-left: auto; display: flex; gap: 2px; }
+.coach-deck-dots { display: flex; align-items: center; gap: 5px; }
+.coach-deck-dots i { width: 7px; height: 7px; border-radius: 999px; background: rgb(var(--shadow-rgb) / .18); transition: transform .3s, background-color .3s; }
+.coach-deck-dots i.sev-critical { background: rgb(var(--loss) / .55); }
+.coach-deck-dots i.sev-warning { background: rgb(var(--amber, 180 110 0) / .55); }
+.coach-deck-dots i.on { transform: scale(1.45); background: var(--text); }
+.coach-deck-dots em { font-style: normal; font-size: 11px; color: var(--text-dim); }
+.coach-deck-stack { position: relative; isolation: isolate; }
+.coach-deck-stack::before, .coach-deck-stack::after {
+  content: ''; position: absolute; left: 18px; right: 18px; bottom: -8px; height: 24px; z-index: -1;
+  border-radius: 0 0 var(--r-card) var(--r-card); background: var(--card-fill, var(--bg-raised));
+  box-shadow: 0 1px 0 rgb(255 255 255 / .5) inset, 0 6px 14px -8px rgb(var(--shadow-rgb) / .25); opacity: 0;
+}
+.coach-deck-stack::after { left: 36px; right: 36px; bottom: -16px; }
+.coach-deck-stack.behind-1::before, .coach-deck-stack.behind-2::before, .coach-deck-stack.behind-2::after { opacity: 1; }
+.coach-deck-left { margin: 10px 4px 0; }
+.coach-deck-box { padding-bottom: 24px; }
+.insight-recent { display: grid; gap: 2px; }
