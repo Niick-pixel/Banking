@@ -7,7 +7,7 @@
  */
 import type { InstallmentPlan, Transaction } from './schemas';
 import { daysInMonth, parseISO, toISO, type ISODate } from '../lib/dates';
-import { MoneyError } from '../lib/money';
+import { formatMoney, MoneyError } from '../lib/money';
 
 const COLON = 100; // céntimos per colón
 
@@ -96,4 +96,82 @@ export function commitmentForMonth(plans: InstallmentPlan[], year: number, month
     for (const r of schedule(p.total, p.months, p.firstChargeDate)) if (r.date.startsWith(prefix)) sum += r.amount;
   }
   return sum;
+}
+
+// ── End dates: how the monthly Tasa Cero total steps down ──────────────────
+export interface PlanEnding {
+  planId: string; description: string;
+  /** The month of the plan's last cuota (YYYY-MM) and its day. */
+  month: string; date: ISODate;
+  /** What that last cuota is; from the next month on, the monthly total is this much lower. */
+  frees: number;
+}
+export interface TimelineMonth { month: string; total: number; ending: PlanEnding[] }
+export interface StepDown {
+  months: TimelineMonth[];
+  /** Every plan whose last cuota falls inside the timeline, in date order. */
+  endings: PlanEnding[];
+  /** This month's total, and the total after the last ending in the timeline (from `thenMonth` on). */
+  now: number; then: number; thenMonth?: string;
+  /** True when no cuota is left after the timeline's last ending. */
+  allFree: boolean;
+}
+
+const ym = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
+const addMonths = (key: string, n: number) => {
+  const idx = Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1 + n;
+  return ym(Math.floor(idx / 12), (idx % 12) + 1);
+};
+const monthsBetween = (a: string, b: string) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
+
+/**
+ * Month by month from `start` (YYYY-MM), the total of every running plan's cuotas, with each plan's last payment
+ * marked. The timeline runs at least `min` months, longer (up to `max`) when a plan ends later, so the last step
+ * down is in view. Amounts go through `toCRC` (dollar plans count at today's rate); cancelled plans are left out.
+ */
+export function stepDownTimeline(plans: InstallmentPlan[], start: string, opts: { min?: number; max?: number; toCRC?: (amount: number, currency: string) => number } = {}): StepDown {
+  const min = opts.min ?? 12, max = opts.max ?? 24;
+  const conv = opts.toCRC ?? ((a: number) => a);
+  const totals = new Map<string, number>();
+  const endings: PlanEnding[] = [];
+  let lastEnd = start;
+  for (const p of plans) {
+    if (p.status === 'cancelled') continue;
+    const rows = schedule(p.total, p.months, p.firstChargeDate);
+    const last = rows[rows.length - 1]!;
+    const endMonth = last.date.slice(0, 7);
+    if (endMonth < start) continue; // already finished
+    for (const r of rows) {
+      const k = r.date.slice(0, 7);
+      if (k >= start) totals.set(k, (totals.get(k) ?? 0) + conv(r.amount, p.currency));
+    }
+    endings.push({ planId: p.id, description: p.description, month: endMonth, date: last.date, frees: conv(last.amount, p.currency) });
+    if (endMonth > lastEnd) lastEnd = endMonth;
+  }
+  const length = Math.max(min, Math.min(max, monthsBetween(start, lastEnd) + 2));
+  const months: TimelineMonth[] = Array.from({ length }, (_, i) => {
+    const k = addMonths(start, i);
+    return { month: k, total: totals.get(k) ?? 0, ending: [] };
+  });
+  const inView = endings.filter((e) => monthsBetween(start, e.month) < length).sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description));
+  for (const e of inView) months[monthsBetween(start, e.month)]!.ending.push(e);
+  const now = months[0]?.total ?? 0;
+  const lastIn = inView.at(-1);
+  const thenMonth = lastIn ? addMonths(lastIn.month, 1) : undefined;
+  const then = thenMonth ? totals.get(thenMonth) ?? 0 : now;
+  const allFree = !!thenMonth && endings.every((e) => e.month < thenMonth);
+  return { months, endings: inView, now, then, thenMonth, allFree };
+}
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** "March", or "March 2028" when it isn't `thisYear`. */
+export const monthWords = (key: string, thisYear: string) => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1]}${key.slice(0, 4) === thisYear ? '' : ` ${key.slice(0, 4)}`}`;
+
+/** In plain words: where the monthly total ends up once the plans in view have ended. */
+export function stepDownSentence(t: StepDown, thisYear: string): string {
+  const crc0 = (n: number) => formatMoney(Math.round(n), 'CRC', { decimals: 0 });
+  if (!t.thenMonth) return t.now ? `Your Tasa Cero cuotas stay at ${crc0(t.now)} a month for the next ${t.months.length} months.` : 'No Tasa Cero cuotas in the coming months.';
+  const by = monthWords(t.thenMonth, thisYear);
+  if (t.allFree) return `By ${by} you're free of Tasa Cero: the ${crc0(t.now)} a month you pay now is yours again.`;
+  return `By ${by} your Tasa Cero payments drop from ${crc0(t.now)} to ${crc0(t.then)} a month.`;
 }

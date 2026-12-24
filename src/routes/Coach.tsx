@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { AlertOctagon, AlertTriangle, BellOff, ChevronDown, Info, Lightbulb, ThumbsDown, Trophy, X } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, BellOff, CheckCircle2, ChevronDown, Info, Lightbulb, ThumbsDown, Trophy, X } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCoach } from '../app/coach';
 import { useLedger } from '../app/data';
@@ -25,6 +25,7 @@ import { legs as legsOf } from '../domain/ledger';
 import { plainFor } from '../coach/plain';
 import { AREAS, AREA_ORDER, areaOf, categoryOf, trendFor, type AreaId, type Trend } from '../coach/areas';
 import { GlassBtn } from '../design/liquid';
+import { handledSentence, handledToday, positiveFact, resolvedSince, returnsWhen, snoozedAlerts } from '../coach/doneToday';
 
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Six months of the number behind an alert: bars, this month (and its pace), the usual, and the change. */
@@ -373,10 +374,12 @@ function Inbox() {
         {/* v0.59: one alert at a time, the most important first (the inbox is ranked). Dismiss, snooze or act on it
             and the next one slides in, until none are left. ‹ › (or ← →) look ahead without dismissing anything. */}
         <div className="scroll-box fill stack coach-deck-box" aria-label="Coach alerts">
-        {list.length === 0 ? <Glass strong><p className="muted" style={{ margin: 0 }}>Nothing needs you right now. The Coach checks again every time you log something.</p></Glass>
+        {inbox.length === 0 ? <DoneForToday />
+          : list.length === 0 ? <Glass strong><p className="muted" style={{ margin: 0 }}>Nothing about this right now. Pick another area above, or none to see them all.</p></Glass>
           : <Deck list={list} />}
+        <SnoozedList />
         {run.dispatch.hidden > 0 && (
-          <p className="small muted">{run.dispatch.hidden} dismissed or snoozed. <button className="btn btn-ghost btn-sm" onClick={() => void patchState({ dismissed: {}, snoozed: {} })}>Show them again</button></p>
+          <p className="small muted">{run.dispatch.hidden} dismissed or snoozed. <button className="btn btn-ghost btn-sm" onClick={() => void patchState({ dismissed: {}, snoozed: {} })}>Show them all again</button></p>
         )}
         {run.errors.length > 0 && <Glass strong><Pill tone="expense">Rule errors</Pill><ul className="small">{run.errors.map((e) => <li key={e.ruleId}>{e.ruleId}: {e.message}</li>)}</ul></Glass>}
         </div>
@@ -387,6 +390,56 @@ function Inbox() {
         <WantsPanel />
       </div>
     </div>
+  );
+}
+
+const localDay = (iso: string) => todayISO(new Date(iso));
+
+/** The deck is empty: a calm summary of the day instead of an empty state. */
+function DoneForToday() {
+  const { run, state } = useCoach();
+  if (!run) return null;
+  const today = todayISO();
+  const journal = state.journal ?? [];
+  const handled = handledToday(journal, today, localDay);
+  const next = snoozedAlerts(run.insights, state, today)[0];
+  const s = run.safe;
+  const fact = positiveFact({ wins: run.insights.filter((i) => i.severity === 'win'), moneyNotWasted: state.moneyNotWasted, resolved30: resolvedSince(journal, today, localDay), safeTone: s.known ? s.tone : undefined, fmt: crc });
+  return (
+    <Glass strong pad={22} className="coach-done" role="region" aria-label="Done for today">
+      <h2 className="coach-done-h"><CheckCircle2 size={22} aria-hidden /> Done for today</h2>
+      <p style={{ margin: 0 }}>{handledSentence(handled)} Nothing else needs you right now; the Coach looks again each time you log something.</p>
+      <dl className="coach-done-facts">
+        <div><dt>Next snoozed alert</dt><dd>{next ? <>“{next.insight.title}” comes back {returnsWhen(next.until, today)}</> : 'Nothing is snoozed'}</dd></div>
+        {s.known && !s.belowZero.length && <div><dt>Safe to spend today</dt><dd><b className="money" style={{ color: s.value < 0 ? 'var(--expense)' : 'var(--income)' }}>{s.value < 0 ? `${crc(-s.value)} short` : crc(s.perDay)}</b> <span className="small muted">{s.value < 0 ? `before payday (${formatDateCR(s.until).slice(0, 5)})` : `a day until payday (${formatDateCR(s.until).slice(0, 5)})`}</span></dd></div>}
+        <div><dt>A good thing</dt><dd className="coach-done-fact"><Trophy size={15} aria-hidden /> {fact}</dd></div>
+      </dl>
+    </Glass>
+  );
+}
+
+/** Snoozed alerts, each with the day it comes back. Rows inside one card, closed until you open it. */
+function SnoozedList() {
+  const { run, state, patchState } = useCoach();
+  if (!run) return null;
+  const today = todayISO();
+  const list = snoozedAlerts(run.insights, state, today);
+  if (!list.length) return null;
+  const wake = (key: string) => { const { [key]: _, ...rest } = state.snoozed; void patchState({ snoozed: rest }); };
+  return (
+    <Glass pad={14} className="coach-snoozed">
+      <details>
+        <summary className="small"><b>Snoozed · {list.length}</b> <span className="muted">· the next one comes back {returnsWhen(list[0]!.until, today)}</span></summary>
+        <ul>
+          {list.map(({ insight: i, until }) => (
+            <li key={i.dedupeKey}>
+              <span className="coach-snoozed-what"><span>{i.title}</span><small>Back {returnsWhen(until, today)} ({formatDateCR(until).slice(0, 5)})</small></span>
+              <button className="btn btn-ghost btn-sm" onClick={() => wake(i.dedupeKey)}>Bring back now</button>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </Glass>
   );
 }
 

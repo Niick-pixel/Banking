@@ -20,6 +20,8 @@ export interface RateQuote {
   rate: number;
   source: RateSource;
   side: 'sell' | 'buy';
+  /** True when it came from the rates saved on this device rather than a fresh fetch. */
+  cached?: boolean;
 }
 
 const toCentimos = (v: number) => Math.round(v * 100);
@@ -107,7 +109,7 @@ export async function usdRateFor(date: string, prefs: FxPrefs, store: RateStore,
   if (prefs.source === 'manual') return null;
   const side = prefs.side;
   const cached = await store.get(date);
-  const fromCache = (c: ExchangeRate): RateQuote => ({ date, rateDate: date, rate: side === 'buy' ? c.buy : c.sell, source: c.source, side });
+  const fromCache = (c: ExchangeRate): RateQuote => ({ date, rateDate: date, rate: side === 'buy' ? c.buy : c.sell, source: c.source, side, cached: true });
   if (cached && cached.source !== 'manual' && (cached.source === 'BCCR' || prefs.source === 'market')) return fromCache(cached);
   const get = opts.get ?? await defaultFetcher();
   const now = opts.now ?? Date.now();

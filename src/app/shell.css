@@ -897,6 +897,19 @@ h2 { font-size: 15px; }
 .tc-stats b { font-size: 18px; }
 @media (max-width: 800px) { .tc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tc-done td { color: var(--text-2); }
+.tc-steps { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 16px; flex: none; }
+.tc-steps-main { display: grid; gap: 6px; min-width: 0; }
+.tc-steps-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 96px; align-items: stretch; }
+.tc-step { display: grid; grid-template-rows: minmax(0, 1fr) 10px auto; justify-items: center; min-width: 0; }
+.tc-step-track { width: 100%; max-width: 30px; display: flex; align-items: flex-end; }
+.tc-step-track span { width: 100%; border-radius: 4px 4px 2px 2px; background: var(--money-out, var(--chart-4)); }
+.tc-step.ends .tc-step-track span { box-shadow: inset 0 3px 0 rgb(var(--accent)); }
+.tc-step i { font-style: normal; font-size: 8px; line-height: 10px; color: rgb(var(--accent)); }
+.tc-step small { font-size: 10.5px; color: var(--text-faint); white-space: nowrap; }
+.tc-steps-list { display: grid; gap: 8px; align-content: start; max-height: 150px; min-height: 0; }
+.tc-end { display: grid; gap: 1px; }
+.tc-frees { color: var(--income); }
+@media (max-width: 1000px) { .tc-steps { grid-template-columns: 1fr; } }
 .ws-headline { margin: 0; font-size: 15px; line-height: 1.45; }
 .ws-chip { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgb(var(--amber) / .12); color: var(--text); }
 .ws-card-head .ws-dots { margin-left: auto; }
@@ -966,3 +979,36 @@ h2 { font-size: 15px; }
 /* The centered layout's one tab row is moved between page headers (ShellParts: TabsSlot); its two wrappers take
    no space of their own, so the row lays out exactly as if it were the header's child. */
 .tabs-slot, .tabs-box { display: contents; }
+
+/* Payday routine (app/PaydayRoutine.tsx): Balance check-in, the Today drawer */
+.payday-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: 100%; }
+.payday-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.payday-tick { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--text-3, var(--text-faint)); background: none; color: var(--text-2, var(--text)); font: 650 12px var(--font-sans); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.payday-tick:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+.payday-steps li.done .payday-tick { background: var(--income); border-color: var(--income); color: var(--bg-raised, #fff); }
+.payday-tick:disabled { cursor: default; }
+.payday-what { display: grid; gap: 2px; min-width: 0; }
+.payday-what > small { color: var(--text-dim, var(--text-faint)); font-size: 12.5px; }
+.payday-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 650; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: rgb(var(--accent) / .45); text-underline-offset: 3px; }
+.payday-steps li.done .payday-link { color: var(--text-dim, var(--text-faint)); text-decoration-line: line-through; }
+.payday-items { display: grid; gap: 3px; margin-top: 4px; max-width: 520px; }
+.payday-items > span { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.payday-items small { color: var(--text-faint); font-size: 11.5px; }
+.payday-steps.compact { gap: 8px; }
+.payday-steps.compact .payday-what > small { font-size: 11.5px; }
+
+/* Coach: done for today, snoozed list (routes/Coach.tsx) */
+.coach-done { display: grid; gap: 12px; }
+.coach-done-h { margin: 0; font-size: 22px; display: flex; gap: 8px; align-items: center; letter-spacing: -0.01em; }
+.coach-done-h svg { color: var(--income); }
+.coach-done-facts { margin: 0; display: grid; gap: 10px; }
+.coach-done-facts > div { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid rgb(var(--shadow-rgb) / .08); }
+.coach-done-facts dt { font-size: 12px; color: var(--text-dim, var(--text-faint)); }
+.coach-done-facts dd { margin: 0; }
+.coach-done-fact { display: flex; gap: 6px; align-items: baseline; }
+.coach-done-fact svg { flex: none; color: var(--income); transform: translateY(2px); }
+.coach-snoozed summary { cursor: pointer; }
+.coach-snoozed ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.coach-snoozed li { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.coach-snoozed-what { display: grid; min-width: 0; }
+.coach-snoozed-what small { color: var(--text-faint); font-size: 12px; }
