@@ -49,6 +49,7 @@ const NetWorthReport = lz(() => import('./routes/reports/NetWorthReport'));
 const StatementsReport = lz(() => import('./routes/reports/Statements'));
 const MyReports = lz(() => import('./routes/reports/MyReports'));
 const MonthlyReview = lz(() => import('./routes/reports/MonthlyReview'));
+const YearInReview = lz(() => import('./routes/reports/YearInReview'));
 const Targets = lz(() => import('./routes/plan/Targets'));
 const DebtPlan = lz(() => import('./routes/plan/DebtPlan'));
 const Crossover = lz(() => import('./routes/plan/Crossover'));
@@ -91,6 +92,7 @@ const router = createBrowserRouter([
       { path: '/reports/statements', element: page(StatementsReport) },
       { path: '/reports/custom', element: page(MyReports) },
       { path: '/reports/review', element: page(MonthlyReview) },
+      { path: '/reports/year', element: page(YearInReview) },
       { path: '/review', element: page(Review) },
       { path: '/repair', element: page(Repair) },
       { path: '/people', element: page(People) },
