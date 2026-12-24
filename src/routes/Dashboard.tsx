@@ -1,3 +1,4 @@
+import { LiquidRow } from '../design/LiquidRow';
 /**
  * Home: the month at a glance, laid out like a modern finance dashboard.
  *   1. Money health (score ring, cushion, what to watch) + three pastel tiles
@@ -232,9 +233,9 @@ export default function Dashboard() {
           <div className="head">
             <h2>Cash flow</h2>
             <div className="h-legend"><span><i style={{ background: cIn }} />Money in</span><span><i style={{ background: cOut }} />Money out</span>{flowMode === 'weekly' && fcRows.length > 0 && <span><i className="fc" />Forecast</span>}</div>
-            <div className="segmented" role="group" aria-label="Cash flow period">
-              {(['weekly', 'monthly'] as const).map((m) => <button key={m} aria-pressed={flowMode === m} onClick={() => setFlowMode(m)}>{flowMode === m && <span className="seg-pill" />}{m === 'weekly' ? 'Weekly' : 'Monthly'}</button>)}
-            </div>
+            <LiquidRow className="segmented" role="radiogroup" aria-label="Cash flow period">
+              {(['weekly', 'monthly'] as const).map((m) => <button key={m} role="radio" data-lq aria-checked={flowMode === m} onClick={() => setFlowMode(m)}>{m === 'weekly' ? 'Weekly' : 'Monthly'}</button>)}
+            </LiquidRow>
           </div>
           <div className="flow-chart" role="img" aria-label={`Money in and out: ${flow.map((r) => `${r.title} in ${crc(r.in)}, out ${crc(r.out)}`).join('; ')}`}>
             <ResponsiveContainer>

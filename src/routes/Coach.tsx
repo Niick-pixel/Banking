@@ -76,7 +76,7 @@ function jump(id: string) {
 export const SEVERITY: Record<Severity, { label: string; color: string; Icon: typeof Info }> = {
   critical: { label: 'Critical', color: 'var(--expense)', Icon: AlertOctagon },
   warning: { label: 'Warning', color: 'var(--debt)', Icon: AlertTriangle },
-  heads_up: { label: 'Heads-up', color: 'rgb(var(--accent))', Icon: Lightbulb },
+  heads_up: { label: 'Heads-up', color: 'color-mix(in srgb, rgb(var(--accent)) 84%, var(--text))', Icon: Lightbulb },
   info: { label: 'Info', color: 'var(--text-3)', Icon: Info },
   win: { label: 'Win', color: 'var(--income)', Icon: Trophy },
 };

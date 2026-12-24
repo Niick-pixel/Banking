@@ -28,10 +28,15 @@ wallpapers, the calm surfaces and the selection pills.
    text on glass is ≥ 4.5:1 over the *real* content behind it: inside light sheets the theme's grey text is made a
    little firmer (adapter.css) instead of thickening the fill. Re-measure when changing a fill.
 6. **The parent trap.** No ancestor of a glass piece may have `filter`, `backdrop-filter`, `opacity < 1`,
-   `mask`, `clip-path` or `mix-blend-mode`: the bending breaks. Never fade glass in. Small pieces (≤ 90 000 px²:
-   the toast, the tab row) bend into view (`appear: true`); dialogs, menus and the Today drawer open at once.
-7. **Sizes.** Use the presets only: `GLASS.bar` = the kit's defaults, for small floating controls;
-   `GLASS.dialog` = `{ depth: 46, bezel: 38, blur: 18 }` + `.lg-sheet`, for dialogs, menus and cards.
+   `mask`, `clip-path` or `mix-blend-mode`: the bending breaks. Never fade glass in. Glass arrives by moving and
+   bending (v0.57): standard dialogs, menus and the Today drawer spring in with `glassArrive()` (liquid.tsx: squashed,
+   a small overshoot, settled in ~0.45 s, from where they belong) while their refraction bends in (`appear: true`,
+   pieces up to 440 000 px²). Motion off: they are just there.
+7. **Sizes.** Use the presets only: `GLASS.bar` = `{ depth: 34, blur: 4, fringe: .08 }` (v0.57: clearer than the
+   kit's defaults, so what passes under the bar visibly bends), for small floating controls; `GLASS.dialog` =
+   `{ depth: 46, bezel: 38, blur: 18 }` + `.lg-sheet`, for dialogs and menus; `GLASS.lens` = `{ blur: 0, bezel: 9,
+   depth: 9, zoom: .05, fringe: .025 }`, the travelling selection of a switch (the kit's 46 px thumb preset split
+   the words into colours on the app's 26–34 px pills).
 8. **Always clean up.** `useGlass` calls `destroy()` on unmount and when the piece hides (`on: false`), so each
    `<filter>` goes with it. Opening and closing a dialog 50 times must leave the filter count unchanged.
 9. **Adapting glass needs labels.** `adaptive: true` (the phone bar) reads `data-tone` on what's under it:
@@ -55,6 +60,30 @@ wallpapers, the calm surfaces and the selection pills.
     the test (`window.__lg`), and take that out again before committing.
 14. **Keep the identity.** The app's palettes, fonts and icons stay. Don't bundle Apple fonts or icons, and
     don't add old-style fake glass (blur panels) back: the old `glassFx.ts` engine was removed on purpose.
+
+## Liquid selection (v0.57)
+
+Every switch has ONE selection that travels like a drop: `useLiquidSwitch` (`src/design/liquidSwitch.ts`) runs a
+2D spring (k 260 / d 22, the kit's switch numbers; 900 / 52 while held) on the thumb's x, y, width and height,
+stretches it with its speed (up to 28 %), lifts it 10 % while it moves, and lets you drag it (it drops on the
+nearest option). Use it through `LiquidRow` (`src/design/LiquidRow.tsx`): mark options `data-lq`; the selected one
+is found by aria-selected / aria-checked / aria-current="page" / `.active` / `.on`.
+
+- **Floating rows** (`floating`: the section tab row, the icon row) use the kit's switch build: a clear root
+  `.lg-switch`, a glass `.lg-bar` capsule and a glass `.lg-thumb` lens (GLASS.lens) kept ready, quiet at rest. Each
+  counts as ONE piece in rule 4 (bar + lens).
+- **Content rows** (`Segmented`, single-choice `ChipGroup`, Weekly / Monthly, Month / Year): a raised `.lq-thumb`
+  pill that becomes a clear lens only while it moves (built then destroyed), so it costs nothing at rest.
+- While it moves the lens rides over the words, so they bend and magnify under it; at rest it slips behind them.
+- The old motion `GlassPill` (`layoutId`) remains only in the sidebar layout's nav.
+- **The tab row never moves with the page**: `PageHeader` is three columns (title · `.page-head-tabs` · the page's
+  buttons), tabs centred under the icon row; below 1180 px they get their own row. Never put `HeadTabs` back in
+  `.page-actions`.
+- **Glass you touch gives** (adapter.css): glass buttons swell 3.5 % on hover and squash to 108 × 92 % when pressed,
+  capsules and floating rows squash a little under the finger, all springing back with the kit's `linear()` wobble.
+  Transform only, on the glass itself.
+- Measured (production build, ten-year fixture): switches 17 ms frames, no long tasks; tab and icon switches same
+  frames as v0.56.1 (the slow frames there are the new page rendering); 50 menu opens leave the filter count unchanged.
 
 ## Three levels (v0.55, "Glass polish")
 
@@ -107,8 +136,9 @@ build, a full-window glass dialog made each keystroke take half a second. So:
 
 - **Glass stays small.** Only standard-size dialogs, menus and bar pieces. `Sheet` with `wide` or `xl` is calm and
   opaque (glass.css). Don't make a large or busy surface glass.
-- **Nothing moves or fades under or in glass.** Dialogs, menus and the drawer open at once; the scrim behind a
-  dialog fades in 0.12 s; no infinite animations inside glass. The pointer light (`useGlassLight`) only covers the
+- **Nothing moves or fades for long under or in glass.** Glass may move itself (v0.57: the spring in of dialogs
+  and menus, the travelling lens, the press squash), short and transform-only; the scrim behind a dialog fades in
+  0.12 s; no infinite animations inside glass. The pointer light (`useGlassLight`) only covers the
   top bar.
 - **Pages switch without a flash.** No View Transitions, no per-card staggers, no entrance animations for tabs, rows or
   dialog contents. The one page motion (v0.54): the new page's title and blocks slide 28 px in from the side you went

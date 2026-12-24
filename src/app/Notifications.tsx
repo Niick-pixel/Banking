@@ -20,7 +20,7 @@ import { checkInStatus, quincenaStart } from '../domain/checkin';
 import { useFundMoves } from '../routes/FundMovesFix';
 import { formatMoney } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
-import { GlassBtn } from '../design/liquid';
+import { GlassBtn, glassArrive } from '../design/liquid';
 
 type Level = 'critical' | 'warning' | 'info';
 interface Note {
@@ -121,7 +121,7 @@ export function NotificationBell() {
           {open && rect && (
             <motion.div ref={panel} role="dialog" aria-label="Notifications" className="glass glass-strong bell-panel"
               style={{ top: rect.bottom + 10, right: Math.max(12, window.innerWidth - rect.right) }}
-              initial={false} animate={{ y: 0 }} /* opens at once: moving glass re-draws its filter every frame */ exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
+              {...glassArrive({ y: -12, scaleX: 0.94, scaleY: 0.82 })} exit={{ y: -8, scaleX: 0.96, scaleY: 0.9, opacity: 0, transition: { duration: dur(0.14) } }}>
               <div className="bell-head">
                 <b>Notifications</b>
                 <span className="small muted">{items.length ? `${items.length} item${items.length > 1 ? 's' : ''}` : ''}</span>

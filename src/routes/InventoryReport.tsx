@@ -1,3 +1,4 @@
+import { LiquidRow } from '../design/LiquidRow';
 /**
  * Inventory → Sales report: only your goods (sales of inventory products), for a month or
  * a year. What you sold vs what the max suggested price would have brought, the profit,
@@ -48,9 +49,9 @@ export function SalesReport() {
   return (
     <div className="inv-report">
       <div className="inv-report-bar">
-        <div className="segmented" role="group" aria-label="Period">
-          {(['month', 'year'] as const).map((s) => <button key={s} aria-pressed={scope === s} onClick={() => setScope(s)}>{scope === s && <span className="seg-pill" />}{s === 'month' ? 'Month' : 'Year'}</button>)}
-        </div>
+        <LiquidRow className="segmented" role="radiogroup" aria-label="Period">
+          {(['month', 'year'] as const).map((s) => <button key={s} role="radio" data-lq aria-checked={scope === s} onClick={() => setScope(s)}>{s === 'month' ? 'Month' : 'Year'}</button>)}
+        </LiquidRow>
         <button className="pill-btn" aria-label="Previous" onClick={() => step(-1)}>‹</button>
         <b className="inv-report-period">{label}</b>
         <button className="pill-btn" aria-label="Next" disabled={isNow} onClick={() => step(1)}>›</button>

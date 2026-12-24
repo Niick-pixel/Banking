@@ -1,7 +1,7 @@
-import { GlassPill } from '../liquid';
+import { LiquidRow } from '../LiquidRow';
 import { animate, AnimatePresence, useMotionValue, useReducedMotion, motion } from 'motion/react';
 import { SPRING } from '../motion';
-import { useEffect, useId, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { formatMoney, type Currency, type FormatOptions, type Minor } from '../../lib/money';
 
 export function Aurora() {
@@ -54,16 +54,15 @@ export function Pill({ tone = 'neutral', children }: { tone?: Exclude<Tone, 'aut
 export function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string;
 }) {
-  const gid = useId(); // the selected pill glides between options (GlassPill)
+  // The selection is liquid (LiquidRow): it travels as a lens and springs into place.
   return (
-    <div className="segmented lens-row" role="radiogroup" aria-label={label}>
+    <LiquidRow className="segmented" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => o.value !== value && onChange(o.value)}>
-          {value === o.value && <GlassPill group={gid} className="seg-pill" radius={11} />}
+        <button key={o.value} type="button" role="radio" data-lq aria-checked={value === o.value} onClick={() => o.value !== value && onChange(o.value)}>
           <span className="lens-label">{o.label}</span>
         </button>
       ))}
-    </div>
+    </LiquidRow>
   );
 }
 

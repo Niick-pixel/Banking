@@ -310,3 +310,61 @@ a.lg-card:hover { transform: translateY(-1px); }
 :root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.tx-list, .act-col-head, .act-group-head, .month-totals) {
   --income: var(--money-in); --expense: var(--money-out-text);
 }
+
+/* ═══ v0.57 Liquid selection (liquidSwitch.ts, LiquidRow.tsx) ═══
+   Every switch has ONE selection that travels: a lens that lifts, stretches with its speed and springs into place.
+   The engine sets the thumb's size and transform; this only gives it a look at rest and while it moves. */
+.lq-row { position: relative; }
+.lq-row [data-lq] { position: relative; z-index: 1; touch-action: pan-y; }
+.lq-row > :is(.lq-thumb, .lg-thumb) {
+  position: absolute; left: 0; top: 0; right: auto; bottom: auto; z-index: 0; pointer-events: none;
+  transform-origin: 0 0; border-radius: 999px;
+}
+/* While it moves the lens rides over the labels, so the words bend and magnify under it. */
+.lq-row.lifted > :is(.lq-thumb, .lg-thumb) { z-index: 2; }
+.segmented.lq-row > .lq-thumb { border-radius: calc(var(--r-group) - 3px); }
+
+/* Content rows: at rest a raised pill (not glass); moving, the kit's clear lens. */
+.lq-row > .lq-thumb { background: var(--bg-raised); box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / .14), 0 4px 12px -5px rgb(var(--shadow-rgb) / .3), inset 0 0 0 .5px rgb(var(--shadow-rgb) / .08); }
+:root[data-theme="dark"] .lq-row > .lq-thumb { background: rgb(255 255 255 / .14); box-shadow: 0 4px 14px -6px rgb(0 0 0 / .5), inset 0 1px 0 rgb(255 255 255 / .14); }
+.lq-row > .lq-thumb.lg { --lg-fill: rgb(255 255 255 / .06); --lg-edge: 1; }
+:root[data-theme="dark"] .lq-row > .lq-thumb.lg { --lg-fill: rgb(255 255 255 / .04); }
+/* The old travelling pills are gone; their leftovers in older markup stay hidden. */
+.lq-row :is(.seg-pill, .section-tab-pill, .icon-nav-pill) { display: none; }
+
+/* Floating rows (the tab row, the icon row): the kit's switch build. The row itself is clear; its .lg-bar is the
+   glass capsule and its .lg-thumb a lens kept ready (quiet at rest, glass.css). */
+.lq-floating.lg-switch { border: 0 !important; padding: 3px; gap: 2px; display: inline-flex; align-items: center; }
+.lq-floating > .lg-bar { position: absolute; inset: 0; border-radius: 999px; z-index: 0; }
+.lq-floating > .lg-thumb.lg[data-on="light"], .lq-floating > .lg-thumb.lg { --lg-fill: rgb(255 255 255 / .48); --lg-edge: .7; }
+:root[data-theme="dark"] .lq-floating > .lg-thumb.lg { --lg-fill: rgb(255 255 255 / .16); }
+.lq-floating:not(.lifted) > .lg-thumb.lg { box-shadow: 0 1px 2px rgb(20 30 60 / .14), 0 5px 14px -6px rgb(20 30 60 / .32), inset 0 1px 1px rgb(255 255 255 / .9) !important; }
+:root[data-theme="dark"] .lq-floating:not(.lifted) > .lg-thumb.lg { box-shadow: 0 6px 16px -6px rgb(0 0 0 / .55), inset 0 1px 1px rgb(255 255 255 / .22) !important; }
+.lq-floating.lifted > .lg-thumb.lg { --lg-fill: rgb(255 255 255 / .04); }
+/* Without glass (Plain, Reduce transparency): a solid capsule and a solid pill, moving the same way. */
+.lq-floating > .lg-bar:not(.lg) { background: var(--solid-surface, var(--bg-raised)); box-shadow: 0 1px 2px rgb(var(--shadow-rgb) / .08), inset 0 0 0 1px var(--glass-stroke); }
+.lq-floating > .lg-thumb:not(.lg) { background: var(--bg-raised); box-shadow: 0 1px 3px rgb(var(--shadow-rgb) / .2); }
+:root[data-theme="dark"] .lq-floating > .lg-thumb:not(.lg) { background: rgb(255 255 255 / .14); }
+.lq-floating [data-lq] { background: transparent !important; color: var(--text-dim); transition: color .25s; }
+.lq-floating [data-lq]:is(.active, [aria-selected="true"], [aria-current="page"]) { color: var(--text); }
+.lq-floating:has(> .lg-bar[data-on="dark"]) [data-lq]:not(.active) { color: rgb(255 255 255 / .82); }
+.lq-floating:has(> .lg-bar[data-on="dark"]) [data-lq].active { color: #fff; }
+.section-tabs.lq-floating, .icon-nav.lq-floating { background: none !important; box-shadow: none !important; }
+.section-tabs.lq-floating .section-tab { height: 30px; padding: 0 15px; }
+@media (prefers-reduced-motion: reduce) { .lq-row > :is(.lq-thumb, .lg-thumb) { transition: none; } }
+/* v0.57 Where glass grows from as it arrives (glassArrive): menus from the bar above them, Today from the edge. */
+.bell-panel { transform-origin: 100% 0; }
+.today-panel { transform-origin: 100% 50%; }
+.sheet:not(.sheet-wide) { transform-origin: 50% 40%; }
+
+/* v0.57 Glass you touch gives: a button swells a little under the pointer and squashes like a drop when pressed,
+   then springs back with the kit's own wobble (the linear() curve from glass.css). Capsules and rows give under the
+   finger the same way. Transform only, on the glass itself (never a parent filter, rule 6). */
+:root:not([data-motion="off"]) :is(button.lg, a.lg, .lg-capsule.lg, .month-pill.lg, .topnav-left.lg, .lq-floating) {
+  transition: transform .6s linear(0, .32 8%, .9 20%, 1.14 30%, 1.1 38%, .98 52%, .97 60%, 1.005 78%, 1), background-color .35s, color .35s !important;
+}
+:root:not([data-motion="off"]) :is(button.lg, a.lg):hover { transform: scale(1.035); }
+:root:not([data-motion="off"]) :is(button.lg, a.lg):active { transform: scale(1.08, .92); transition-duration: .1s !important; }
+:root:not([data-motion="off"]) :is(.lg-capsule.lg, .month-pill.lg, .topnav-left.lg):has(:is(button, a):active) { transform: scale(1.025, .965); transition-duration: .1s !important; }
+:root:not([data-motion="off"]) .lq-floating:has([data-lq]:active) { transform: scale(1.018, .96); transition-duration: .1s !important; }
+@media (prefers-reduced-motion: reduce) { :is(button.lg, a.lg, .lg-capsule.lg, .month-pill.lg, .topnav-left.lg, .lq-floating) { transform: none !important; } }

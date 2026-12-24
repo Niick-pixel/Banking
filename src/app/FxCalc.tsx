@@ -1,3 +1,4 @@
+import { glassArrive } from '../design/liquid';
 /**
  * Dollars ⇄ colones, always one click away (top right, next to the bell).
  * Type on either side; the rate comes from Settings → Exchange rates (BCCR or
@@ -68,7 +69,7 @@ export function FxCalc() {
           {open && rect && (
             <motion.div ref={panel} role="dialog" aria-label="Dollar to colón calculator" className="glass glass-strong bell-panel fx-panel"
               style={{ top: rect.bottom + 10, right: Math.max(12, window.innerWidth - rect.right) }}
-              initial={false} animate={{ y: 0 }} /* opens at once: moving glass re-draws its filter every frame */ exit={{ opacity: 0, y: -6, transition: { duration: dur(0.15) } }}>
+              {...glassArrive({ y: -12, scaleX: 0.94, scaleY: 0.82 })} exit={{ y: -8, scaleX: 0.96, scaleY: 0.9, opacity: 0, transition: { duration: dur(0.14) } }}>
               <div className="bell-head"><b>Dollars ⇄ colones</b></div>
               <div style={{ display: 'grid', gap: 10, padding: 16 }}>
                 <div className="field"><label htmlFor="fx-usd">Dollars</label>
