@@ -169,12 +169,7 @@ pub fn run() {
         // A second launch focuses the existing window instead of opening another
         // instance writing to the same data file.
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            use tauri::Manager;
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
+            engine::show_main(app);
         }));
         builder = builder
             .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![engine::BACKGROUND_ARG])))
@@ -193,9 +188,15 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         // Remembers size, position (and which monitor), and maximized state between launches.
         // Visibility is left out: the engine decides whether to show the window (not when Windows starts it).
+        // Decorations are left out too (v0.56.1): the app draws its own title strip (WindowFrame.tsx), and a state
+        // saved by an older version ("title bar on") would bring the native bar back on top of it.
         .plugin(
             tauri_plugin_window_state::Builder::default()
-                .with_state_flags(tauri_plugin_window_state::StateFlags::all() & !tauri_plugin_window_state::StateFlags::VISIBLE)
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all()
+                        & !tauri_plugin_window_state::StateFlags::VISIBLE
+                        & !tauri_plugin_window_state::StateFlags::DECORATIONS,
+                )
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
