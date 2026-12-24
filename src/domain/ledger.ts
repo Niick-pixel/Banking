@@ -130,6 +130,12 @@ export interface MonthFlow {
   invested: number;
   /** Signed totals by category id (savings withdrawals are negative). */
   byCategory: Map<string, number>;
+  /**
+   * LIVING COSTS by category: the part of `expenses` each category holds (purchases, interest, fees). Unlike
+   * `byCategory` it never holds card payments, loan principal, savings or stock, so it adds up to `expenses`
+   * (less what has no category). Home's Spend by category uses it, to match Living costs.
+   */
+  livingByCategory: Map<string, number>;
   /** Movements left out because they're in dollars and no exchange rate is known for them. */
   unconverted: number;
   net: number;      // income − expenses
@@ -165,7 +171,7 @@ export function emptyFlow(month: MonthKey): MonthFlow {
   return {
     month, income: 0, expenses: 0, costOfDebt: 0, interestPaid: 0, cardPaid: 0, cardPaidOld: 0, cardPaidPreApp: 0,
     loanPaid: 0, peoplePaid: 0, peopleReceived: 0, loanDrawn: 0, oldDebtPaid: 0, cardPaidUntracked: 0, lentNet: 0, debtService: 0,
-    saved: 0, paidFromSavings: 0, invested: 0, byCategory: new Map(), unconverted: 0, net: 0, freeCash: 0,
+    saved: 0, paidFromSavings: 0, invested: 0, byCategory: new Map(), livingByCategory: new Map(), unconverted: 0, net: 0, freeCash: 0,
   };
 }
 
@@ -197,6 +203,7 @@ export function monthlyFlows(txs: Transaction[], ctx: FlowContext): Map<MonthKey
         f.cardPaid += a; f.cardPaidOld += a; f.cardPaidPreApp += a; f.cardPaidUntracked += a; addCat(f, cat, a);
       } else if (p.book === 'expense') {
         f.expenses += a; addCat(f, cat, a);
+        if (cat) f.livingByCategory.set(cat, (f.livingByCategory.get(cat) ?? 0) + a);
         if (tx.kind === 'debt_payment') { f.interestPaid += a; f.debtService += a; f.costOfDebt += a; }
         else if (type === 'cost_of_debt') f.costOfDebt += a;
       } else if (p.key === 'inventory') { f.invested += a; if (tx.kind === 'expense') addCat(f, tx.categoryId, a); }
