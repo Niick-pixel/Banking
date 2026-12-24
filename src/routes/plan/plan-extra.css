@@ -1,0 +1,65 @@
+/* Plan → Aguinaldo and Plan → Yearly costs. Content only: plain cards (card glass), rows inside them. */
+
+/* ── Aguinaldo ── */
+.wf-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; align-items: stretch; }
+.wf-top > .rep-card { align-content: start; }
+@media (max-width: 1000px) { .wf-top { grid-template-columns: minmax(0, 1fr); } }
+.wf-cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.wf-cand { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text); font: inherit; cursor: pointer; min-height: 44px; }
+.wf-cand.on { border-color: rgb(var(--accent)); box-shadow: inset 0 0 0 1px rgb(var(--accent)); }
+.wf-cand .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-note { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgb(var(--amber) / .12); }
+.wf-effects { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13.5px; }
+.wf-effects li { padding: 6px 10px; border-radius: 10px; background: rgb(var(--accent) / .05); }
+.wf-effects li.tone-good b, .wf-eff.tone-good { color: rgb(var(--win)); }
+.wf-effects li.tone-warn, .wf-eff.tone-warn { color: rgb(var(--amber)); }
+.wf-rows { display: grid; gap: 2px; }
+.wf-row { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(140px, 1fr) 120px minmax(200px, 1.3fr); gap: 14px; align-items: center; padding: 8px 10px; border-radius: 10px; }
+.wf-row:hover { background: rgb(var(--accent) / .05); }
+.wf-name { display: grid; gap: 3px; min-width: 0; }
+.wf-name > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-name .pill { margin-right: 4px; }
+.wf-slider { width: 100%; accent-color: rgb(var(--accent)); min-height: 28px; }
+.wf-amt { text-align: right; font-variant-numeric: tabular-nums; padding-block: 6px; }
+.wf-eff { line-height: 1.35; }
+.wf-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--glass-hairline); }
+.wf-foot > .btn { margin-left: auto; }
+@media (max-width: 760px) {
+  .wf-row { grid-template-columns: minmax(0, 1fr) 110px; gap: 6px 10px; }
+  .wf-slider, .wf-eff { grid-column: 1 / -1; }
+}
+
+/* ── Yearly costs ── */
+.yc-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.yc-month { display: grid; grid-template-rows: auto 64px auto 1fr; gap: 4px; padding: 8px 6px; border-radius: 12px; background: rgb(var(--accent) / .05); min-width: 0; text-align: center; }
+.yc-month.empty { background: transparent; }
+.yc-mname { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.yc-bar { display: flex; align-items: flex-end; justify-content: center; height: 64px; }
+.yc-bar i { display: block; width: 60%; min-height: 0; border-radius: 6px 6px 3px 3px; background: var(--money-out, rgb(var(--amber))); }
+.yc-month .money { font-size: 12px; overflow-wrap: anywhere; }
+.yc-items { display: grid; gap: 2px; align-content: start; font-size: 11.5px; color: var(--text-2); min-width: 0; }
+.yc-items > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .yc-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .yc-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.yc-two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 1000px) { .yc-two { grid-template-columns: minmax(0, 1fr); } }
+.yc-rows { display: grid; gap: 2px; overflow-x: auto; }
+.yc-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) minmax(110px, 1fr) 100px 110px 130px 70px; gap: 10px; align-items: center; padding: 8px 8px; border-radius: 10px; font-size: 13.5px; }
+.yc-row:not(.yc-headrow):hover { background: rgb(var(--accent) / .05); }
+.yc-headrow { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-faint); font-weight: 650; border-bottom: 1px solid var(--glass-hairline); border-radius: 0; }
+.yc-row .r { text-align: right; }
+.yc-name { display: grid; gap: 2px; min-width: 0; }
+.yc-name > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yc-act { display: flex; gap: 2px; justify-content: flex-end; }
+@media (max-width: 760px) {
+  .yc-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .yc-row > :nth-child(2), .yc-row > :nth-child(4) { display: none; }
+  .yc-headrow { display: none; }
+}
+.yc-side { align-content: start; }
+.yc-warn { grid-template-columns: auto minmax(0, 1fr) auto !important; }
+.yc-warn .sw { width: 10px; height: 10px; border-radius: 3px; background: rgb(var(--amber)); }
+.yc-how summary { cursor: pointer; }
+.yc-how ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.yc-months { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.yc-months legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
