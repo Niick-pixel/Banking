@@ -11,7 +11,7 @@ import { checkForUpdate, type UpdateInfo } from '../sync/updater';
 import { PALETTES, useTheme, type Appearance } from '../app/theme';
 import { SPRING } from '../design/motion';
 import { healthKey, useHealth, useHealthAll, useLedger } from '../app/data';
-import { backupFileText, backupIsEncrypted, restoreFromFileText } from '../sync/backup';
+import { backupIsEncrypted, restoreFromFileText } from '../sync/backup';
 import { EncryptionPanel } from './EncryptionPanel';
 import { LockPanel } from './LockPanel';
 import { saveFile } from '../export/download';
@@ -25,7 +25,10 @@ import { DASH_CARDS, type FxPrefs } from '../domain/prefs';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { CATEGORY_GROUPS, type Category } from '../domain/schemas';
 import { saveCategory } from '../db/repo';
-import { rateForDay } from '../app/fx';
+import { rateWithInfo } from '../app/fx';
+import { lastKnownRate, rateLabel } from '../fx/rateLabel';
+import { downloadBackup, useLastBackup } from '../app/backupReminder';
+import { backupAgeText } from '../domain/backupReminder';
 import { startTour } from '../app/Tour';
 import { ChipGroup } from '../design/components/ChipGroup';
 import { readPersisted, usePersisted, writePersisted } from '../app/persist';
@@ -371,11 +374,17 @@ function BudgetsPanel() {
 
 function FxPanel() {
   const [fx, setFx] = usePref('fx');
+  const l = useLedger();
   const [test, setTest] = useState<string>('');
   const save = (patch: Partial<FxPrefs>) => void setFx({ ...fx, ...patch });
+  const today = todayISO();
+  const saved = lastKnownRate(l.rates, today, fx.side);
   return (
     <>
       <Section title="Dollar expenses" sub="When you add an expense in dollars, Northstar Economy converts it to colones at the rate of the day it was made. The rate, its date and source are saved with the expense, and you can always type your own (e.g. the exact rate on your card statement).">
+        <Row label="Latest saved rate" hint="The newest rate on this device. Used when you're offline.">
+          <span className="fx-saved">{saved ? <><b className="money">{formatMoney(saved.rate, 'CRC')}</b> per $1 <span className="small muted">· {rateLabel({ ...saved.info, origin: 'fresh' }, today)}</span></> : <span className="muted small">None yet: one is saved the first time a rate is fetched.</span>}</span>
+        </Row>
         <Row label="Where rates come from">
           <Segmented<FxPrefs['source']> label="Rate source" value={fx.source} onChange={(source) => save({ source })} options={[{ value: 'auto', label: 'BCCR, then market' }, { value: 'bccr', label: 'BCCR only' }, { value: 'market', label: 'Market only' }, { value: 'manual', label: 'I type it' }]} />
         </Row>
@@ -388,7 +397,7 @@ function FxPanel() {
         <Row label="Email you subscribed with"><input className="input" type="email" aria-label="BCCR email" defaultValue={fx.bccrEmail} onBlur={(e) => save({ bccrEmail: e.target.value.trim() })} /></Row>
         <Row label="Token" hint="Stored in your data file (encrypted if you turned encryption on)."><input className="input" aria-label="BCCR token" defaultValue={fx.bccrToken} autoComplete="off" spellCheck={false} onBlur={(e) => save({ bccrToken: e.target.value.trim() })} /></Row>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <GlassBtn className="btn" onClick={async () => { setTest('Checking…'); try { const q = await rateForDay(todayISO(), fx); setTest(q ? `${q.source === 'BCCR' ? 'BCCR' : 'Market'} rate for ${q.rateDate.split('-').reverse().join('/')}: ${formatMoney(q.rate, 'CRC')} per $1` : 'No rate available right now. You can still type rates by hand.'); } catch (e) { setTest(`Failed: ${e}`); } }}>Test: get today's rate</GlassBtn>
+          <GlassBtn className="btn" onClick={async () => { setTest('Checking…'); try { const q = await rateWithInfo(todayISO(), fx); setTest(q ? `${formatMoney(q.rate, 'CRC')} per $1 · ${rateLabel(q.info, todayISO())}` : 'No rate available right now. You can still type rates by hand.'); } catch (e) { setTest(`Failed: ${e}`); } }}>Test: get today's rate</GlassBtn>
           {test && <span className="small" role="status">{test}</span>}
         </div>
       </Section>
@@ -425,13 +434,27 @@ function EnginePanel() {
 
 function NotificationsPanel({ onMsg }: { onMsg: (m: string) => void }) {
   const [notify, setNotify] = usePref('notifyBills');
+  const [payday, setPayday] = usePref('paydayRoutine');
+  const [backup, setBackup] = usePref('backupReminder');
   return (
-    <Section title="Reminders" sub={isTauri() ? 'Shown in the Windows notification center, also while Northstar Economy runs in the tray.' : 'In the browser, notifications only appear while Northstar Economy is open in a tab.'}>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <input type="checkbox" checked={notify} onChange={async (e) => { if (e.target.checked) { const ok = await notificationsAllowed(true); if (!ok) { onMsg('Notifications are blocked. Allow them for Northstar Economy in your system settings.'); return; } } await setNotify(e.target.checked); }} />
-        Notify me about bills, card due dates and pay due today or tomorrow, and about items waiting for confirmation
-      </label>
-    </Section>
+    <>
+      <Section title="Reminders" sub={isTauri() ? 'Shown in the Windows notification center, also while Northstar Economy runs in the tray.' : 'In the browser, notifications only appear while Northstar Economy is open in a tab.'}>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input type="checkbox" checked={notify} onChange={async (e) => { if (e.target.checked) { const ok = await notificationsAllowed(true); if (!ok) { onMsg('Notifications are blocked. Allow them for Northstar Economy in your system settings.'); return; } } await setNotify(e.target.checked); }} />
+          Notify me about bills, card due dates and pay due today or tomorrow, and about items waiting for confirmation
+        </label>
+      </Section>
+      <Section title="In the bell" sub="Gentle reminders inside the app. They never send a system notification.">
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input type="checkbox" checked={payday.enabled} onChange={(e) => void setPayday({ ...payday, enabled: e.target.checked })} />
+          Payday routine: on the 15th and the last day of the month, a short checklist (salary, bills, savings, check-in, budget)
+        </label>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input type="checkbox" checked={backup} onChange={(e) => void setBackup(e.target.checked)} />
+          Remind me to download a backup file when I haven't in 30 days (not needed with a data folder or in the Windows app, which back up by themselves)
+        </label>
+      </Section>
+    </>
   );
 }
 
@@ -645,6 +668,7 @@ function OneDrivePanel({ run, connected }: { run: (label: string, fn: () => Prom
 
 function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) => Promise<void> }) {
   const { engine, status } = useSync();
+  const lastBackup = useLastBackup();
   const [backups, setBackups] = useState<string[]>([]);
   const [suggest, setSuggest] = useState<string | null>(null);
   const [needsPerm, setNeedsPerm] = useState(false);
@@ -710,8 +734,9 @@ function DataPanel({ run }: { run: (label: string, fn: () => Promise<unknown>) =
       )}
 
       <Section title="Backup file" sub="A complete copy of your data in one file, the same format as the data folder. Restoring replaces the data on every synced device; your current data is backed up first when a folder is set.">
+        <span className="small muted">{backupAgeText(lastBackup, Date.now())}</span>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <GlassBtn className="btn" onClick={() => void run('Backup saved', async () => saveFile(`NorthstarEconomy_backup_${todayISO()}.aufwind`, await backupFileText(), 'application/json'))}>Download backup</GlassBtn>
+          <GlassBtn className="btn" onClick={() => void run('Backup saved', downloadBackup)}>Download backup</GlassBtn>
           <label className="btn">Restore from file…<input type="file" accept=".aufwind,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f && confirm(`Replace all current data with "${f.name}"?`)) void run('Restored from file', async () => { const text = await f.text(); const pw = backupIsEncrypted(text) ? prompt('This backup is encrypted. Enter its data password:') ?? '' : undefined; return restoreFromFileText(text, pw); }); e.target.value = ''; }} /></label>
         </div>
       </Section>

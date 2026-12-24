@@ -10,13 +10,14 @@ import { AnimatePresence, motion } from 'motion/react';
 import { GLASS, useGlass } from '../design/lg/useGlass';
 
 import { ArrowDownUp, RefreshCw } from 'lucide-react';
-import { rateForDay } from './fx';
+import { rateWithInfo } from './fx';
+import { rateLabel, type RateInfo } from '../fx/rateLabel';
 import { usePersisted } from './persist';
 import { useTheme } from './theme';
 import { formatMoney, parseAmountInput } from '../lib/money';
-import { formatDateCR, todayISO } from '../lib/dates';
+import { todayISO } from '../lib/dates';
 
-interface CalcState { usd: string; crc: string; rate: string; rateNote: string; rateDay: string; edited: 'usd' | 'crc' }
+interface CalcState { usd: string; crc: string; rate: string; rateNote: string; rateDay: string; edited: 'usd' | 'crc'; info?: RateInfo }
 const INIT: CalcState = { usd: '1', crc: '', rate: '', rateNote: '', rateDay: '', edited: 'usd' };
 const trim = (n: number) => (Math.round(n * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2, useGrouping: false });
 
@@ -39,14 +40,15 @@ export function FxCalc() {
   const fetchRate = async () => {
     setLoading(true);
     try {
-      const q = await rateForDay(today);
-      if (q) setS((x) => recompute({ ...x, rate: trim(q.rate / 100), rateNote: `${q.source} ${q.side === 'sell' ? 'sell (venta)' : 'buy (compra)'} · ${formatDateCR(q.rateDate)}`, rateDay: today }));
-      else setS((x) => ({ ...x, rateNote: x.rate ? `Couldn't refresh; using your last rate` : "Couldn't get a rate. Type one." }));
+      const q = await rateWithInfo(today);
+      // Offline: the newest saved rate. Not online and nothing saved: keep what's there, and say so.
+      if (q) setS((x) => recompute({ ...x, rate: trim(q.rate / 100), info: q.info, rateNote: '', rateDay: q.info.origin === 'offline' ? '' : today }));
+      else setS((x) => ({ ...x, rateNote: x.rate ? "Couldn't refresh; using your last rate" : "Couldn't get a rate. Type one." }));
     } catch { setS((x) => ({ ...x, rateNote: "Couldn't get a rate. Type one." })); }
     finally { setLoading(false); }
   };
   // A fresh rate once a day, the first time you open it.
-  useEffect(() => { if (open && s.rateDay !== today && !s.rateNote.startsWith('typed')) void fetchRate(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open && s.rateDay !== today && s.info?.origin !== 'typed' && !s.rateNote.startsWith('typed')) void fetchRate(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // A menu floats above the page: kit glass that forms by bending light (lg/useGlass.ts).
   useGlass(panel, GLASS.dialog, { on: open, appear: true });
   useEffect(() => {
@@ -82,10 +84,10 @@ export function FxCalc() {
                 <div className="fx-rate">
                   <label htmlFor="fx-rate" className="small">Rate (₡ per $)</label>
                   <input id="fx-rate" className="input" inputMode="decimal" style={{ height: 36 }} value={s.rate} placeholder="e.g. 505.20"
-                    onChange={(e) => setS(recompute({ ...s, rate: e.target.value, rateNote: 'typed by you', rateDay: today }))} />
+                    onChange={(e) => setS(recompute({ ...s, rate: e.target.value, rateNote: '', info: { source: 'manual', side: 'sell', rateDate: today, origin: 'typed' }, rateDay: today }))} />
                   <button className="btn btn-ghost btn-sm" aria-label="Get today's rate" title="Get today's rate" disabled={loading} onClick={() => void fetchRate()}><RefreshCw size={15} aria-hidden className={loading ? 'spin' : ''} /></button>
                 </div>
-                <span className="small muted">{loading ? 'Getting today’s rate…' : s.rateNote || 'Rate source: Settings → Exchange rates.'}</span>
+                <span className="small muted fx-source">{loading ? 'Getting today’s rate…' : s.rateNote ? <>{s.rateNote}{s.info ? ` (${rateLabel(s.info, today)})` : ''}</> : s.info ? rateLabel(s.info, today) : 'Rate source: Settings → Exchange rates.'}</span>
                 {rate && usdVal ? <span className="small">{formatMoney(usdVal, 'USD')} = <b className="money">{formatMoney(Math.round((usdVal * rate) / 100), 'CRC')}</b></span> : null}
               </div>
             </motion.div>

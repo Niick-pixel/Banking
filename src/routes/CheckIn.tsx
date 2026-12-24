@@ -5,7 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useLedger } from '../app/data';
-import { rateForDay } from '../app/fx';
+import { rateWithInfo } from '../app/fx';
+import { rateLabel } from '../fx/rateLabel';
 import { Glass, Pill } from '../design/components';
 import { PageHeader, Sheet } from '../ui/Sheet';
 import { checkInStatus, pairGaps, quincenaStart, statementBalance, type GapMove } from '../domain/checkin';
@@ -18,6 +19,7 @@ import { newId, saveAccount, saveSnapshot, saveTransaction } from '../db/repo';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { GlassBtn } from '../design/liquid';
+import { PaydayChecklist, usePaydayRoutine } from '../app/PaydayRoutine';
 
 type Fix = 'spend' | 'adjust' | 'leave';
 interface Result { account: Account; statement: number; ledger: number; diff: number; fix: Fix; categoryId: string; done?: boolean }
@@ -40,7 +42,7 @@ export default function CheckIn() {
   useEffect(() => {
     if (!hasCards) return;
     const failed = "Couldn't get today's rate. Type it.";
-    void rateForDay(today).then((q) => { if (q) { setRateRaw(String(q.rate / 100)); setRateNote(`${q.source} ${q.side} rate, ${formatDateCR(q.rateDate)}`); } else setRateNote(failed); }).catch(() => setRateNote(failed));
+    void rateWithInfo(today).then((q) => { if (q) { setRateRaw(String(q.rate / 100)); setRateNote(rateLabel(q.info, today)); } else setRateNote(failed); }).catch(() => setRateNote(failed));
   }, [hasCards, today]);
 
   const rate = parseAmountInput(rateRaw, 'CRC');
@@ -104,6 +106,7 @@ export default function CheckIn() {
   }
 
   const due = rows.filter((r) => r.due).length;
+  const payday = usePaydayRoutine();
   return (
     <>
       <PageHeader title="Balance check-in" sub={`Every quincena, type what your bank shows. ${due ? `${due} to check this quincena (since ${formatDateCR(quincenaStart(today))}).` : 'All checked this quincena.'}`}>
@@ -114,6 +117,17 @@ export default function CheckIn() {
         <Glass pad={18} style={{ marginBottom: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ flex: 1, minWidth: 260 }}><b>No credit cards yet.</b> <span className="muted">Add each card (AMEX, Visa, Mastercard…) with what you owe today; from then on you just update it here every quincena.</span></span>
           <GlassBtn className="btn btn-primary" onClick={() => setAddCard(true)}>+ Add a card</GlassBtn>
+        </Glass>
+      )}
+      {payday && (
+        <Glass pad={18} id="payday" style={{ marginBottom: 16, display: 'grid', gap: 10 }} role="region" aria-label="Payday routine">
+          <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0, fontSize: 18 }}>Payday routine</h2>
+            <span className="small muted">Payday {formatDateCR(payday.payday)} · {payday.done} of {payday.steps.length} done</span>
+            {payday.done === payday.steps.length && <Pill tone="income">✓ All done for this quincena</Pill>}
+          </div>
+          <PaydayChecklist r={payday} />
+          <span className="small muted">Ticks are kept for this payday only; the next quincena starts fresh. Turn it off in Settings → Notifications.</span>
         </Glass>
       )}
       <Sheet open={addCard} onClose={() => setAddCard(false)} title="Add a credit card">
@@ -173,7 +187,7 @@ export default function CheckIn() {
         <form onSubmit={(e) => { e.preventDefault(); void save(); }} style={{ display: 'grid', gap: 14 }}>
           {hasCards && (
             <div className="field" style={{ maxWidth: 360 }}><label htmlFor="ci-rate">Dollar rate for card balances in USD</label>
-              <input id="ci-rate" className="input" inputMode="decimal" value={rateRaw} onChange={(e) => { setRateRaw(e.target.value); setRateNote('typed by you'); }} placeholder="e.g. 505.20" />
+              <input id="ci-rate" className="input" inputMode="decimal" value={rateRaw} onChange={(e) => { setRateRaw(e.target.value); setRateNote('Typed by you'); }} placeholder="e.g. 505.20" />
               {rateNote && <span className="small muted">{rateNote}</span>}</div>
           )}
           <div className="checkin-grid" role="table" aria-label="Balances">
@@ -221,7 +235,7 @@ function AddCardForm({ rate: pageRate, onDone }: { rate: number | null; onDone: 
     if (pageRate) return;
     const failed = "Couldn't get today's rate. Type it (colones per dollar).";
     setRateNote('Getting the rate for today…');
-    void rateForDay(todayISO()).then((q) => { if (q) { setRateRaw((r) => r || String(q.rate / 100)); setRateNote(`${q.source} ${q.side} rate, ${formatDateCR(q.rateDate)}`); } else setRateNote(failed); })
+    void rateWithInfo(todayISO()).then((q) => { if (q) { setRateRaw((r) => r || String(q.rate / 100)); setRateNote(rateLabel(q.info, todayISO())); } else setRateNote(failed); })
       .catch(() => setRateNote(failed));
   }, [pageRate]);
   const rate = parseAmountInput(rateRaw, 'CRC');
@@ -255,7 +269,7 @@ function AddCardForm({ rate: pageRate, onDone }: { rate: number | null; onDone: 
         <div className="field"><label htmlFor="ac-u">Owed in dollars</label><input id="ac-u" className="input" inputMode="decimal" value={usdRaw} onChange={(e) => setUsdRaw(e.target.value)} placeholder="275.30" /></div>
       </div>
       {usdRaw.trim() !== '' && (
-        <div className="field"><label htmlFor="ac-r">Dollar rate (colones per $)</label><input id="ac-r" className="input" inputMode="decimal" value={rateRaw} onChange={(e) => { setRateRaw(e.target.value); setRateNote('typed by you'); }} placeholder="505.20" />
+        <div className="field"><label htmlFor="ac-r">Dollar rate (colones per $)</label><input id="ac-r" className="input" inputMode="decimal" value={rateRaw} onChange={(e) => { setRateRaw(e.target.value); setRateNote('Typed by you'); }} placeholder="505.20" />
           <span className="small muted">{rateNote}{rate && parseAmountInput(usdRaw, 'USD') ? ` · $${usdRaw} ≈ ${formatMoney(Math.round((parseAmountInput(usdRaw, 'USD')! * rate) / 100), 'CRC')}` : ''}</span></div>
       )}
       <div className="grid2">

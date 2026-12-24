@@ -3,7 +3,8 @@ import { useLedger } from '../app/data';
 import { Glass, Money, Pill } from '../design/components';
 import { PageHeader, Sheet } from '../ui/Sheet';
 import { useQuickAdd } from '../app/QuickAdd';
-import { commitmentForMonth, planProgress, schedule, splitCuotas } from '../domain/installments';
+import { commitmentForMonth, planProgress, schedule, splitCuotas, stepDownSentence, stepDownTimeline, monthWords } from '../domain/installments';
+import { InfoTip } from '../design/components/InfoTip';
 import { newId, saveAccount, saveInstallmentPlan } from '../db/repo';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, parseISO, todayISO, cuotaFirstDefault } from '../lib/dates';
@@ -48,6 +49,8 @@ export default function TasaCero() {
         <Glass pad={14}><span className="stat-label">Free of cuotas on</span><b className="stat-value">{freeOn ? formatDateCR(freeOn) : '—'}</b><span className="small faint">when the last one is charged</span></Glass>
       </div>
 
+      {running.length > 0 && <EndDates plans={running.map((x) => x.p)} start={today.slice(0, 7)} />}
+
       {plans.length === 0 ? (
         <Glass strong><p className="muted" style={{ margin: 0 }}>No Tasa Cero purchases yet. Add one with "+ Tasa Cero purchase", or try numbers first with "Simulate a purchase".</p></Glass>
       ) : (
@@ -68,6 +71,43 @@ export default function TasaCero() {
         {sim && <Simulator avgIncome={avgIncome} plans={plans.map((x) => x.p)} onAdd={(p) => { setSim(false); setAdding(p); }} />}
       </Sheet>
     </div>
+  );
+}
+
+const crc0 = (n: number) => formatMoney(Math.round(n), 'CRC', { decimals: 0 });
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The monthly total, month by month, stepping down as each purchase is paid off. */
+function EndDates({ plans, start }: { plans: InstallmentPlan[]; start: string }) {
+  const l = useLedger();
+  const t = useMemo(() => stepDownTimeline(plans, start, { toCRC: l.toCRC }), [plans, start, l.toCRC]);
+  const max = Math.max(1, ...t.months.map((m) => m.total));
+  const year = start.slice(0, 4);
+  const short = (k: string) => MONTHS[Number(k.slice(5, 7)) - 1]!;
+  return (
+    <Glass pad={14} className="tc-steps" role="region" aria-label="When your cuotas end">
+      <div className="tc-steps-main">
+        <h2 className="card-h" style={{ margin: 0 }}>When your cuotas end <InfoTip text="Each bar is the total of every Tasa Cero cuota charged that month. When a purchase's last cuota is charged, the next month's total drops by that much. Dollar purchases are counted at today's rate." /></h2>
+        <p className="small" style={{ margin: 0 }}>{stepDownSentence(t, year)}</p>
+        <div className="tc-steps-bars" role="img" aria-label={t.months.map((m) => `${monthWords(m.month, year)} ${crc0(m.total)}${m.ending.length ? `, last cuota of ${m.ending.map((e) => e.description).join(', ')}` : ''}`).join('; ')}>
+          {t.months.map((m, k) => (
+            <div key={m.month} className={`tc-step ${m.ending.length ? 'ends' : ''}`} title={`${monthWords(m.month, year)}: ${crc0(m.total)}${m.ending.length ? ` · last cuota: ${m.ending.map((e) => e.description).join(', ')}` : ''}`}>
+              <div className="tc-step-track"><span style={{ height: `${m.total ? Math.max(3, (m.total / max) * 100) : 0}%` }} /></div>
+              <i aria-hidden>{m.ending.length ? '●' : ''}</i>
+              <small aria-hidden>{t.months.length <= 14 || k % 2 === 0 ? short(m.month) : ''}</small>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="tc-steps-list scroll-box" tabIndex={0} aria-label="Last payments">
+        {t.endings.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No purchase ends in this window.</p> : t.endings.map((e) => (
+          <div key={e.planId} className="tc-end">
+            <span><b>{e.description}</b> ends in {monthWords(e.month, year)}</span>
+            <span className="small muted">Last cuota {formatDateCR(e.date).slice(0, 5)} · frees <b className="money tc-frees">{crc0(e.frees)}</b> a month</span>
+          </div>
+        ))}
+      </div>
+    </Glass>
   );
 }
 
