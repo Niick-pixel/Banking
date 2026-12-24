@@ -507,7 +507,7 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .rep-month:hover { background: rgb(var(--accent) / .06); }
 .rep-month.on { background: rgb(var(--accent) / .1); border-color: rgb(var(--accent) / .35); }
 .rep-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; min-height: 0; height: 100%; }
-.rep-bars .b { width: 28%; max-width: 12px; border-radius: 4px 4px 1px 1px; min-height: 2px; transform-origin: bottom; animation: ns-grow-y calc(.7s * var(--motion, 1)) var(--ease-out, ease) backwards; }
+.rep-bars .b { width: 28%; max-width: 12px; border-radius: 4px 4px 1px 1px; min-height: 2px; transform-origin: bottom; /* v0.61: appears at once (Speed) */ }
 .rep-bars .out { animation-delay: calc(.06s * var(--motion, 1)); }
 .rep-bars .sav { animation-delay: calc(.12s * var(--motion, 1)); }
 @keyframes ns-grow-y { from { transform: scaleY(0); } to { transform: none; } }
@@ -519,7 +519,7 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .rep-normal-row:hover, .rep-place:hover { background: rgb(var(--accent) / .06); }
 .rep-normal-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rep-normal-row .track { position: relative; height: 10px; border-radius: 6px; background: rgb(var(--shadow-rgb) / .07); }
-.rep-normal-row .fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--chart-1, rgb(var(--accent))); transform-origin: left; animation: ns-grow calc(.7s * var(--motion, 1)) var(--ease-out, ease) backwards; }
+.rep-normal-row .fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--chart-1, rgb(var(--accent))); transform-origin: left; /* v0.61: appears at once (Speed) */ }
 .rep-normal-row .fill.over { background: var(--expense); }
 .rep-normal-row .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); opacity: .7; }
 .rep-ytd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; }
@@ -532,7 +532,7 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .rep-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; height: 110px; }
 .rep-day { display: grid; grid-template-rows: 1fr auto; gap: 4px; text-align: center; }
 .rep-day .col { display: flex; align-items: flex-end; justify-content: center; }
-.rep-day .col > span { width: 60%; border-radius: 5px 5px 2px 2px; background: rgb(var(--accent) / .45); min-height: 2px; transform-origin: bottom; animation: ns-grow-y calc(.6s * var(--motion, 1)) var(--ease-out, ease) backwards; }
+.rep-day .col > span { width: 60%; border-radius: 5px 5px 2px 2px; background: rgb(var(--accent) / .45); min-height: 2px; transform-origin: bottom; /* v0.61: appears at once (Speed) */ }
 .rep-day.top .col > span { background: rgb(var(--accent)); }
 .rep-day em { font-style: normal; font-size: 11.5px; color: var(--text-2); }
 .rep-halves { display: flex; height: 26px; border-radius: 8px; overflow: hidden; font-size: 11.5px; font-weight: 650; }
@@ -546,7 +546,7 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .person-inline-head > span:first-child { display: grid; gap: 2px; flex: 1; }
 .person-inline-head:hover .faint { color: var(--text); }
 .person-progress { display: flex; height: 12px; border-radius: 8px; overflow: hidden; background: color-mix(in oklab, var(--debt) 22%, transparent); }
-.person-progress > span { display: block; height: 100%; transform-origin: left; animation: ns-grow calc(.8s * var(--motion, 1)) var(--ease-out, ease) backwards; }
+.person-progress > span { display: block; height: 100%; transform-origin: left; /* v0.61: appears at once (Speed) */ }
 .person-progress .paid, .person-legend i.paid { background: var(--income); }
 .person-progress .aside, .person-legend i.aside { background: var(--savings); }
 .person-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--text-2); }
@@ -663,7 +663,7 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .bb-pct { margin-left: auto; font-weight: 750; color: var(--savings); font-variant-numeric: tabular-nums; }
 .bb-bar { position: relative; display: block; height: 10px; border-radius: 99px; background: rgb(var(--shadow-rgb) / .08); overflow: hidden; }
 .bb-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--savings) 70%, white), var(--savings));
-  transform-origin: left; animation: ns-grow calc(.8s * var(--motion, 1)) var(--ease-out, ease) backwards; transition: width calc(.5s * var(--motion, 1)) var(--ease-out, ease); }
+  transform-origin: left; /* v0.61: appears at once (Speed) */ transition: width calc(.5s * var(--motion, 1)) var(--ease-out, ease); }
 .bb-bar-sm { height: 5px; width: 100%; }
 .bb-plan { margin: 0 0 4px; color: var(--text-2); }
 .bb-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -1021,3 +1021,5 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 .coach-deck-left { margin: 10px 4px 0; }
 .coach-deck-box { padding-bottom: 24px; }
 .insight-recent { display: grid; gap: 2px; }
+/* v0.61 Short chip trays share the width, but never cut a label ("12 mo" was "12…" in Weak spots' Look back). */
+.chipgroup-tray.compact > .chipopt, .chipgroup-tray .chipopt { flex: 1 0 auto; }

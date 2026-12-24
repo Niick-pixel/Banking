@@ -44,7 +44,7 @@ export default function WeakSpots() {
   }, [l, today, months]);
   const hasCards = l.accounts.some((a) => a.type === 'credit_card' && !a.archived);
   const flagged = r.areas.filter((a) => a.level !== 'ok');
-  const list = showAll ? r.areas : flagged;
+  const calm = r.areas.filter((a) => a.level === 'ok');
   const totalExcess = r.areas.filter((a) => a.level === 'weak').reduce((s, a) => s + a.excess, 0);
 
   async function setCap(a: AreaResult) {
@@ -74,7 +74,20 @@ export default function WeakSpots() {
             <span className="small muted">{flagged.length ? `${flagged.filter((a) => a.level === 'weak').length} weak spots, ${flagged.filter((a) => a.level === 'watch').length} to watch` : 'No weak spots: nothing is clearly above your normal or your budgets.'}</span>
             <button className="btn btn-ghost btn-sm" onClick={() => setShowAll((x) => !x)}>{showAll ? 'Only flagged' : `All ${r.areas.length} areas`}</button>
           </div>
-          {list.map((a) => <AreaCard key={a.areaId} a={a} onCap={() => void setCap(a)} onSee={() => nav(a.categoryIds.length === 1 ? `/transactions?cat=${a.categoryIds[0]}` : '/transactions')} canCap={a.categoryIds.length === 1} />)}
+          {flagged.map((a) => <AreaCard key={a.areaId} a={a} onCap={() => void setCap(a)} onSee={() => nav(a.categoryIds.length === 1 ? `/transactions?cat=${a.categoryIds[0]}` : '/transactions')} canCap={a.categoryIds.length === 1} />)}
+          {/* v0.61: the areas that are fine are rows inside ONE card, not a card each (about 30 cards made the page
+              scroll slowly; CLAUDE.md "Many cards on one page cost scrolling"). */}
+          {showAll && calm.length > 0 && (
+            <Glass pad={14} className="ws-calm">
+              <span className="small muted">In line with your usual ({calm.length})</span>
+              {calm.map((a) => (
+                <button key={a.areaId} type="button" className="fund-act-row" title={headline(a)} onClick={() => nav(a.categoryIds.length === 1 ? `/transactions?cat=${a.categoryIds[0]}` : '/transactions')}>
+                  <span className="fund-act-what"><b>{a.label}</b></span>
+                  <span className="money">{crc(a.recent)}<span className="faint"> /mo</span></span>
+                </button>
+              ))}
+            </Glass>
+          )}
         </div>
         <KeywordPanel keywords={keywords} onChange={(k) => void setKeywords(k)} unclassified={r.unclassified} customAreas={customAreas} onNewArea={(a) => void setCustomAreas([...customAreas, a])} />
       </div>

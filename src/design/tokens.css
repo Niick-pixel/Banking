@@ -97,7 +97,7 @@ h1, h2, h3, .display { font-family: var(--font-display); }
 :root[data-transparency="reduced"] { --glass-fill: var(--bg-raised); --glass-fill-strong: var(--bg-raised); }
 @media (prefers-reduced-transparency: reduce) { :root { --glass-fill: var(--bg-raised); --glass-fill-strong: var(--bg-raised); } }
 /* Optional frosted look (Settings → Appearance): blur behind panels. */
-:root[data-transparency="frosted"] .glass, :root[data-transparency="frosted"] .panel { -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
+:root[data-transparency="frosted"] .glass:not(.sheet *), :root[data-transparency="frosted"] .panel:not(.sheet) { /* never a whole window (Speed) */ -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
 
 /* ───────────────────────── Buttons ───────────────────────── */
 .btn {

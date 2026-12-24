@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { openThemeStudio } from '../app/ThemeStudio';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Bell, Landmark, Coins, Compass, ArrowUp, ArrowDown, Database, DollarSign, HelpCircle, LayoutDashboard, Palette, PieChart, RefreshCw, Shield, type LucideIcon } from 'lucide-react';
 import { Glass, Pill, Segmented } from '../design/components';
 import { PageHeader } from '../ui/Sheet';
@@ -9,7 +9,7 @@ import { APP_VERSION, chooseFolder, leaveOneDrive, connectOneDrive, hasSavedFold
 import { isTauri, supportsFolderAccess } from '../sync/backends';
 import { checkForUpdate, type UpdateInfo } from '../sync/updater';
 import { PALETTES, useTheme, type Appearance } from '../app/theme';
-import { SPRING, enterExit } from '../design/motion';
+import { SPRING } from '../design/motion';
 import { healthKey, useHealth, useHealthAll, useLedger } from '../app/data';
 import { backupFileText, backupIsEncrypted, restoreFromFileText } from '../sync/backup';
 import { EncryptionPanel } from './EncryptionPanel';
@@ -870,9 +870,8 @@ export default function Settings() {
         </nav>
         <div className="scroll-box" style={{ minWidth: 0, height: '100%', paddingRight: 4 }} tabIndex={0} aria-label={current.label}>
           {msg && <Glass strong pad={12} style={{ marginBottom: 12 }} role="status">{msg}</Glass>}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={cat} className="settings-panel" aria-label={current.label}
-              {...enterExit('base')}>
+          {/* v0.61: switches at once (it faded out, then in: a blank gap on every switch). */}
+          <div key={cat} className="settings-panel" aria-label={current.label}>
               {cat === 'appearance' && <AppearancePanel />}
               {cat === 'dashboard' && <DashboardPanel />}
               {cat === 'coach' && <CoachPanel />}
@@ -885,8 +884,7 @@ export default function Settings() {
               {cat === 'security' && <SecurityPanel />}
               {cat === 'updates' && <UpdatesPanel onMsg={setMsg} />}
               {cat === 'help' && <HelpPanel />}
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </div>
       </div>
     </div>
