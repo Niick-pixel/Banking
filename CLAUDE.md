@@ -96,6 +96,14 @@ is found by aria-selected / aria-checked / aria-current="page" / `.active` / `.o
   writes the section's name into itself, and comparing words made the pill jump. After any change, record the thumb's
   left edge while switching: it must pass through many positions, not two.
 - **Card shadows aren't cut.** A column that scrolls needs side padding with an equal negative margin.
+- **A card is placed before it is drawn** (v0.59). `cardTint.ts` places new cards in a frame callback (after React's
+  commit, before the paint), not only after the page settles: waiting let every card on a page switch show the whole
+  wallpaper shrunk into it for up to a second ("faded, then frosty"). The CSS default is the window size
+  (`var(--ct-size, 100vw 100vh)`), never `cover`. Proof: count painted frames with a card lacking `--ct-pos` after
+  each switch (CPU slowed 4×): it must be 0 (v0.58.0 had 2–6).
+- **Known cost, measured v0.59:** the picture inside cards makes Coach (19 cards) scroll at 67 ms p95 frames in
+  headless Chromium (17 ms without it; a smaller or screen-size image doesn't help; `will-change: transform` on cards
+  gets 50 ms). Check on the installed app before trading it away.
 
 ## Three levels (v0.55, "Glass polish")
 

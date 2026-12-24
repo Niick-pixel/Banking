@@ -192,7 +192,7 @@ a.lg-card:hover { transform: translateY(-1px); }
   background: var(--card-fill), linear-gradient(color-mix(in srgb, var(--solid-surface) 74%, transparent), color-mix(in srgb, var(--solid-surface) 74%, transparent));
 }
 :root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(.lg-card, .corner-btn, .today-tab) {
-  background: var(--card-fill) padding-box, var(--card-img, none) var(--ct-pos, center) / var(--ct-size, cover) no-repeat;
+  background: var(--card-fill) padding-box, var(--card-img, none) var(--ct-pos, 0 0) / var(--ct-size, 100vw 100vh) no-repeat;
 }
 @media (prefers-reduced-transparency: reduce) { :root :is(.lg-card, .corner-btn, .today-tab) { background: var(--bg-raised) !important; } }
 @media (prefers-contrast: more) { :root .lg-card { background: var(--bg-raised) !important; } }
@@ -216,10 +216,10 @@ a.lg-card:hover { transform: translateY(-1px); }
     inset 0 2px 3px rgb(255 255 255 / .85), inset 0 -8px 14px -8px rgb(20 30 60 / .16), inset 0 0 22px rgb(255 255 255 / .28);
 }
 :root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(:is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body, .lg, .sheet, .lg-card) *):not(.tabbar):not(.lg):not(.sheet):not(.lg-card), .sidebar) {
-  background: var(--card-fill) padding-box, var(--card-img, none) var(--ct-pos, center) / var(--ct-size, cover) no-repeat;
+  background: var(--card-fill) padding-box, var(--card-img, none) var(--ct-pos, 0 0) / var(--ct-size, 100vw 100vh) no-repeat;
 }
 :root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) :is(:is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body, .lg, .sheet, .lg-card) *):not(.tabbar):not(.lg):not(.sheet):not(.lg-card), .sidebar) {
-  background: var(--card-fill) padding-box, var(--card-img, none) var(--ct-pos, center) / var(--ct-size, cover) no-repeat;
+  background: var(--card-fill) padding-box, var(--card-img, none) var(--ct-pos, 0 0) / var(--ct-size, 100vw 100vh) no-repeat;
   box-shadow: 0 16px 40px rgb(0 0 0 / .34), inset 0 1px 2px rgb(255 255 255 / .22), inset 0 0 0 .5px rgb(255 255 255 / .1), inset 0 0 24px rgb(255 255 255 / .05);
 }
 :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .sidebar { border-radius: 0; box-shadow: inset -1px 0 0 rgb(255 255 255 / .4), 8px 0 30px rgb(20 30 60 / .08); }

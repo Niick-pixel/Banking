@@ -29,7 +29,13 @@ export function startCardTint(): () => void {
     }
   };
   const later = () => { clearTimeout(timer); timer = window.setTimeout(place, 90); };
-  const mo = new MutationObserver(later);
+  // v0.59: a new card must have its piece BEFORE it is first drawn. Waiting for the page to settle (the debounce
+  // above) let every card on a page switch show the default for up to a second on a real PC: the whole wallpaper
+  // shrunk into the card, which read as "faded, then frosty". A frame callback runs after React's commit and before
+  // the paint, so cards are placed in the frame they appear (one layout read per frame, only while the DOM changes).
+  let frame = 0;
+  const now = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; place(); }); };
+  const mo = new MutationObserver(() => { now(); later(); });
   mo.observe(document.body, { childList: true, subtree: true });
   addEventListener('resize', later);
   document.addEventListener('scrollend', later, true);
@@ -37,7 +43,7 @@ export function startCardTint(): () => void {
   document.addEventListener('toggle', later, true);
   place(); later();
   return () => {
-    clearTimeout(timer); mo.disconnect();
+    clearTimeout(timer); cancelAnimationFrame(frame); mo.disconnect();
     removeEventListener('resize', later);
     document.removeEventListener('scrollend', later, true);
     document.removeEventListener('animationend', later, true);
