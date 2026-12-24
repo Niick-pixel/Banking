@@ -134,6 +134,8 @@ const router = createBrowserRouter([
       { path: '/net-worth', element: page(WealthHub) },
       { path: '/net-worth/months', element: lazyEl(<WealthHub initial="months" />) },
       { path: '/goals', element: page(Goals) },
+      { path: '/plan/windfall', element: page(lz(() => import('./routes/plan/Windfall'))) },
+      { path: '/plan/yearly', element: page(lz(() => import('./routes/plan/YearlyCosts'))) },
       { path: '/calculators', element: page(Calculators) },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

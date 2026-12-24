@@ -7,6 +7,7 @@ import type { CheckupRecord } from '../coach/checkup';
 import type { UserRule } from './userRules';
 import type { ImportPreset } from '../import/statement';
 import type { SavedFilter } from './finder';
+import type { YearlyCostsPref } from './yearlycosts';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -66,6 +67,8 @@ export const PREF_DEFAULTS = {
   savedFilters: [] as SavedFilter[],
   /** The last day you went through "Since last time" for recurring items. */
   sinceLastRun: '' as string,
+  /** Plan → Yearly costs: the ones you added, and the found ones you removed. */
+  yearlyCosts: { items: [], hidden: [] } as YearlyCostsPref,
 };
 
 export interface ReviewProgress { step: number; doneAt?: number; commitment?: string }
