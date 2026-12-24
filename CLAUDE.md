@@ -107,6 +107,14 @@ is found by aria-selected / aria-checked / aria-current="page" / `.active` / `.o
   open, this month's latest movements in its category, snooze 1 / 3 / 7 days, budget and movement links); dismiss,
   snooze or act and the next slides in; ‹ › and ← → look ahead without dismissing. The cards peeking out behind it are
   plain fill. Coach now scrolls at 17 ms. Keep long lists of cards out of new pages the same way.
+- **Areas that are fine are rows, not cards** (v0.61): Weak spots' "All areas" shows the calm areas as rows inside ONE
+  card. Bars in reports, People and Big buys appear at once (no grow-in); Settings switches its panel at once (no
+  fade-out then fade-in); the repair banner has no entrance. The Frosted choice never blurs a `.sheet` (`.panel:not(.sheet)`).
+- **Money is always added in colones** (v0.61): any total over accounts, debts, cards or funds converts each amount with
+  `l.toCRC(amount, currency)` first (net worth, emergency fund, "Available now" and its trend, Debts totals, cards owed,
+  set aside). Rows may stay in their own currency. Home's living costs, its "vs same day" trend and the weekly flow use one
+  rule (`livingOf` in Dashboard.tsx: the rule book's living column, refunds netted, dollars converted, a loan payment's
+  interest only), and living costs are compared with living budgets only (no Debt Service).
 
 ## Three levels (v0.55, "Glass polish")
 

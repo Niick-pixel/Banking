@@ -44,7 +44,7 @@ export default function Debts() {
   const status = new Map(l.debts.map((d) => [d.id, debtStatus(d, l.transactions)]));
   // Each debt is in its own currency: dollars go to colones (like the debt plan) before anything is added.
   const totalOwed = active.reduce((s, d) => s + l.toCRC(Math.max(0, status.get(d.id)!.balance), d.currency), 0);
-  const setAsideAll = people.filter((p) => p.debt.status !== 'paid').reduce((s0, p) => s0 + p.setAside, 0);
+  const setAsideAll = people.filter((p) => p.debt.status !== 'paid').reduce((s0, p) => s0 + l.toCRC(p.setAside, p.debt.currency), 0); // in colones, like totalOwed
   const [y, m] = today.split('-').map(Number) as [number, number];
   const cuotas = commitmentForMonth(l.installments, y, m);
   const planned = active.reduce((s, d) => s + (status.get(d.id)!.balance > 0 ? l.toCRC(d.plannedMonthlyPayment ?? 0, d.currency) : 0), 0);
