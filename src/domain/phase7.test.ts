@@ -34,6 +34,15 @@ describe('data health', () => {
     expect(ids).toEqual(expect.arrayContaining(['rent', 'pot-h', 'debt-gf', 'uncategorized', 'neg-s']));
     expect(dataHealth({ ...base, pots, transactions: txs, debts: [d] }, '2026-11-14')[0]!.level).toBe('error');
   });
+  it('shows each amount in the currency it is kept in', () => {
+    const usd = account('u', 'checking', 0, { currency: 'USD', name: 'Dollar account' });
+    const spend = { ...tx({ kind: 'expense', date: '2026-11-03', from: { accountId: 'u' }, amount: 2_500, categoryId: 'food' }), currency: 'USD' as const }; // $25.00
+    const rates = [{ date: '2026-11-01', sell: 50_000 }];
+    const neg = dataHealth({ ...base, accounts: [...accounts, usd], transactions: [spend], rates }, '2026-11-14').find((i) => i.id === 'neg-u')!;
+    expect(neg.title).toContain('$');
+    expect(neg.title).toContain('25');
+    expect(neg.title).not.toContain('₡');
+  });
   it('a clean ledger is healthy', () => {
     const txs = [tx({ kind: 'income', date: '2026-10-15', to: C, amount: crc(600_000), categoryId: 'sal' }), tx({ kind: 'expense', date: '2026-10-01', from: C, amount: crc(185_000), categoryId: 'rent' })];
     expect(dataHealth({ ...base, transactions: txs }, '2026-11-14')).toEqual([]);

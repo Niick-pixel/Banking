@@ -18,7 +18,7 @@ import { useCssVar } from '../app/theme';
 import { Empty, PageHeader } from '../ui/Sheet';
 import { monthSummary } from '../domain/insights';
 import { budgetFor } from '../domain/tracker';
-import { emergencyFund, netWorthSeries } from '../domain/networth';
+import { emergencyFund, liquidSeries as liquidByMonth, netWorthSeries } from '../domain/networth';
 import { formatMoney } from '../lib/money';
 import { todayISO } from '../lib/dates';
 import { useEssentials } from './NetWorth';
@@ -57,7 +57,9 @@ export default function Dashboard() {
   const prev = l.flows.get(shift(mk, -1));
   const sum = monthSummary(f, prev, l.categories, l.budgets, target);
   const essentials = useEssentials(year);
-  const nw = useMemo(() => netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments }, Number(today.slice(0, 4)), today), [l, today]);
+  const nw = useMemo(() => netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments, toCRC: l.toCRC }, Number(today.slice(0, 4)), today), [l, today]);
+  // Available now at each month end, on ef.liquid's basis (dollars converted, her funds left out), for the spark and "% vs last month".
+  const liquidSeries = useMemo(() => liquidByMonth(nw, l.accounts, l.pots, l.transactions, today, l.toCRC), [nw, l, today]);
   const calendar = useCalendar(today, addDays(today, 14));
   const setup = useSetup();
   const cards = useCards();
@@ -73,7 +75,7 @@ export default function Dashboard() {
   // ── Health ──
   const current = nw.at(-1);
   const potBal = new Map(l.pots.map((p) => [p.id, l.balances.get(p.accountId)?.pots.get(p.id) ?? 0]));
-  const ef = current ? emergencyFund(current, l.accounts, l.pots, potBal, essentials) : null;
+  const ef = current ? emergencyFund(current, l.accounts, l.pots, potBal, essentials, l.toCRC) : null;
   const spendCats = l.categories.filter((c) => SPEND_GROUPS.includes(c.group as (typeof SPEND_GROUPS)[number]));
   const budgeted = spendCats.map((c) => ({ c, b: budgetFor(l.budgets, c.id, mk), v: Math.max(0, f?.byCategory.get(c.id) ?? 0) })).filter((x) => x.b > 0);
   const health = moneyHealth({
@@ -86,7 +88,7 @@ export default function Dashboard() {
   const watch = (run?.dispatch.inbox ?? []).filter((i) => i.severity === 'critical' || i.severity === 'warning').slice(0, 2);
 
   // ── Tiles ──
-  const liquid = ef?.liquid ?? l.accounts.filter((a) => a.isLiquid && a.currency === 'CRC' && a.type !== 'credit_card').reduce((s, a) => s + (l.balances.get(a.id)?.total ?? 0), 0);
+  const liquid = ef?.liquid ?? l.accounts.filter((a) => a.isLiquid && a.type !== 'credit_card').reduce((s, a) => s + l.toCRC(l.balances.get(a.id)?.total ?? 0, a.currency), 0);
   const dayN = isNow ? Number(today.slice(8, 10)) : 31;
   const spentTo = (m: string, day: number) => { let s = 0; for (const [d, v] of daily.byDay) if (d.startsWith(m) && Number(d.slice(8, 10)) <= day) s += v; return s; };
   const spent = f?.expenses ?? 0;
@@ -158,8 +160,6 @@ export default function Dashboard() {
   const greet = hour < 12 ? 'Good morning' : hour < 19 ? 'Good afternoon' : 'Good evening';
 
   // ── Headline cards: a small chart beside each number ──
-  const liquidIds = new Set(l.accounts.filter((a) => a.isLiquid && a.currency === 'CRC' && a.type !== 'credit_card').map((a) => a.id));
-  const liquidSeries = nw.map((p) => p.accounts.reduce((s0, a) => s0 + (liquidIds.has(a.accountId) ? a.balance : 0), 0));
   const liqPrev = liquidSeries.length >= 2 ? liquidSeries.at(-2)! : undefined;
   const liqDelta = liqPrev && liqPrev > 0 ? liquid / liqPrev - 1 : undefined;
   const budgetUse = spendBudget > 0 ? spent / spendBudget : undefined;

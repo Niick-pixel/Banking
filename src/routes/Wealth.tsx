@@ -34,12 +34,12 @@ export default function Wealth({ embedded }: { embedded?: boolean } = {}) {
   const [entry, setEntry] = useState(false);
   const [efTarget] = usePref('efTargetMonths');
   const [own, owe, net, grid, axis] = useCssVar(['--chart-3', '--chart-2', '--chart-1', '--chart-grid', '--chart-axis']);
-  const series = useMemo(() => netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments }, year, today), [l, year, today]);
+  const series = useMemo(() => netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments, toCRC: l.toCRC }, year, today), [l, year, today]);
   const essentials = useEssentials(year);
-  const cards = useMemo(() => cardsSummary(l.accounts, l.balances, l.snapshots, today), [l, today]);
+  const cards = useMemo(() => cardsSummary(l.accounts, l.balances, l.snapshots, today, l.toCRC), [l, today]);
   const current = series.at(-1);
   const potBal = new Map(l.pots.map((p) => [p.id, l.balances.get(p.accountId)?.pots.get(p.id) ?? 0]));
-  const ef = current ? emergencyFund(current, l.accounts, l.pots, potBal, essentials) : null;
+  const ef = current ? emergencyFund(current, l.accounts, l.pots, potBal, essentials, l.toCRC) : null;
   const first = series[0];
   const liveAccounts = l.accounts.filter((a) => !a.archived);
   const fromStatements = current?.accounts.filter((a) => a.source === 'statement').length ?? 0;
@@ -52,13 +52,13 @@ export default function Wealth({ embedded }: { embedded?: boolean } = {}) {
       if (!acc || acc.type === 'credit_card') continue;
       const k = KIND[acc.type] ?? 'Other';
       const g = m.get(k) ?? { amount: 0, n: 0 };
-      g.amount += a.balance; g.n++; m.set(k, g);
+      g.amount += l.toCRC(a.balance, acc.currency); g.n++; m.set(k, g);
     }
     return [...m.entries()].map(([name, g]) => ({ name, ...g })).sort((a, b) => b.amount - a.amount);
-  }, [current, l.account]);
+  }, [current, l.account, l.toCRC]);
   const owed = [
-    { name: 'Credit cards', amount: cards.totalOwed, n: cards.cards.filter((c) => c.owed > 0).length, to: '/debts' },
-    { name: 'Loans', amount: current?.debts.reduce((s, d) => s + Math.max(0, d.balance), 0) ?? 0, n: current?.debts.filter((d) => d.balance > 0).length ?? 0, to: '/debts' },
+    { name: 'Credit cards', amount: cards.totalOwedCRC, n: cards.cards.filter((c) => c.owed > 0).length, to: '/debts' },
+    { name: 'Loans', amount: current?.debts.reduce((s, d) => s + l.toCRC(Math.max(0, d.balance), l.debts.find((x) => x.id === d.debtId)?.currency ?? 'CRC'), 0) ?? 0, n: current?.debts.filter((d) => d.balance > 0).length ?? 0, to: '/debts' },
     { name: 'Tasa Cero still to pay', amount: current?.tasaCeroPending ?? 0, n: l.installments.filter((p) => p.status === 'active').length, to: '/tasa-cero' },
   ].filter((x) => x.amount > 0);
   const assets = groups.reduce((s, g) => s + Math.max(0, g.amount), 0);

@@ -16,7 +16,14 @@ export interface CardStatus {
   daysToDue?: number;
   lastCheckIn?: ISODate;
 }
-export interface CardsSummary { cards: CardStatus[]; totalOwed: number; totalLimit: number; utilization?: number; nextDue?: CardStatus }
+export interface CardsSummary {
+  cards: CardStatus[];
+  /** Owed on the colón cards only (pairs with `totalLimit` for utilization). */
+  totalOwed: number;
+  /** Owed on every card, dollar cards converted to colones (0 for them while no rate is known). */
+  totalOwedCRC: number;
+  totalLimit: number; utilization?: number; nextDue?: CardStatus;
+}
 
 /** Next date that is day `day` of a month (31 = last day), on or after `today`. */
 export function nextDayOfMonth(day: number, today: ISODate): ISODate {
@@ -30,7 +37,7 @@ export function nextDayOfMonth(day: number, today: ISODate): ISODate {
   return today;
 }
 
-export function cardsSummary(accounts: Account[], balances: Map<string, AccountBalance>, snapshots: BalanceSnapshot[], today: ISODate): CardsSummary {
+export function cardsSummary(accounts: Account[], balances: Map<string, AccountBalance>, snapshots: BalanceSnapshot[], today: ISODate, toCRC: (amount: number, currency: string) => number = (n, c) => (c === 'CRC' ? n : 0)): CardsSummary {
   const cards = accounts.filter((a) => a.type === 'credit_card' && !a.archived).map((account): CardStatus => {
     const owed = Math.max(0, -(balances.get(account.id)?.total ?? 0));
     const nextDue = account.cardDueDay ? nextDayOfMonth(account.cardDueDay, today) : undefined;
@@ -39,11 +46,12 @@ export function cardsSummary(accounts: Account[], balances: Map<string, AccountB
       account, owed, limit: account.cardLimit, utilization: account.cardLimit ? owed / account.cardLimit : undefined,
       nextDue, daysToDue: nextDue ? Math.round((Date.parse(nextDue) - Date.parse(today)) / 86_400_000) : undefined, lastCheckIn: last?.date,
     };
-  }).sort((a, b) => b.owed - a.owed);
+  }).sort((a, b) => toCRC(b.owed, b.account.currency) - toCRC(a.owed, a.account.currency) || b.owed - a.owed);
+  const totalOwedCRC = cards.reduce((s, c) => s + toCRC(c.owed, c.account.currency), 0);
   const totalOwed = cards.reduce((s, c) => s + (c.account.currency === 'CRC' ? c.owed : 0), 0);
   const totalLimit = cards.reduce((s, c) => s + (c.account.currency === 'CRC' ? c.limit ?? 0 : 0), 0);
   const nextDue = cards.filter((c) => c.nextDue && c.owed > 0).sort((a, b) => a.nextDue!.localeCompare(b.nextDue!))[0];
-  return { cards, totalOwed, totalLimit, utilization: totalLimit ? totalOwed / totalLimit : undefined, nextDue };
+  return { cards, totalOwed, totalOwedCRC, totalLimit, utilization: totalLimit ? totalOwed / totalLimit : undefined, nextDue };
 }
 
 // ── Card payments logged as spending ───────────────────────────────────────

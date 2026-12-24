@@ -19,4 +19,14 @@ describe('credit cards as debt', () => {
     expect(s.cards[0]!.utilization).toBeCloseTo(0.474, 3);
     expect(s.nextDue?.account.id).toBe('amex'); // the 20th comes before the 5th of next month
   });
+  it('totalOwedCRC counts dollar cards too, converted; totalOwed stays colones only (for the limit)', () => {
+    const toCRC = (n: number, c: string) => (c === 'USD' ? n * 500 : n);
+    const s = cardsSummary([card('visa', { cardLimit: 1_000_000 }), card('usdc', { currency: 'USD' })],
+      new Map([['visa', bal(-100_000)], ['usdc', bal(-10_000)]]), [], '2026-11-16', toCRC); // ₡1,000 and $100 (₡50,000)
+    expect(s.totalOwed).toBe(100_000);
+    expect(s.totalOwedCRC).toBe(100_000 + 5_000_000);
+    expect(s.cards.map((c) => c.account.id)).toEqual(['usdc', 'visa']); // biggest in colones first
+    expect(cardsSummary([card('usdc', { currency: 'USD' })], new Map([['usdc', bal(-10_000)]]), [], '2026-11-16').totalOwedCRC).toBe(0);
+  });
 });
+

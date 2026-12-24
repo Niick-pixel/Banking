@@ -23,7 +23,7 @@ export default function Statements() {
   const [view, setView] = useState<View>('income');
   const prev = previousRange(range);
   const startMk = shiftMk(range.from, -1);
-  const inp = { accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments };
+  const inp = { accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments, toCRC: l.toCRC };
   const sheetAt = (mk: string) => { const b = balanceSheet(inp, Number(mk.slice(0, 4)), Number(mk.slice(5)), today); return b ? balanceSheetStatement(b, l.accounts, l.debts, l.toCRC) : null; };
 
   const bsEnd = useMemo(() => sheetAt(range.to), [l, range.to, today]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -107,3 +107,16 @@ export function budgetAlerts(t: Tracker, today: ISODate, warnAt = 0.8): BudgetAl
   }
   return out.sort((a, b) => b.pct - a.pct);
 }
+
+/**
+ * Average monthly spending in `groups` (e.g. Fixed + Living, the essentials), over the year's FINISHED months
+ * with income (before `currentMonth`): the month under way is only part-spent and would pull the average down.
+ * Falls back to the tracker's own average (current month included) when no earlier month has income.
+ */
+export function finishedMonthsAverage(t: Tracker, groups: Category['group'][], currentMonth: string): number {
+  const mk = (m: number) => `${t.year}-${String(m + 1).padStart(2, '0')}`;
+  const sections = t.sections.filter((s) => groups.includes(s.group));
+  const done = t.income.map((v, m) => (v > 0 && mk(m) < currentMonth ? m : -1)).filter((m) => m >= 0);
+  if (!done.length) return sum(sections.map((s) => s.subtotal.avg));
+  return Math.round(sum(done.map((m) => sum(sections.map((s) => s.subtotal.months[m]!)))) / done.length);
+}
