@@ -378,7 +378,7 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .qa-grid .req, .qa-strip .req { color: var(--need-ink); }
 .status.todo { color: var(--need-ink) !important; }
 .qa-grid.kind-pending .qa-col > :not(.qa-kind), .qa-strip.qa-locked {
-  opacity: .38; filter: grayscale(1); pointer-events: none; user-select: none; transition: opacity .3s ease, filter .3s ease;
+  opacity: .62; filter: none; pointer-events: none; user-select: none; transition: opacity .3s ease, filter .3s ease;
 }
 .qa-grid .qa-col > *, .qa-grid .qa-cats, .qa-strip { transition: opacity .3s ease, filter .3s ease; }
 .qa-grid.kind-pending .qa-cats::before { content: 'Pick the kind first'; display: block; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--text-faint); margin-bottom: 8px; }

@@ -19,6 +19,7 @@ import { addDays, formatDateCR, todayISO } from '../lib/dates';
 import { useQuickAdd } from './QuickAdd';
 import { postDueCuotas, postDueRecurring, fixPaydaySavingsRules } from '../db/repo';
 import { Aurora, shortMoney } from '../design/components';
+import { startCardTint } from '../design/cardTint';
 import { formatMoney } from '../lib/money';
 import { useLedger } from './data';
 import { useCoach } from './coach';
@@ -96,6 +97,7 @@ export default function Shell() {
   // The tray icon's tooltip says what's coming up, without opening the window.
   const bills = soon.filter((e) => e.status !== 'posted' && e.status !== 'skipped' && e.tone !== 'info' && e.tone !== 'income');
   const tip = `Northstar Economy · ${bills.length ? `${bills.length} bill${bills.length > 1 ? 's' : ''} in the next 7 days` : 'no bills this week'}${pending.length ? ` · ${pending.length} to confirm` : ''}`;
+  useEffect(() => startCardTint(), []); // the wallpaper's colour inside each card
   useEffect(() => { void engineSet({ tooltip: tip }); }, [tip]);
   useEffect(() => {
     if (!isTauri()) return;

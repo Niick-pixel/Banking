@@ -85,6 +85,18 @@ is found by aria-selected / aria-checked / aria-current="page" / `.active` / `.o
 - Measured (production build, ten-year fixture): switches 17 ms frames, no long tasks; tab and icon switches same
   frames as v0.56.1 (the slow frames there are the new page rendering); 50 menu opens leave the filter count unchanged.
 
+## Glass you can see (overrides anything older in this file that disagrees)
+- **The wallpaper stays sharp everywhere.** Never put a blurred layer over the whole page to save speed: it leaves the
+  glass nothing to bend. The soft copy (`--card-img`) is painted only inside cards; `src/design/cardTint.ts` lines each
+  piece up with the wallpaper, with no `backdrop-filter` and no work while scrolling.
+- **Windows never show the page through their form.** Wide and extra-large sheets are dense, tinted by `--card-img`.
+  Any rule for `.panel` must exclude `.sheet`: a stronger selector once made Add a movement 80 % see-through.
+- **Sticky table cells are one plain colour.** A wallpaper picture restarts in every cell.
+- **The liquid selection must travel.** `liquidSwitch.ts` compares the number of options, not their words: the icon row
+  writes the section's name into itself, and comparing words made the pill jump. After any change, record the thumb's
+  left edge while switching: it must pass through many positions, not two.
+- **Card shadows aren't cut.** A column that scrolls needs side padding with an equal negative margin.
+
 ## Three levels (v0.55, "Glass polish")
 
 1. **Clear glass floats**: the kit's `glass()` through `useGlass`, only for the pieces in rule 1, plus the month

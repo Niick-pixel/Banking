@@ -182,26 +182,17 @@ a.lg-card:hover { transform: translateY(-1px); }
 :root[data-backdrop="glass"] .lg-card .attn .btn-primary { background: var(--money-in); color: #fff; border-color: transparent; box-shadow: none; }
 :root[data-backdrop="glass"][data-theme="dark"] .lg-card .attn .btn-primary { color: #0b1430; }
 
-/* Card glass without a live filter (speed, measured), v2: the kit blurs what is behind each card on every repaint
-   (a pointer sweep over Home went from 17 ms to 83–133 ms frames; 24 px no better), and a pre-blurred image pinned to
-   each card (background-attachment: fixed) is repainted on every scroll frame (Coach scrolled at 50 ms frames). So the
-   blur lives in ONE still layer: the wallpaper's soft copy (glass.css, .glass-backdrop::after, the kit's card filter
-   baked in), shown below the top bar. Cards are only the kit's translucent fill over it: same look, they scroll and
-   hover without repainting. The old notes follow. */
 /* Card glass without a live filter (speed, measured): the kit blurs what is behind each card on every repaint of the
    card, and a pointer sweep over Home went from 17 ms to 83–133 ms frames (blur 24 px no better). Behind the cards
    there is only the still wallpaper, so the blur is done once, ahead of time: a small copy of the wallpaper with the
    kit's own card filter baked in (blur 38, saturation, contrast, brightness), pinned to the window like the wallpaper
-   itself. Same colour flowing through each card, no filter at run time. Other wallpapers get a calm, denser fill. */
+   itself (cardTint.ts lines each piece up). Same colour flowing through each card, no filter at run time. Other wallpapers get a calm, denser fill. */
 :root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.lg-card, .corner-btn, .today-tab) {
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   background: var(--card-fill), linear-gradient(color-mix(in srgb, var(--solid-surface) 74%, transparent), color-mix(in srgb, var(--solid-surface) 74%, transparent));
 }
 :root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(.lg-card, .corner-btn, .today-tab) {
-  background: var(--card-fill);
-}
-:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.lg-card, .corner-btn, .today-tab) {
-  background: var(--card-fill);
+  background: var(--card-fill) padding-box, var(--card-img, none) var(--ct-pos, center) / var(--ct-size, cover) no-repeat;
 }
 @media (prefers-reduced-transparency: reduce) { :root :is(.lg-card, .corner-btn, .today-tab) { background: var(--bg-raised) !important; } }
 @media (prefers-contrast: more) { :root .lg-card { background: var(--bg-raised) !important; } }
@@ -225,10 +216,10 @@ a.lg-card:hover { transform: translateY(-1px); }
     inset 0 2px 3px rgb(255 255 255 / .85), inset 0 -8px 14px -8px rgb(20 30 60 / .16), inset 0 0 22px rgb(255 255 255 / .28);
 }
 :root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(:is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body, .lg, .sheet, .lg-card) *):not(.tabbar):not(.lg):not(.sheet):not(.lg-card), .sidebar) {
-  background: var(--card-fill);
+  background: var(--card-fill) padding-box, var(--card-img, none) var(--ct-pos, center) / var(--ct-size, cover) no-repeat;
 }
 :root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) :is(:is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel, .sheet-body, .lg, .sheet, .lg-card) *):not(.tabbar):not(.lg):not(.sheet):not(.lg-card), .sidebar) {
-  background: var(--card-fill);
+  background: var(--card-fill) padding-box, var(--card-img, none) var(--ct-pos, center) / var(--ct-size, cover) no-repeat;
   box-shadow: 0 16px 40px rgb(0 0 0 / .34), inset 0 1px 2px rgb(255 255 255 / .22), inset 0 0 0 .5px rgb(255 255 255 / .1), inset 0 0 24px rgb(255 255 255 / .05);
 }
 :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .sidebar { border-radius: 0; box-shadow: inset -1px 0 0 rgb(255 255 255 / .4), 8px 0 30px rgb(20 30 60 / .08); }
@@ -264,13 +255,11 @@ a.lg-card:hover { transform: translateY(-1px); }
 :root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) .page-scroll { text-shadow: 0 0 3px rgb(255 255 255 / .9), 0 0 8px rgb(255 255 255 / .85), 0 0 16px rgb(255 255 255 / .6); }
 :root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) .page-scroll { text-shadow: 0 0 3px rgb(4 10 30 / .95), 0 0 8px rgb(4 10 30 / .9), 0 0 16px rgb(4 10 30 / .7); }
 :root[data-backdrop="glass"] .page-scroll :is(.glass, .home-card, .panel, .lg-card, .lg, .sheet, .btn, input, select, textarea, .h-tag) { text-shadow: none; }
-/* Sticky table cells cover what scrolls under them: the same pinned glass as their card, so they match it. */
-:root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(.tracker .sticky, .tracker thead th, .btable .bt-name, .btable thead th, .inv-table thead th) {
-  background: var(--card-fill), url("../wallpapers/northstar-light-card.jpg") center / cover no-repeat fixed;
-}
-:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.tracker .sticky, .tracker thead th, .btable .bt-name, .btable thead th, .inv-table thead th) {
-  background: var(--card-fill), url("../wallpapers/northstar-dark-card.jpg") center / cover no-repeat fixed;
-}
+/* Sticky table cells cover what scrolls under them, so they need a solid fill. One plain colour: a picture here
+   restarts in every single cell. */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.tracker .sticky, .tracker thead th, .btable .bt-name, .btable thead th, .inv-table thead th) { background: #e9eef7; }
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.tracker .sticky, .btable .bt-name) { background: #f0f3f9; }
+:root[data-backdrop="glass"][data-theme="dark"]:not([data-transparency="reduced"]) :is(.tracker .sticky, .tracker thead th, .btable .bt-name, .btable thead th, .inv-table thead th) { background: #171d2e; }
 /* Pill switches that sit right on the wallpaper (page headers, the Coach's area chips) get the card material, so
    their unselected words read like the rest; inside a card they stay a dip. */
 :root[data-backdrop="glass"][data-wall="northstar"]:not([data-transparency="reduced"]) :is(.segmented, .rq-steps):not(:is(.glass, .home-card, .panel, .lg-card, .lg, .sheet) *) {
@@ -368,3 +357,29 @@ a.lg-card:hover { transform: translateY(-1px); }
 :root:not([data-motion="off"]) :is(.lg-capsule.lg, .month-pill.lg, .topnav-left.lg):has(:is(button, a):active) { transform: scale(1.025, .965); transition-duration: .1s !important; }
 :root:not([data-motion="off"]) .lq-floating:has([data-lq]:active) { transform: scale(1.018, .96); transition-duration: .1s !important; }
 @media (prefers-reduced-motion: reduce) { :is(button.lg, a.lg, .lg-capsule.lg, .month-pill.lg, .topnav-left.lg, .lq-floating) { transform: none !important; } }
+
+/* ═══ v0.58 Glass you can see ═══ */
+/* Main buttons inside pages and dialogs: the app's night blue, like + Add and "Set up", not black. */
+:root[data-backdrop="glass"][data-wall="northstar"] :is(.btn-ink, .btn-primary):not(.lg):not(:disabled) { background: #1f3a86; color: #fff; border-color: transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 6px 14px -7px rgb(20 40 100 / .6); }
+:root[data-backdrop="glass"][data-wall="northstar"] :is(.btn-ink, .btn-primary):not(.lg):not(:disabled):hover { background: #2a4aa3; }
+:root[data-backdrop="glass"][data-wall="northstar"][data-theme="dark"] :is(.btn-ink, .btn-primary):not(.lg):not(:disabled) { background: #9dbaff; color: #0b1430; }
+/* The empty part of every progress bar is the card's track (it was solid white on some pages). */
+:root[data-backdrop="glass"]:not([data-transparency="reduced"]) :is(.glass, .home-card, .panel, .lg-card) :is(.bar, .lim-bar, .bb-bar, .cal-bar, .person-progress, .sum-bar-track) { background: var(--card-track); }
+/* Card shadows fall past the page column instead of being cut at its edge. */
+@media (min-width: 861px) {
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell[data-layout="center"] .content > .page-frame { overflow: visible; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .shell[data-layout="center"] .page-frame > .page-scroll { margin-inline: -28px; padding-inline: 28px; }
+}
+/* Columns that scroll on their own cut shadows too: they reach into the gap beside them, and their cards cast a
+   shorter shadow that fits inside it. */
+@media (min-width: 861px) {
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .page-scroll > .fit { margin-inline: -28px; padding-inline: 28px; box-sizing: border-box; width: auto; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]) .page-scroll .scroll-box:not(:is(.glass, .home-card, .panel, .lg-card) *):not(.glass, .home-card, .panel, .lg-card) { margin-inline: -10px; padding-inline: 10px; padding-bottom: 18px; }
+  :root[data-backdrop="glass"]:not([data-transparency="reduced"]):not([data-theme="dark"]) .page-scroll .scroll-box:not(:is(.glass, .home-card, .panel) *) :is(.glass, .home-card, .panel):not(:is(.glass, .home-card, .panel) *):not(.lg) {
+    box-shadow: 0 3px 9px rgb(20 30 60 / .13), inset 0 0 0 .5px rgb(20 30 60 / .1), inset 0 2px 3px rgb(255 255 255 / .85), inset 0 -8px 14px -8px rgb(20 30 60 / .16), inset 0 0 22px rgb(255 255 255 / .28);
+  }
+}
+/* Things you press give a little and spring back; cards you can open catch the light. */
+:root:not([data-motion="off"]) .btn:not(.lg) { transition: transform .5s linear(0, .32 8%, .9 20%, 1.14 30%, 1.1 38%, .98 52%, .97 60%, 1.005 78%, 1), background-color .2s, color .2s, box-shadow .2s; }
+:root:not([data-motion="off"]) .btn:not(.lg):not(:disabled):active { transform: scale(1.05, .93); transition-duration: .09s; }
+@media (prefers-reduced-motion: reduce) { :root .btn:not(.lg):not(:disabled):active { transform: none; } }

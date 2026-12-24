@@ -43,7 +43,7 @@ export function useLiquidSwitch(rootRef: RefObject<HTMLElement | null>, { lens =
     const s = { x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, vw: 0, vh: 0 };
     const goal = { x: 0, y: 0, w: 0, h: 0 };
     let elW = 0, elH = 0; // the element's real size (set to the goal size; the scale makes up the difference)
-    let held = false, moved = false, startX = 0, startY = 0, frame = 0, last = 0, now = -1, keys = '';
+    let held = false, moved = false, startX = 0, startY = 0, frame = 0, last = 0, now = -1, count = 0;
     let g: GlassHandle | null = null, building = false;
     const insideGlass = () => !!root.parentElement?.closest('.lg');
     const canLens = () => lens !== 'never' && !transparencyReduced() && !motionOff() && !insideGlass();
@@ -96,9 +96,10 @@ export function useLiquidSwitch(rootRef: RefObject<HTMLElement | null>, { lens =
     /** Point the pill at the selected item. `animate`: travel there (lifted); otherwise jump. */
     const follow = (animate: boolean) => {
       const list = items(), i = list.findIndex((n) => n.matches(SELECTED));
-      const sig = list.map((n) => n.textContent).join('|');
-      const sameRow = sig === keys;
-      keys = sig;
+      // The same row as before? Count the options, not their words: the icon row writes the current section's name
+      // into itself, so comparing words made it a "new" row on every click and the pill always jumped.
+      const sameRow = list.length === count;
+      count = list.length;
       thumb.style.visibility = i < 0 ? 'hidden' : '';
       if (i < 0) { now = -1; return; }
       const b = box(list[i]!);
