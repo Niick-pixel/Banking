@@ -97,7 +97,7 @@ export function PersonCard({ p, rows, qa, fundName }: { p: PersonSummary; rows: 
             <tbody>{rows.map((r) => (
               <tr key={r.tx.id} onClick={() => qa.open(r.tx)} style={{ cursor: 'pointer' }}>
                 <td>{formatDateCR(r.tx.date)}</td>
-                <td>{r.what}{r.tx.description && <span className="small faint"> · {r.tx.description}</span>}</td>
+                <td><button type="button" className="btn-link" style={{ color: 'inherit', textAlign: 'left' }} onClick={(e) => { e.stopPropagation(); qa.open(r.tx); }}>{r.what}{r.tx.description && <span className="small faint"> · {r.tx.description}</span>}</button></td>
                 <td className="num">{r.owedChange ? <span style={{ color: r.owedChange > 0 ? 'var(--expense)' : 'var(--income)' }}>{r.owedChange > 0 ? '+' : '−'}{formatMoney(Math.abs(r.owedChange), 'CRC')}</span> : <Pill>{r.asideChange > 0 ? `+${formatMoney(r.asideChange, 'CRC')} aside` : `${formatMoney(r.asideChange, 'CRC')} aside`}</Pill>}</td>
                 <td className="num money">{formatMoney(r.owedAfter, 'CRC')}</td>
                 {fund && <td className="num money">{formatMoney(r.asideAfter, 'CRC')}</td>}

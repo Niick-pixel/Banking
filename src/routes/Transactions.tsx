@@ -26,6 +26,9 @@ const MOVE_TITLE: Record<MoveType, string> = { ...TYPE_LABEL, card_payment: 'Car
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthLabel = (mk: string) => `${MONTH_NAMES[Number(mk.slice(5)) - 1]} ${mk.slice(0, 4)}`;
 
+/** A whole date the user finished typing (a year from 2000 on), not a half-typed one. */
+const fullDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number(d.slice(0, 4)) >= 2000 && !Number.isNaN(Date.parse(d));
+
 const KIND_LABEL: Record<Transaction['kind'], string> = {
   income: 'Income', expense: 'Expense', transfer: 'Transfer', savings: 'Savings', debt_payment: 'Debt payment', debt_draw: 'Money received (owed back)', adjustment: 'Adjustment',
 };
@@ -49,7 +52,13 @@ export default function Transactions() {
   const [accs, setAccs] = usePersisted<string[]>('tx.accs', []);
   const [groups, setGroups] = usePersisted<string[]>('tx.groups', []);
   const [catSaved, setCat] = usePersisted('tx.cat', '');
-  const cat = params.get('cat') ?? catSaved;
+  const pCat = params.get('cat');
+  const cat = pCat ?? catSaved;
+  /** Filters that came in the URL are removed from it too, or they could never be taken off. */
+  const dropParams = (...keys: string[]) => {
+    if (!keys.some((k) => params.has(k))) return;
+    setParams((p0) => { const n = new URLSearchParams(p0); for (const k of keys) n.delete(k); return n; }, { replace: true });
+  };
   const [collapsed, toggleMonth] = usePersistedSet('tx.collapsed');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // Two columns always, unless switched to one list in Settings → Appearance.
@@ -57,6 +66,9 @@ export default function Transactions() {
   const rctx = useMemo(() => ruleContextOf(l.flowCtx), [l.flowCtx]);
   const toBase = (t: Transaction) => { const a = t.kind === 'adjustment' ? t.signedAmount : t.amount; return l.flowCtx.toBase?.(a, t) ?? a; };
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
+  const [pick, setPick] = useState<'cat' | 'acc' | null>(null);
+  // The bulk date is applied with Enter or Apply, never while typing (typing 2026 digit by digit set year 0002).
+  const [bulkDay, setBulkDay] = useState('');
 
   const rctx0 = useMemo(() => ruleContextOf(l.flowCtx), [l.flowCtx]);
   const filtered = useMemo(() => l.transactions.filter((t) => {
@@ -98,7 +110,6 @@ export default function Transactions() {
     );
   }
 
-  const [pick, setPick] = useState<'cat' | 'acc' | null>(null);
   const toggleSel = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   async function del(t: Transaction) {
@@ -135,9 +146,10 @@ export default function Transactions() {
     setToast({ msg: `${n} movement(s) moved to ${l.account.get(accountId)?.name}` });
   }
   async function bulkDate(date: string) {
-    if (!date) return;
+    if (!fullDate(date)) return;
     for (const t of selectedTx) await saveTransaction({ ...t, date, dateEstimated: false });
     setSelected(new Set());
+    setBulkDay('');
     setToast({ msg: `${selectedTx.length} movement(s) now dated ${formatDateCR(date)}` });
   }
   async function bulkDelete() {
@@ -158,12 +170,15 @@ export default function Transactions() {
                     const tone = t.kind === 'income' ? 'income' : t.kind === 'savings' ? 'savings' : t.kind === 'transfer' ? 'neutral' : t.kind === 'debt_payment' ? 'debt' : 'expense';
                     const where = t.kind === 'transfer' || t.kind === 'savings' ? `${placeName(t.from)} → ${placeName(t.to)}`
                       : t.kind === 'income' || t.kind === 'debt_draw' ? placeName(t.to) : t.kind === 'adjustment' ? placeName(t.side) : placeName(t.from);
+                    const desc = t.description || c?.name || KIND_LABEL[t.kind];
+                    const meta = [formatDateCR(t.date) + (t.dateEstimated ? ' (est.)' : ''), c?.name ?? (split ? 'Split purchase' : KIND_LABEL[t.kind]), where,
+                      ...(t.kind === 'debt_payment' ? [l.debts.find((d) => d.id === t.debtId)?.creditor ?? ''] : [])].filter(Boolean).join(' · ');
                     return (
                       <li key={t.id} className="tx-row">
                         <input type="checkbox" aria-label={`Select ${t.description || c?.name}`} checked={selected.has(t.id)} onChange={() => toggleSel(t.id)} />
                         <button className="tx-main" onClick={() => qa.open(t)}>
-                          <span className="tx-desc">{t.description || c?.name || KIND_LABEL[t.kind]}</span>
-                          <span className="tx-meta small muted">
+                          <span className="tx-desc" title={desc}>{desc}</span>
+                          <span className="tx-meta small muted" title={meta}>
                             {formatDateCR(t.date)}{t.dateEstimated && <span title="No date in the workbook: placed on the last day of the month"> · est.</span>}
                             {' · '}{c?.name ?? (split ? 'Split purchase' : KIND_LABEL[t.kind])}{' · '}{where}
                             {part && t.kind === 'expense' && part.amount !== t.amount && <> · <b>part of {formatMoney(t.amount, t.currency, { decimals: 0 })}</b></>}
@@ -191,7 +206,7 @@ export default function Transactions() {
       <TasaCeroStrip />
       <BigBuysStrip />
 
-      {(pDate || pMonth || pGroup || pUncat || pCol || pType || pOld) && (
+      {(pDate || pMonth || pGroup || pUncat || pCol || pType || pOld || pCat || pQ) && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
           <span className="small muted">Showing:</span>
           {pDate && <span className="chip" aria-pressed>Day {formatDateCR(pDate)}</span>}
@@ -201,19 +216,21 @@ export default function Transactions() {
           {pCol && <span className="chip" aria-pressed>{({ living: 'Living costs', income: 'Money in', moves: 'Money moves', none: 'Corrections' } as Record<string, string>)[pCol] ?? pCol}</span>}
           {pType && <span className="chip" aria-pressed>{MOVE_TITLE[pType as MoveType] ?? pType}</span>}
           {pOld && <span className="chip" aria-pressed>Old debt paid</span>}
-          <button className="btn btn-sm btn-ghost" onClick={() => { setParams({}, { replace: true }); setKind(''); setCat(''); }}>Clear ✕</button>
+          {pCat && <span className="chip" aria-pressed>{l.category.get(pCat)?.name ?? 'Category'}</span>}
+          {pQ && <span className="chip" aria-pressed>“{pQ}”</span>}
+          <button className="btn btn-sm btn-ghost" onClick={() => { if (pQ !== null) setQ(''); setParams({}, { replace: true }); setKind(''); setCat(''); }}>Clear ✕</button>
         </div>
       )}
 
       <div className="glass tx-filters" style={{ padding: 12, display: 'grid', gap: 10, flex: 'none' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(200px, 1fr) auto', gap: 10, alignItems: 'center' }}>
           <input className="input" type="search" placeholder="Search description, notes, category…" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-          {cat ? <GlassBtn type="button" className="btn btn-sm" onClick={() => setCat('')} aria-label={`Showing only ${l.category.get(cat)?.name}; remove this filter`}>Category: {l.category.get(cat)?.name} ✕</GlassBtn>
+          {cat ? <GlassBtn type="button" className="btn btn-sm" onClick={() => { setCat(''); dropParams('cat'); }} aria-label={`Showing only ${l.category.get(cat)?.name}; remove this filter`}>Category: {l.category.get(cat)?.name} ✕</GlassBtn>
             : <span className="small faint">Search also matches category names</span>}
-          <button className="btn btn-ghost btn-sm" disabled={!q && !kinds.length && !accs.length && !groups.length && !cat} onClick={() => { setQ(''); setKinds([]); setAccs([]); setGroups([]); setCat(''); }}>Clear filters</button>
+          <button className="btn btn-ghost btn-sm" disabled={!q && !kinds.length && !accs.length && !groups.length && !cat} onClick={() => { setQ(''); setKinds([]); setAccs([]); setGroups([]); setCat(''); dropParams('cat', 'kind', 'q'); }}>Clear filters</button>
         </div>
         <div className="tx-chip-row">
-          <ChipGroup<Transaction['kind']> multi size="sm" label="Kind" note="any" value={kinds as Transaction['kind'][]} onChange={setKinds}
+          <ChipGroup<Transaction['kind']> multi size="sm" label="Kind" note="any" value={kinds as Transaction['kind'][]} onChange={(v) => { setKinds(v); dropParams('kind'); }}
             options={(Object.entries(KIND_LABEL) as [Transaction['kind'], string][]).map(([k, v]) => ({ value: k, label: v }))} />
           <ChipGroup<string> multi size="sm" label="Spending group" note="any" value={groups} onChange={setGroups}
             options={['Income', 'Fixed', 'Living', 'Discretionary', 'Debt Service', 'Savings'].map((g) => ({ value: g, label: g }))} />
@@ -228,7 +245,8 @@ export default function Transactions() {
           <span className="small muted">net <Money amount={selectedTotal} tone="auto" /></span>
           <GlassBtn className="btn btn-sm" onClick={() => setPick('cat')}>Category…</GlassBtn>
           <GlassBtn className="btn btn-sm" onClick={() => setPick('acc')}>Account…</GlassBtn>
-          <label className="small" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Date <input type="date" className="input" style={{ height: 38, width: 160 }} aria-label="Set the date of the selected movements" onChange={(e) => void bulkDate(e.target.value)} /></label>
+          <label className="small" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>Date <input type="date" className="input" style={{ height: 38, width: 160 }} aria-label="Set the date of the selected movements" value={bulkDay} onChange={(e) => setBulkDay(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void bulkDate(bulkDay); } }} /></label>
+          <GlassBtn className="btn btn-sm" disabled={!fullDate(bulkDay)} onClick={() => void bulkDate(bulkDay)}>Apply date</GlassBtn>
           <GlassBtn className="btn btn-sm" style={{ color: 'var(--expense)' }} onClick={() => void bulkDelete()}>Delete</GlassBtn>
           <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setSelected(new Set())}>Clear selection</button>
         </div>
