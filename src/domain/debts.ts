@@ -110,6 +110,18 @@ export function payoffStrategy(debts: StrategyDebt[], monthlyBudget: number, kin
 // ── Debt service to income ─────────────────────────────────────────────────
 export interface DebtServiceRatio { monthlyDebt: number; ratio: number; withRent: number; level: 'ok' | 'warn' | 'high' }
 /** Warn above 20% of income; high above 36% including rent (the classic DTI ceiling). */
+/**
+ * Average monthly income over the finished months (before `currentMonth`) that had income: the month
+ * under way is only part-paid and would pull the average down. Falls back to the current month only
+ * when no earlier month has income yet.
+ */
+export function averageMonthlyIncome(flows: Iterable<{ month: string; income: number }>, currentMonth: string): number {
+  const withIncome = [...flows].filter((f) => f.income > 0 && f.month <= currentMonth);
+  const done = withIncome.filter((f) => f.month < currentMonth);
+  const months = done.length ? done : withIncome;
+  return months.length ? Math.round(months.reduce((s, f) => s + f.income, 0) / months.length) : 0;
+}
+
 export function debtServiceRatio(monthlyDebt: number, monthlyRent: number, avgMonthlyIncome: number): DebtServiceRatio {
   const ratio = avgMonthlyIncome ? monthlyDebt / avgMonthlyIncome : 0;
   const withRent = avgMonthlyIncome ? (monthlyDebt + monthlyRent) / avgMonthlyIncome : 0;

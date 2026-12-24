@@ -11,7 +11,7 @@ import { LendingPanel } from './Lending';
 import { CardsWidget, useCards } from './CardsWidget';
 import { InfoTip } from '../design/components/InfoTip';
 import { debtStatus } from '../domain/ledger';
-import { accelerate, amortize, debtServiceRatio, loanPicture, nextPaymentDate, scenarios, selfLoanProgress } from '../domain/debts';
+import { accelerate, amortize, averageMonthlyIncome, debtServiceRatio, loanPicture, nextPaymentDate, scenarios, selfLoanProgress } from '../domain/debts';
 import { commitmentForMonth } from '../domain/installments';
 import { budgetFor } from '../domain/tracker';
 import { deleteDebt, deleteTransaction, newId, saveDebt, saveSelfLoan } from '../db/repo';
@@ -26,10 +26,8 @@ const dateOrDash = (d?: string) => (d ? formatDateCR(d) : '—');
 
 export function useAvgIncome() {
   const l = useLedger();
-  return useMemo(() => {
-    const months = [...l.flows.values()].filter((f) => f.income > 0);
-    return months.length ? Math.round(months.reduce((s, f) => s + f.income, 0) / months.length) : 0;
-  }, [l.flows]);
+  const thisMonth = todayISO().slice(0, 7);
+  return useMemo(() => averageMonthlyIncome(l.flows.values(), thisMonth), [l.flows, thisMonth]);
 }
 
 type SheetState = { kind: 'pay'; debt: Debt } | { kind: 'edit'; debt?: Debt } | { kind: 'confirm'; debt: Debt } | { kind: 'adjust'; debt: Debt; gap: number } | { kind: 'loan'; loan?: SelfLoan } | { kind: 'delete'; debt: Debt } | null;
@@ -44,11 +42,12 @@ export default function Debts() {
   const people = peopleSummary(l.debts, l.transactions, l.pots, l.balances);
   const active = l.debts.filter((d) => d.status !== 'paid');
   const status = new Map(l.debts.map((d) => [d.id, debtStatus(d, l.transactions)]));
-  const totalOwed = active.reduce((s, d) => s + Math.max(0, status.get(d.id)!.balance), 0);
+  // Each debt is in its own currency: dollars go to colones (like the debt plan) before anything is added.
+  const totalOwed = active.reduce((s, d) => s + l.toCRC(Math.max(0, status.get(d.id)!.balance), d.currency), 0);
   const setAsideAll = people.filter((p) => p.debt.status !== 'paid').reduce((s0, p) => s0 + p.setAside, 0);
   const [y, m] = today.split('-').map(Number) as [number, number];
   const cuotas = commitmentForMonth(l.installments, y, m);
-  const planned = active.reduce((s, d) => s + (status.get(d.id)!.balance > 0 ? d.plannedMonthlyPayment ?? 0 : 0), 0);
+  const planned = active.reduce((s, d) => s + (status.get(d.id)!.balance > 0 ? l.toCRC(d.plannedMonthlyPayment ?? 0, d.currency) : 0), 0);
   const rentCat = l.categories.find((c) => /rent|alquiler/i.test(c.name));
   const rent = rentCat ? budgetFor(l.budgets, rentCat.id, today.slice(0, 7)) : 0;
   const dsti = debtServiceRatio(planned + cuotas, rent, avgIncome);
@@ -69,8 +68,8 @@ export default function Debts() {
 
       <RepairBanner />
       <div className="debts-kpis">
-        <Glass pad={16}><div className="small muted">Total owed <InfoTip text="Your loans plus everything owed on your credit cards." /></div><Money amount={totalOwed + cards.totalOwed} size={26} weight={750} tone="debt" />
-          {cards.totalOwed > 0 && <div className="small muted">{formatMoney(totalOwed, 'CRC')} loans + {formatMoney(cards.totalOwed, 'CRC')} cards</div>}</Glass>
+        <Glass pad={16}><div className="small muted">Total owed <InfoTip text="Your loans plus everything owed on your credit cards." /></div><Money amount={totalOwed + cards.totalOwedCRC} size={26} weight={750} tone="debt" />
+          {cards.totalOwedCRC > 0 && <div className="small muted">{formatMoney(totalOwed, 'CRC')} loans + {formatMoney(cards.totalOwedCRC, 'CRC')} cards</div>}</Glass>
         <Glass pad={16}><div className="small muted">Monthly debt service</div><Money amount={planned + cuotas} size={26} weight={750} />
           <div className="small muted">{formatMoney(planned, 'CRC')} planned{cuotas ? ` + ${formatMoney(cuotas, 'CRC')} Tasa Cero` : ''}</div></Glass>
         <Glass pad={16}><div className="small muted">Of your income</div>

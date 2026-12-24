@@ -68,7 +68,7 @@ export default function ReportsSummary() {
     setBusy(true);
     try {
       const year = Number(mk.slice(0, 4));
-      const nw = netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments }, year, today);
+      const nw = netWorthSeries({ accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments, toCRC: l.toCRC }, year, today);
       const buf = await buildWorkbook({ year, accounts: l.accounts, pots: l.pots, categories: l.categories, transactions: l.transactions, budgets: l.budgets, debts: l.debts, netWorth: nw, rates: l.rates });
       setToast(`Saved ${await saveFile(`NorthstarEconomy_${year}.xlsx`, buf, XLSX_MIME)}`);
     } catch (e) { setToast(`Export failed: ${e instanceof Error ? e.message : e}`); } finally { setBusy(false); }

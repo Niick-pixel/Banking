@@ -73,7 +73,7 @@ function MonthReview({ month, rep }: { month: string; rep: Rep }) {
   const f: MonthFlow = l.flows.get(month) ?? emptyFlow(month);
   const pf: MonthFlow | undefined = l.flows.get(prevMk);
   const grid = useMemo(() => budgetGrid(entries, l.budgets, r, labels, (id) => SPEND.includes(l.category.get(id)?.group ?? '')), [entries, l.budgets, month, labels, l.category]); // eslint-disable-line react-hooks/exhaustive-deps
-  const inp = { accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments };
+  const inp = { accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments, toCRC: l.toCRC };
   const bsEnd = useMemo(() => balanceSheet(inp, Number(month.slice(0, 4)), Number(month.slice(5)), today), [l, month, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const bsStart = useMemo(() => balanceSheet(inp, Number(prevMk.slice(0, 4)), Number(prevMk.slice(5)), today), [l, prevMk, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const nwChange = bsEnd && bsStart ? bsEnd.netWorth - bsStart.netWorth : undefined;
@@ -179,7 +179,7 @@ function YearReview({ year, rep }: { year: string; rep: Rep }) {
   const cats = useMemo(() => { const now = q(r, 'category', 'living'); const before = q(pr, 'category', 'living'); return topN(now.rows, 8).map((x) => ({ ...x, prev: before.rows.find((b) => b.key === x.key)?.total ?? 0 })); }, [entries, year, labels]); // eslint-disable-line react-hooks/exhaustive-deps
   const places = useMemo(() => q(r, 'place', 'living').rows.slice(0, 8), [entries, year, labels]); // eslint-disable-line react-hooks/exhaustive-deps
   const income = useMemo(() => topN(q(r, 'category', 'income').rows, 6), [entries, year, labels]); // eslint-disable-line react-hooks/exhaustive-deps
-  const inp = { accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments };
+  const inp = { accounts: l.accounts, snapshots: l.snapshots, transactions: l.transactions, debts: l.debts, installments: l.installments, toCRC: l.toCRC };
   const nwEnd = useMemo(() => balanceSheet(inp, Number(last.slice(0, 4)), Number(last.slice(5)), today)?.netWorth, [l, last, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const nwStart = useMemo(() => balanceSheet(inp, Number(year) - 1, 12, today)?.netWorth, [l, year, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const axis = { tick: { fill: pal.axis, fontSize: 11 }, axisLine: false, tickLine: false } as const;

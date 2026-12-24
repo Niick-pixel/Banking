@@ -10,7 +10,7 @@ import { repairProposals } from './repair';
 import { imbalance, postingsOf } from './journal';
 import { uncountedFundMoves } from './fundmoves';
 import { daysBetween, monthKey, type ISODate } from '../lib/dates';
-import { formatMoney } from '../lib/money';
+import { formatMoney, type Currency } from '../lib/money';
 
 export interface HealthIssue { id: string; level: 'error' | 'warn' | 'info'; title: string; detail: string; to: string }
 export interface HealthInput {
@@ -18,7 +18,8 @@ export interface HealthInput {
   snapshots: BalanceSnapshot[]; budgets: Budget[]; selfLoans: SelfLoan[];
   rates?: Pick<ExchangeRate, 'date' | 'sell'>[];
 }
-const fmt = (n: number) => formatMoney(n, 'CRC');
+/** An amount in the currency it is kept in (an account's, a movement's, a debt's): never dollars printed as colones. */
+const fmt = (n: number, currency: Currency = 'CRC') => formatMoney(n, currency);
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/g, ' ').trim();
 
 /** Same kind, account and amount within ±1 day and a similar (or empty) description. */
@@ -77,19 +78,20 @@ export function dataHealth(inp: HealthInput, today: ISODate): HealthIssue[] {
 
   // 2. Possible duplicates
   const dups = possibleDuplicates(inp.transactions);
-  if (dups.length) issues.push({ id: 'duplicates', level: 'warn', title: `${dups.length} possible duplicate pair(s)`, detail: dups.slice(0, 3).map(([a]) => `${fmt(a.kind === 'adjustment' ? a.signedAmount : a.amount)} "${a.description || '—'}" on ${a.date}`).join(' · '), to: '/transactions' });
+  if (dups.length) issues.push({ id: 'duplicates', level: 'warn', title: `${dups.length} possible duplicate pair(s)`, detail: dups.slice(0, 3).map(([a]) => `${fmt(a.kind === 'adjustment' ? a.signedAmount : a.amount, a.currency)} "${a.description || '—'}" on ${a.date}`).join(' · '), to: '/transactions' });
 
   // 3. Negative pots / non-card accounts below zero
   const bal = balancesNow(inp.accounts, inp.transactions, today);
+  const curOf = (accountId: string): Currency => inp.accounts.find((a) => a.id === accountId)?.currency ?? 'CRC';
   for (const p of inp.pots) {
     const b = bal.get(p.accountId)?.pots.get(p.id) ?? 0;
-    if (b < 0) issues.push({ id: `pot-${p.id}`, level: 'error', title: `Fund "${p.name}" is negative (${fmt(b)})`, detail: 'More was taken out than was put in. Check the movements into this fund.', to: '/funds' });
+    if (b < 0) issues.push({ id: `pot-${p.id}`, level: 'error', title: `Fund "${p.name}" is negative (${fmt(b, curOf(p.accountId))})`, detail: 'More was taken out than was put in. Check the movements into this fund.', to: '/funds' });
   }
   for (const a of inp.accounts) {
     if (a.archived || a.type === 'credit_card') continue;
     const b = bal.get(a.id)?.total ?? 0;
     const hasSnap = inp.snapshots.some((s) => s.accountId === a.id);
-    if (b < 0) issues.push({ id: `neg-${a.id}`, level: 'warn', title: `${a.name} is below zero (${fmt(b)})`, detail: hasSnap ? 'Compare with your statement in Accounts.' : 'Probably missing its real opening balance. Accounts → Edit.', to: '/accounts' });
+    if (b < 0) issues.push({ id: `neg-${a.id}`, level: 'warn', title: `${a.name} is below zero (${fmt(b, a.currency)})`, detail: hasSnap ? 'Compare with your statement in Accounts.' : 'Probably missing its real opening balance. Accounts → Edit.', to: '/accounts' });
   }
 
   // 4. Statement vs ledger
@@ -98,13 +100,13 @@ export function dataHealth(inp: HealthInput, today: ISODate): HealthIssue[] {
     if (!last) continue;
     const ledger = balancesNow(inp.accounts, inp.transactions, last.date).get(a.id)?.total ?? 0;
     const diff = last.balance - ledger;
-    if (diff !== 0) issues.push({ id: `stmt-${a.id}`, level: 'warn', title: `${a.name}: statement and ledger differ by ${fmt(diff)}`, detail: `Statement ${last.date}: ${fmt(last.balance)}, ledger: ${fmt(ledger)}. Movements are missing or an opening balance is off.`, to: '/accounts' });
+    if (diff !== 0) issues.push({ id: `stmt-${a.id}`, level: 'warn', title: `${a.name}: statement and ledger differ by ${fmt(diff, a.currency)}`, detail: `Statement ${last.date}: ${fmt(last.balance, a.currency)}, ledger: ${fmt(ledger, a.currency)}. Movements are missing or an opening balance is off.`, to: '/accounts' });
   }
 
   // 5. Debts whose derived balance doesn't match the confirmed one
   for (const d of inp.debts) {
     const s = debtStatus(d, inp.transactions);
-    if (s.gapVsConfirmed) issues.push({ id: `debt-${d.id}`, level: 'warn', title: `${d.creditor}: ledger and confirmed balance differ by ${fmt(Math.abs(s.gapVsConfirmed))}`, detail: 'Log the missing payment or record a non-cash adjustment.', to: '/debts' });
+    if (s.gapVsConfirmed) issues.push({ id: `debt-${d.id}`, level: 'warn', title: `${d.creditor}: ledger and confirmed balance differ by ${fmt(Math.abs(s.gapVsConfirmed), d.currency)}`, detail: 'Log the missing payment or record a non-cash adjustment.', to: '/debts' });
   }
 
   // 6. Months with no rent logged (rent has a budget), completed months only
@@ -119,12 +121,12 @@ export function dataHealth(inp: HealthInput, today: ISODate): HealthIssue[] {
 
   // 7. Self-loans past their planned date
   for (const p of selfLoanProgress(inp.selfLoans, inp.transactions, inp.categories)) {
-    if (!p.done && p.loan.plannedDate && p.loan.plannedDate < today) issues.push({ id: `sl-${p.loan.id}`, level: 'info', title: `Self-loan "${p.loan.description}" was planned to be put back by ${p.loan.plannedDate}`, detail: `${fmt(p.remaining)} still to replenish.`, to: '/debts' });
+    if (!p.done && p.loan.plannedDate && p.loan.plannedDate < today) issues.push({ id: `sl-${p.loan.id}`, level: 'info', title: `Self-loan "${p.loan.description}" was planned to be put back by ${p.loan.plannedDate}`, detail: `${fmt(p.remaining, p.loan.currency)} still to replenish.`, to: '/debts' });
   }
 
   // 8. Spending money moved into/out of a fund as a plain transfer: invisible to the budget.
   const moves = uncountedFundMoves(inp.transactions, { accountType: (id) => accType.get(id) });
-  if (moves.length) issues.push({ id: 'fund-moves', level: 'warn', title: `${moves.length} move(s) into or out of savings don't count in your budget`, detail: `Recorded as transfers, so they're neither saving nor spending: ${moves.slice(0, 3).map((t) => `${fmt(t.amount)} on ${t.date}`).join(', ')}. Record them as savings.`, to: '/funds' });
+  if (moves.length) issues.push({ id: 'fund-moves', level: 'warn', title: `${moves.length} move(s) into or out of savings don't count in your budget`, detail: `Recorded as transfers, so they're neither saving nor spending: ${moves.slice(0, 3).map((t) => `${fmt(t.amount, t.currency)} on ${t.date}`).join(', ')}. Record them as savings.`, to: '/funds' });
 
   // 9. Estimated dates (informational)
   const est = inp.transactions.filter((t) => t.dateEstimated).length;

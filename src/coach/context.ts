@@ -5,6 +5,7 @@
 import type { Account, Category, Transaction } from '../domain/schemas';
 import { accountBalances, legs, type AccountBalance } from '../domain/ledger';
 import { budgetFor } from '../domain/tracker';
+import { makeToCRC } from '../domain/rules';
 import { daysInMonth, lastDayOfMonth, toISO } from '../lib/dates';
 import { recurringTxId } from '../domain/recurring';
 import { mad, median } from './stats';
@@ -45,7 +46,7 @@ export interface Ctx extends CoachInput {
   past: Transaction[];
   /** This month so far. */
   monthTxs: Transaction[];
-  /** Spending (expenses + debt payments, CRC) by category, this month so far. */
+  /** Spending by category this month so far (expenses per split, dollars converted, refunds netted, + debt payments), in colones. */
   spent: Map<string, number>;
   budget: (categoryId: string, month?: string) => number;
   /** Complete months before this one that have any data, newest first (max 6). */
@@ -81,6 +82,28 @@ export function spendOf(t: Transaction): { categoryId?: string; amount: number }
   return null;
 }
 
+/** Converts an amount of a movement to colones, as the ledger does (`makeToCRC`); undefined when no rate is known. */
+export type ToBase = (amount: number, tx: Pick<Transaction, 'currency' | 'date' | 'fx'>) => number | undefined;
+
+/**
+ * The category spending of one movement, on the ledger's basis for category totals: one entry per split, dollars
+ * converted with the ledger's rate (left out while none is known), and a refund as a minus in its category.
+ * Debt payments count in full against their category (Debt Service budgets are the whole payment).
+ */
+export function spendingOf(t: Transaction, toBase: ToBase): { categoryId?: string; amount: number }[] {
+  const conv = (amount: number) => (t.currency === 'CRC' ? amount : toBase(amount, t));
+  if (t.currency !== 'CRC' && conv(1) === undefined) return [];
+  const one = (categoryId: string | undefined, amount: number) => [{ categoryId, amount: conv(amount) ?? 0 }];
+  if (t.kind === 'expense') {
+    if (t.tags.includes('investment')) return [];
+    if (t.splits?.length) return t.splits.map((x) => ({ categoryId: x.categoryId, amount: conv(x.amount) ?? 0 }));
+    return one(t.categoryId, t.amount);
+  }
+  if (t.kind === 'debt_payment') return t.tags.includes('settled') ? [] : one(t.categoryId, t.amount);
+  if (t.kind === 'income' && t.tags.includes('refund')) return one(t.categoryId, -t.amount);
+  return [];
+}
+
 /** Quincena paydays (15th and the last day). */
 export function paydaysAround(today: string): { last: string; next: string } {
   const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), d = Number(today.slice(8, 10));
@@ -105,8 +128,13 @@ export function buildContext(input: CoachInput): Ctx {
   const past = transactions.filter(happened);
   const monthTxs = past.filter((t) => t.date.startsWith(month));
 
+  // Same basis as the ledger's living costs by category: splits, dollars converted, refunds netted.
+  const { toCRC } = makeToCRC(input.rates ?? []);
+  const toBase: ToBase = (amount, t) => toCRC(amount, t);
+  const spendingByTx = new Map<string, { categoryId?: string; amount: number }[]>();
+  const spendingOfTx = (t: Transaction) => { let e = spendingByTx.get(t.id); if (!e) spendingByTx.set(t.id, (e = spendingOf(t, toBase))); return e; };
   const spent = new Map<string, number>();
-  for (const t of monthTxs) { const s = spendOf(t); if (s?.categoryId) spent.set(s.categoryId, (spent.get(s.categoryId) ?? 0) + s.amount); }
+  for (const t of monthTxs) for (const s of spendingOfTx(t)) if (s.categoryId) spent.set(s.categoryId, (spent.get(s.categoryId) ?? 0) + s.amount);
 
   // History: complete months before this one with data, newest first, max 6.
   const months = [...new Set(past.map((t) => t.date.slice(0, 7)))].filter((mk) => mk < month).sort().reverse().slice(0, 6);
@@ -119,16 +147,19 @@ export function buildContext(input: CoachInput): Ctx {
   for (const t of past) {
     const mk = t.date.slice(0, 7);
     if (!months.includes(mk)) continue;
-    const s = spendOf(t);
-    if (!s?.categoryId) continue;
-    const pm = perCatMonth.get(s.categoryId) ?? new Map<string, number>();
-    pm.set(mk, (pm.get(mk) ?? 0) + s.amount); perCatMonth.set(s.categoryId, pm);
-    if (!t.tags.includes('migrated-summary')) (perCatTx.get(s.categoryId) ?? perCatTx.set(s.categoryId, []).get(s.categoryId)!).push(s.amount);
-    // Undated rows and old monthly-total rows sit on the last day: they'd teach a false "all spending on day 30" curve.
-    if (!t.dateEstimated && !t.tags.includes('migrated-summary')) {
-      const dm = perCatDated.get(s.categoryId) ?? new Map<string, number[]>();
-      const arr = dm.get(mk) ?? Array<number>(32).fill(0);
-      arr[Number(t.date.slice(8, 10))]! += s.amount; dm.set(mk, arr); perCatDated.set(s.categoryId, dm);
+    for (const s of spendingOfTx(t)) {
+      if (!s.categoryId) continue;
+      const pm = perCatMonth.get(s.categoryId) ?? new Map<string, number>();
+      pm.set(mk, (pm.get(mk) ?? 0) + s.amount); perCatMonth.set(s.categoryId, pm);
+      // Single purchases (for "unusual transaction") and the day curve take purchases only, not refunds.
+      if (s.amount <= 0) continue;
+      if (!t.tags.includes('migrated-summary')) (perCatTx.get(s.categoryId) ?? perCatTx.set(s.categoryId, []).get(s.categoryId)!).push(s.amount);
+      // Undated rows and old monthly-total rows sit on the last day: they'd teach a false "all spending on day 30" curve.
+      if (!t.dateEstimated && !t.tags.includes('migrated-summary')) {
+        const dm = perCatDated.get(s.categoryId) ?? new Map<string, number[]>();
+        const arr = dm.get(mk) ?? Array<number>(32).fill(0);
+        arr[Number(t.date.slice(8, 10))]! += s.amount; dm.set(mk, arr); perCatDated.set(s.categoryId, dm);
+      }
     }
   }
   for (const c of categories) {

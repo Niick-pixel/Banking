@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { budgetAlerts, computeTracker } from './tracker';
+import { budgetAlerts, computeTracker, finishedMonthsAverage } from './tracker';
 import type { Budget, Category } from './schemas';
 import { account, crc, tx } from '../test/factories';
 import { gridFromXlsx } from '../import/grid';
@@ -73,3 +73,24 @@ describe.runIf(existsSync(REAL))('tracker vs the real workbook (local only)', ()
     expect(t.monthsWithData).toBe(6);
   });
 });
+
+describe('essentials average', () => {
+  const cats = [cat('sal', 'Income'), cat('rent', 'Fixed'), cat('food', 'Living')];
+  const month = (mk: string, food: number) => [
+    tx({ kind: 'income', date: `${mk}-15`, to: { accountId: 'c' }, amount: crc(600_000), categoryId: 'sal' }),
+    tx({ kind: 'expense', date: `${mk}-02`, from: { accountId: 'c' }, amount: crc(200_000), categoryId: 'rent' }),
+    tx({ kind: 'expense', date: `${mk}-03`, from: { accountId: 'c' }, amount: crc(food), categoryId: 'food' }),
+  ];
+  // November is under way: rent paid, a little food so far.
+  const txs = [...month('2026-09', 100_000), ...month('2026-10', 140_000), ...month('2026-11', 10_000)];
+  const t = computeTracker(2026, txs, cats, [], ctx);
+  it('averages Fixed + Living over finished months only', () => {
+    expect(finishedMonthsAverage(t, ['Fixed', 'Living'], '2026-11')).toBe(crc(320_000));
+  });
+  it('a past year counts every month; no finished month falls back to the tracker average', () => {
+    expect(finishedMonthsAverage(t, ['Fixed', 'Living'], '2027-03')).toBe(Math.round(crc(300_000 + 340_000 + 210_000) / 3));
+    const only = computeTracker(2026, month('2026-11', 10_000), cats, [], ctx);
+    expect(finishedMonthsAverage(only, ['Fixed', 'Living'], '2026-11')).toBe(crc(210_000));
+  });
+});
+
