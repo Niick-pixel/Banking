@@ -93,6 +93,7 @@ const router = createBrowserRouter([
       { path: '/reports/custom', element: page(MyReports) },
       { path: '/reports/review', element: page(MonthlyReview) },
       { path: '/reports/year', element: page(YearInReview) },
+      { path: '/reports/subscriptions', element: page(lz(() => import('./routes/reports/Subscriptions'))) }, { path: '/reports/prices', element: page(lz(() => import('./routes/reports/PriceBook'))) },
       { path: '/review', element: page(Review) },
       { path: '/repair', element: page(Repair) },
       { path: '/people', element: page(People) },

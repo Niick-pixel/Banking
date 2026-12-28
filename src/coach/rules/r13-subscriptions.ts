@@ -48,7 +48,7 @@ export const R13 = rule({
           body: ctx.say(`That's ${crc((cur - prev) * 12)} more a year. Still worth it?`, `A small price rise, ${crc((cur - prev) * 12)} a year. Worth a look.`),
           why: { formula: '(this month − last month) ÷ last month', inputs: { before: crc(prev), now: crc(cur) }, threshold: `> ${pct(p.rise)}` },
           impactCRC: (cur - prev) * 12, actWithinDays: 30, confidence: 0.7,
-          action: { label: 'See it', kind: 'open', payload: { to: `/transactions?month=${ctx.month}` } },
+          action: { label: 'See your subscriptions', kind: 'open', payload: { to: '/reports/subscriptions' } },
           dedupeKey: `R13:rise:${k}:${ctx.month}`,
         }));
       }
