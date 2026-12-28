@@ -1,3 +1,4 @@
+import { priv } from '../lib/money';
 /**
  * Plan → What if: a 24-month runway simulator. It starts from today's real position (liquid money, the usual
  * monthly income and living costs, the debts you pay) and lets you stack what-ifs: income stops or drops from a
@@ -142,7 +143,7 @@ export const isEmptyScenario = (sc: WhatIfScenario) =>
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthName = (mk: string) => `${MONTHS[Number(mk.slice(5, 7)) - 1]} ${mk.slice(0, 4)}`;
-const fmt = (n: number) => `${n < 0 ? '-' : ''}₡${Math.abs(Math.round(n / 100)).toLocaleString('en-US')}`;
+const fmt = (n: number) => priv(`${n < 0 ? '-' : ''}₡${Math.abs(Math.round(n / 100)).toLocaleString('en-US')}`);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** A month's usual result in month 1: income minus living costs, debts and the new loan (one-off costs and loan money left out). */

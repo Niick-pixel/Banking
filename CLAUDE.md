@@ -144,6 +144,20 @@ is found by aria-selected / aria-checked / aria-current="page" / `.active` / `.o
   chart ticks) must go through `priv()`. The Coach worker gets a `{ type: 'privacy' }` message. `PrivacyKey` (main.tsx)
   remounts the shell once on a toggle so every number follows. The eye button sits inside the existing tools capsule
   (no new glass piece).
+- **Subscriptions** `/reports/subscriptions` (`src/domain/subscriptions.ts`, pref `subscriptions`) and **Price book**
+  `/reports/prices` (`src/domain/pricebook.ts`, from itemised splits). Coach R13's price-rise action opens Subscriptions.
+- **What if…** `/plan/what-if` (`src/domain/whatif.ts`, pref `whatIfPresets`) and **Dollars** `/wealth/dollars`
+  (`src/domain/dollars.ts`).
+- **Pension & FCL** `/wealth/pension` (`src/domain/pension.ts`, pref `pension`, Coach R58 60 days before an FCL window)
+  and **Warranties** `/wealth/warranties` (`src/domain/warranties.ts`, pref `warranties`; receipt photos live in the
+  `attachments` table, which is NOT synced or backed up; the bell warns 30 days before an end).
+- **Card statement PDF** in Import statement (`src/domain/pdfstatement.ts` pure parser, `src/import/pdftext.ts` loads
+  `pdfjs-dist` lazily with its worker from our own origin: never a CDN).
+- **Spanish** (`src/i18n/`, `useT()` / `t()`, localStorage `aufwind.ui.lang`): the shell, Home, Add a movement and
+  Settings → Appearance. `es.ts` is `Record<Key, string>`, so a missing key fails tsc; a new tab needs a
+  `page.<path>` key in both files (i18n.test.ts compares them with nav.ts). Page bodies are still English.
+- Sections with 10+ tabs (Plan, Reports) put their tab row on its own line under the title (layout.css `:has()` rule).
+- Known: a recharts chart's hover tooltip costs scrolling frames (What if, Year in review: 33 ms p95 vs 17 without).
 
 ## Three levels (v0.55, "Glass polish")
 
