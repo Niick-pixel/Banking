@@ -131,6 +131,20 @@ is found by aria-selected / aria-checked / aria-current="page" / `.active` / `.o
   snoozed return dates (`src/coach/doneToday.ts`), the rate's **date and source** (`src/fx/rateLabel.ts`), and the
   **backup reminder** (`src/domain/backupReminder.ts`, pref `backupReminder`).
 
+## Features added in v0.63 (where they live)
+- **Household mode** (Plan → Household, `/plan/household`; pref `household`; `src/domain/household.ts`): accounts may
+  have `owner` and `extraCards` (extension cards: last 4, holder, optional cap per statement); movements may carry `who`
+  ('mine' | 'hers' | 'shared') and `cardLast4`. Who a movement belongs to: its own `who`, then the card used, then the
+  account's owner, else yours (`whoOf`). Living costs per person use `entriesOf`, so the three add up to Home's figure.
+  Bank and pasted alerts match extension cards through `cardFor` (bankalerts `accountForCard` uses it). Coach R51 warns
+  at 80 % / 100 % of a cap. The person a device belongs to is local (`aufwind.household.device`), never synced.
+  Movements filter by `?who=`; your own rules have a "Set who" action. Words stay neutral: yours / theirs / shared.
+- **Privacy mode** (`src/app/Privacy.tsx`, `setPrivate` / `priv` in `src/lib/money.ts`, localStorage
+  `aufwind.privacy`): `formatMoney` returns ₡••••• while it's on; any amount written by hand (short "₡1.2M" formats,
+  chart ticks) must go through `priv()`. The Coach worker gets a `{ type: 'privacy' }` message. `PrivacyKey` (main.tsx)
+  remounts the shell once on a toggle so every number follows. The eye button sits inside the existing tools capsule
+  (no new glass piece).
+
 ## Three levels (v0.55, "Glass polish")
 
 1. **Clear glass floats**: the kit's `glass()` through `useGlass`, only for the pieces in rule 1, plus the month
