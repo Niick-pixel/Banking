@@ -1,0 +1,6 @@
+/* Card statement PDF import (v0.63): the two lists side by side, the converted amount under its original. */
+.pdf-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 1000px) { .pdf-pair { grid-template-columns: minmax(0, 1fr); } }
+.dq-amt .pdf-conv { display: block; font-weight: 500; }
+.pdf-pass { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.pdf-pass .input { width: 220px; }
