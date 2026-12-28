@@ -7,7 +7,7 @@ import { PageHeader, Sheet } from '../ui/Sheet';
 import { potsByMonth, balancesNow, type PotMonth } from '../domain/ledger';
 import { newId, saveTransaction } from '../db/repo';
 import type { Debt, Pot } from '../domain/schemas';
-import { formatMoney, parseAmountInput } from '../lib/money';
+import { formatMoney, parseAmountInput, priv } from '../lib/money';
 import { todayISO } from '../lib/dates';
 import { PayDebtForm } from './PayDebt';
 import { InfoTip } from '../design/components/InfoTip';
@@ -42,7 +42,7 @@ export default function Pots() {
   const shown = months.filter((m) => m.month <= thisMonth);
   const data = shown.map((m) => ({ month: M[Number(m.month.slice(5, 7)) - 1], Hers: m.held.hers, Mine: m.held.mine, ...(hasShared ? { Shared: m.held.shared } : {}), m }));
   const owners = (['hers', 'mine', ...(hasShared ? ['shared'] as const : [])] as const);
-  const fmtShort = (v: number) => `₡${Math.round(v / 100_000)}k`;
+  const fmtShort = (v: number) => priv(`₡${Math.round(v / 100_000)}k`);
 
   if (!l.pots.length) {
     return (<><PageHeader title="Funds" /><Glass><p className="muted" style={{ margin: 0 }}>No funds yet. Create one from Accounts (+ Fund) to split an account into Her money / My money.</p></Glass></>);
@@ -237,7 +237,7 @@ function AssociationCard({ year }: { year: number }) {
           <BarChart data={data} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke={grid} />
             <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 11 }} />
-            <YAxis tickFormatter={(v: number) => `₡${Math.round(v / 100_000)}k`} tickLine={false} axisLine={false} width={52} tick={{ fill: axis, fontSize: 11 }} />
+            <YAxis tickFormatter={(v: number) => priv(`₡${Math.round(v / 100_000)}k`)} tickLine={false} axisLine={false} width={52} tick={{ fill: axis, fontSize: 11 }} />
             <Tooltip formatter={(v: number) => formatMoney(v, 'CRC')} contentStyle={{ background: 'var(--solid-surface)', border: '1px solid var(--glass-border)', borderRadius: 12 }} cursor={{ fill: 'var(--accent-soft)' }} />
             {accs.map((a, k) => <Bar key={a.id} dataKey={a.id} name={a.name} stackId="a" fill={colors[k % 2]} radius={k === accs.length - 1 ? [4, 4, 0, 0] : undefined} />)}
           </BarChart>

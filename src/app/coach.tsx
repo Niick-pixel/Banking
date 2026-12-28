@@ -3,6 +3,8 @@
  * dismissed/snoozed/voted, sends the few pushes it's allowed, and performs one-tap actions.
  * Nothing changes your data unless you tap an action.
  */
+import { isPrivate } from '../lib/money';
+import { priv } from '../lib/money';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { newId, saveSelfLoan, saveSnapshot, saveTransaction } from '../db/repo';
 import { runCoach, type CoachRun } from '../coach/engine';
@@ -89,6 +91,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
       else if (e.data?.type === 'error') { console.error('Coach worker:', e.data.message); setWorkerFailed(true); }
     };
     w.onerror = (e) => { console.error('Coach worker failed to start', e.message); setWorkerFailed(true); };
+    if (isPrivate()) w.postMessage({ type: 'privacy', on: true });
     setWorker(w);
     return () => w.terminate();
   }, []);
@@ -184,7 +187,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
     void (async () => {
       if (!(await notificationsAllowed())) return;
       const w = weeklyCheckIn(run.ctx, run.dispatch.inbox);
-      const fmt = (n: number) => `₡${Math.round(n / 100).toLocaleString('en-US')}`;
+      const fmt = (n: number) => priv(`₡${Math.round(n / 100).toLocaleString('en-US')}`);
       await send('Weekly check-in', `${w.line} Spent ${fmt(w.spent)} this week.${w.safeWeek !== null ? ` Safe for next week: ~${fmt(w.safeWeek)}.` : ''}${w.top[0] ? ` Top: ${w.top[0].title}` : ''}`);
       await patchState({ pushLog: { ...stateRef.current.pushLog, [key]: now.toISOString() } });
     })();

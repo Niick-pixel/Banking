@@ -21,12 +21,13 @@ import type { Transaction } from '../domain/schemas';
 import { buildWorkbook } from '../export/xlsx';
 import { transactionsCsv } from '../export/csv';
 import { saveFile, XLSX_MIME } from '../export/download';
-import { formatMoney } from '../lib/money';
+import { formatMoney, priv } from '../lib/money';
 import { todayISO } from '../lib/dates';
 import { GlassBtn } from '../design/liquid';
 
 const crc = (n: number) => formatMoney(Math.round(n), 'CRC', { decimals: 0 });
-const short = (n: number) => { const c = Math.abs(n) / 100; return `${n < 0 ? '−' : ''}₡${c >= 1e6 ? `${(c / 1e6).toFixed(1)}M` : `${Math.round(c / 1000)}k`}`; };
+const shortRaw = (n: number) => { const c = Math.abs(n) / 100; return `${n < 0 ? '−' : ''}₡${c >= 1e6 ? `${(c / 1e6).toFixed(1)}M` : `${Math.round(c / 1000)}k`}`; };
+const short = (v: number) => priv(shortRaw(v));
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_FULL = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];

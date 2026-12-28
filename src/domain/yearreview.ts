@@ -11,6 +11,7 @@
  * starts at the first month, the current year stops at this month. Comparisons with the year before use the
  * same months, and only when that year has data for all of them. Amounts are colones in céntimos.
  */
+import { priv } from '../lib/money';
 import { emptyFlow, type MonthFlow } from './ledger';
 import { balanceSheet, type BalanceSheet, type NetWorthInput } from './networth';
 import { monthsBetween, shiftMk, type Entry, type MonthRange } from './reportQuery';
@@ -77,7 +78,7 @@ export interface YearReview {
 const MS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthWord = (mk: string) => MS[Number(mk.slice(5)) - 1]!;
 const monthYear = (mk: string) => `${monthWord(mk)} ${mk.slice(0, 4)}`;
-const money = (n: number) => `₡${Math.round(Math.abs(n) / 100).toLocaleString('en-US')}`;
+const money = (n: number) => priv(`₡${Math.round(Math.abs(n) / 100).toLocaleString('en-US')}`);
 const dayMonth = (d: string) => `${Number(d.slice(8, 10))} ${monthWord(d.slice(0, 7))}`;
 const hasActivity = (f?: MonthFlow) => !!f && (f.income !== 0 || f.expenses !== 0);
 const median = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); const i = s.length >> 1; return s.length % 2 ? s[i]! : (s[i - 1]! + s[i]!) / 2; };

@@ -2,6 +2,7 @@
  * Weak spots: where you overspend, found by plain rules (no AI). See docs/WEAK_SPOTS.md.
  * Pure: transactions + categories + budgets in, ranked areas with their reasons out.
  */
+import { priv } from '../lib/money';
 import type { Budget, Category, Transaction } from './schemas';
 import { AREAS, AREA_BY_ID, NATURE_WEIGHT, type Area, type Nature } from './spendAreas';
 import { budgetFor } from './tracker';
@@ -199,7 +200,7 @@ export function weakSpots(input: {
     const share = recentTotal ? recent / recentTotal : 0;
 
     const reasons: Reason[] = [];
-    const fmt = (n: number) => `₡${Math.round(n / 100).toLocaleString('en-US')}`;
+    const fmt = (n: number) => priv(`₡${Math.round(n / 100).toLocaleString('en-US')}`);
     if (excess >= minExcess && excess >= target * 0.15) reasons.push({ rule: 'excess', points: 3, text: target < 100_000 ? `${fmt(recent)}/month lately, where you used to spend nothing` : `${fmt(recent)}/month lately vs ${targetFrom === 'budget' ? 'a budget of' : 'your usual'} ${fmt(target)}: ${fmt(excess)} over each month` });
     if (growth >= 0.25 && recent - normal >= minExcess / 2) reasons.push({ rule: 'growth', points: 2, text: normal < 100_000 ? `New: almost nothing here three months ago, now ${fmt(recent)}/month` : `Up ${Math.round(growth * 100)}% from ${fmt(normal)}/month three months ago` });
     if (monthsOver >= Math.ceil(N * 2 / 3) && target > 0) reasons.push({ rule: 'consistent', points: 2, text: `Over ${targetFrom === 'budget' ? 'budget' : 'your usual'} in ${monthsOver} of the last ${N} months` });

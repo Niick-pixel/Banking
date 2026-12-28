@@ -1,3 +1,5 @@
+import { usePrivacy } from '../app/Privacy';
+import { setPrivate } from '../lib/money';
 import { Fragment, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { openThemeStudio } from '../app/ThemeStudio';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -115,6 +117,7 @@ function NumberField({ value, onSave, label, min, max, step = 1, suffix }: { val
 
 // ── Appearance ────────────────────────────────────────────────────────────
 function AppearancePanel() {
+  const privacy = usePrivacy();
   const { appearance: a, set, resolved } = useTheme();
   const card = (p: (typeof PALETTES)[number]) => {
     const selected = a.palette === p.id;
@@ -161,6 +164,9 @@ function AppearancePanel() {
       <Section title="Glass & motion">
         <Row label="Transparency" hint="Crisp: still background and panels, the sharpest text on Windows (ClearType). Frosted: blurred moving glass, softer text. Solid: fully opaque panels.">
           <Segmented<Appearance['transparency']> label="Transparency" value={a.transparency} onChange={(transparency) => set({ transparency })} options={[{ value: 'auto', label: 'Crisp' }, { value: 'frosted', label: 'Frosted' }, { value: 'reduced', label: 'Solid' }]} />
+        </Row>
+        <Row label="Privacy mode" hint="Hides every amount as ₡•••••, for using the app in public or showing it to someone. Also the eye next to the bell, or Ctrl+Shift+H. This device only.">
+          <GlassSwitch label="Hide amounts" checked={privacy} onChange={(on) => setPrivate(on)} />
         </Row>
         <Row label="Keyboard hints" hint="Small keycaps next to buttons and chips (N, Enter, 1–9, Ctrl K). The shortcuts work either way.">
           <GlassSwitch label="Show keyboard hints" checked={a.keyHints} onChange={(keyHints) => set({ keyHints })} />

@@ -71,7 +71,7 @@ describe('household', () => {
     const f = planPaste(p, { accounts, categories: cats, transactions: txs, today: '2026-12-20' });
     expect(f).toMatchObject({ accountId: 'visa', cardLast4: '2222', holder: 'hers' });
     const plan = planAlert({ id: 'a1', at: '2026-12-20T10:00', kind: 'COMPRA', brand: 'VISA', last4: '2222', amount: crc(12_345), currency: 'CRC', merchant: 'SUPER LA ESQUINA' } as never, accounts, txs, cats);
-    expect(plan.account?.id).toBe('visa');
+    expect('account' in plan ? plan.account?.id : undefined).toBe('visa');
     const draft = (plan as { draft?: { cardLast4?: string } }).draft ?? (plan as { tx?: { cardLast4?: string } }).tx;
     expect(draft?.cardLast4).toBe('2222');
   });

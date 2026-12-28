@@ -2,6 +2,7 @@
  * Monthly and yearly review (v0.40): the deterministic pieces — which things went well this month,
  * and how a year's months rank. No AI: every line is a comparison you can check in the reports.
  */
+import { priv } from '../lib/money';
 import type { MonthFlow } from './ledger';
 import type { BudgetRow } from './statements';
 
@@ -16,7 +17,7 @@ export interface WinInput {
   netWorthChange?: number;      // cents, end of month vs end of the month before
 }
 
-const crcShort = (n: number) => `₡${Math.round(n / 100).toLocaleString('en-US')}`;
+const crcShort = (n: number) => priv(`₡${Math.round(n / 100).toLocaleString('en-US')}`);
 
 /** Things that went well, in a fixed order. Empty when nothing qualifies — the page says so honestly. */
 export function monthWins(i: WinInput): Win[] {

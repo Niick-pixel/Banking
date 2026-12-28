@@ -2,7 +2,7 @@ import { LiquidRow } from '../LiquidRow';
 import { animate, AnimatePresence, useMotionValue, useReducedMotion, motion } from 'motion/react';
 import { SPRING } from '../motion';
 import { useEffect, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
-import { formatMoney, type Currency, type FormatOptions, type Minor } from '../../lib/money';
+import { formatMoney, priv, type Currency, type FormatOptions, type Minor } from '../../lib/money';
 
 export function Aurora() {
   return <div className="aurora" aria-hidden="true"><span /><span /><span /><span /><span /></div>;
@@ -95,7 +95,7 @@ export function shortMoney(minor: number, currency: Currency = 'CRC'): string {
   const v = Math.abs(minor) / 100;
   const sym = currency === 'USD' ? '$' : '₡';
   const body = v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(v >= 1e5 ? 0 : 1)}k` : v.toFixed(0);
-  return `${minor < 0 ? '−' : ''}${sym}${body}`;
+  return priv(`${minor < 0 ? '−' : ''}${sym}${body}`);
 }
 
 /** Opens and closes its children with a height spring (months in Activity, details rows). */

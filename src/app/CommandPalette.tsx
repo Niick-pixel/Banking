@@ -1,3 +1,5 @@
+import { togglePrivacy } from './Privacy';
+import { isPrivate } from '../lib/money';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sheet } from '../ui/Sheet';
@@ -37,6 +39,7 @@ export function CommandPalette({ pages }: { pages: { to: string; label: string; 
       { id: 'statement', label: 'Enter statement balances', keywords: 'reconcile net worth bank', run: close(() => nav('/net-worth')) },
       { id: 'save', label: 'Save to data folder now', keywords: 'sync onedrive', run: close(() => void getEngine()?.syncNow()) },
       { id: 'theme', label: `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`, keywords: 'theme appearance', run: close(() => setTheme(theme === 'dark' ? 'light' : 'dark')) },
+      { id: 'privacy', label: isPrivate() ? 'Show amounts (privacy mode off)' : 'Hide amounts (privacy mode)', keywords: 'privacy hide amounts private blur secret ocultar montos', run: close(togglePrivacy) },
       { id: 'theme-studio', label: 'Open the Theme studio', keywords: 'theme studio accent colour color font type look appearance wallpaper', run: close(openThemeStudio) },
       ...(lockEnabled() ? [{ id: 'lock', label: 'Lock Northstar Economy now', keywords: 'pin security', run: close(lockNow) }] : []),
     ];

@@ -15,6 +15,7 @@ import './design/lg/glass-cards.css'; // the kit's card glass (.lg-card, .lg-ins
 import './design/lg/adapter.css'; // last: where the kit's glass replaces the app's old glass
 import { ThemeProvider } from './app/theme';
 import Shell from './app/Shell';
+import { PrivacyKey } from './app/Privacy';
 import { WindowFrame } from './app/WindowFrame';
 import { QuickAddProvider } from './app/QuickAdd';
 import Dashboard from './routes/Dashboard';
@@ -81,7 +82,7 @@ const page = (C: LazyExoticComponent<ComponentType>) => <C />;
 
 const router = createBrowserRouter([
   {
-    element: <CoachProvider><QuickAddProvider><Shell /></QuickAddProvider></CoachProvider>,
+    element: <PrivacyKey><CoachProvider><QuickAddProvider><Shell /></QuickAddProvider></CoachProvider></PrivacyKey>,
     children: [
       { path: '/', element: <Dashboard /> },
       { path: '/reports', element: page(ReportsSummary) },

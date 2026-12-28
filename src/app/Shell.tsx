@@ -27,6 +27,7 @@ import { ALL_PAGES, SECTIONS, SETTINGS_PATHS, canonicalPath, sectionFor } from '
 import { GuidedTour } from './Tour';
 import { NotificationBell } from './Notifications';
 import { FxCalc } from './FxCalc';
+import { PrivacyButton } from './Privacy';
 import { readPersisted, writePersisted, usePersisted } from './persist';
 import { GlassBackdrop, GlassBtn, GlassPill, useBackdrop } from '../design/liquid';
 import { GLASS, useGlass, useGlassLight } from '../design/lg/useGlass';
@@ -170,7 +171,7 @@ export default function Shell() {
     <div className="topbar-tools">
       <div ref={toolsRef} className="lg-capsule">
         <Link to="/coach" className="btn ask-coach"><Sparkles size={15} aria-hidden /> Ask Coach</Link>
-        <FxCalc /><NotificationBell />
+        <PrivacyButton /><FxCalc /><NotificationBell />
         {center && (
           <Link to="/calendar" className="status-line" title={syncText}>
             <i className="status-dot" style={{ background: syncDot }} aria-hidden />

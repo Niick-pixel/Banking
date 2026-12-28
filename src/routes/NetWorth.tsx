@@ -8,7 +8,7 @@ import { EmbedHead, Sheet } from '../ui/Sheet';
 import { emergencyFund, netWorthSeries } from '../domain/networth';
 import { computeTracker, finishedMonthsAverage } from '../domain/tracker';
 import { saveSnapshot } from '../db/repo';
-import { formatMoney, parseAmountInput } from '../lib/money';
+import { formatMoney, parseAmountInput, priv } from '../lib/money';
 import { formatDateCR, lastDayOfMonth, todayISO } from '../lib/dates';
 import { usePersisted } from '../app/persist';
 import { GlassBtn } from '../design/liquid';
@@ -87,7 +87,7 @@ export default function NetWorth({ embedded }: { embedded?: boolean } = {}) {
                   <LineChart data={series.map((s) => ({ month: mLabel(s.month), value: s.netWorth }))} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke={grid} />
                     <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: axis, fontSize: 12 }} />
-                    <YAxis tickFormatter={(v: number) => `₡${(v / 100_000_000).toFixed(1)}M`} tickLine={false} axisLine={false} width={56} tick={{ fill: axis, fontSize: 12 }} />
+                    <YAxis tickFormatter={(v: number) => priv(`₡${(v / 100_000_000).toFixed(1)}M`)} tickLine={false} axisLine={false} width={56} tick={{ fill: axis, fontSize: 12 }} />
                     <ReferenceLine y={0} stroke={axis} />
                     <Tooltip formatter={(v: number) => formatMoney(v, 'CRC')} contentStyle={{ background: 'var(--solid-surface)', border: '1px solid var(--glass-border)', borderRadius: 12 }} />
                     <Line isAnimationActive={false} type="monotone" dataKey="value" name="Net worth" stroke={line} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: 'var(--solid-surface)' }} />

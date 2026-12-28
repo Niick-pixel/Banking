@@ -3,6 +3,7 @@
  * against a published threshold, with the next step for each. The total is 0–100. Pure: give it the
  * Coach's context, get the pillars back.
  */
+import { priv } from '../lib/money';
 import { lendingStatus } from '../domain/lending';
 import type { Ctx } from './context';
 import { aomOf, liquidNow, monthlyEssentials } from './rules/r24-planning';
@@ -17,7 +18,7 @@ const clamp10 = (x: number) => Math.max(0, Math.min(10, Math.round(x * 10) / 10)
 /** Linear score: `good` or better → 10, `bad` or worse → 0. Works either direction. */
 export const scale = (v: number, bad: number, good: number) => clamp10(((v - bad) / (good - bad)) * 10);
 const pc = (x: number) => `${Math.round(x * 100)}%`;
-const crc = (n: number) => `₡${Math.round(n / 100).toLocaleString('en-US')}`;
+const crc = (n: number) => priv(`₡${Math.round(n / 100).toLocaleString('en-US')}`);
 export const quarterOf = (iso: string) => `${iso.slice(0, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}`;
 
 export function checkup(ctx: Ctx): CheckupResult {

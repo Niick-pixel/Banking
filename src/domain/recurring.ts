@@ -3,6 +3,7 @@
  * suggestions, and one unified list of calendar events (recurring, Tasa Cero
  * cuotas, debt payments, card due dates, self-loan plans).
  */
+import { priv } from '../lib/money';
 import type { Account, Category, Debt, InstallmentPlan, RecurringRule, SelfLoan, Transaction } from './schemas';
 import { TransactionSchema } from './schemas';
 import { cuotaDate, schedule as cuotaSchedule } from './installments';
@@ -175,7 +176,7 @@ export function suggestRecurring(txs: Transaction[], categories: Category[], acc
     const identical = !isSalary && vals.every((v) => v === vals[0]);
     out.push({
       key: `cat-${catId}`, name: c.name,
-      reason: isSalary ? `Arrives every month (₡${Math.round(Math.min(...vals) / 100).toLocaleString('en')}–₡${Math.round(Math.max(...vals) / 100).toLocaleString('en')}), so it asks you to confirm the real amount.` : `${vals.length} of the last 4 months, about ₡${Math.round(med / 100).toLocaleString('en')} each${identical ? ', always the same amount' : ''}.`,
+      reason: priv(isSalary ? `Arrives every month (₡${Math.round(Math.min(...vals) / 100).toLocaleString('en')}–₡${Math.round(Math.max(...vals) / 100).toLocaleString('en')}), so it asks you to confirm the real amount.` : `${vals.length} of the last 4 months, about ₡${Math.round(med / 100).toLocaleString('en')} each${identical ? ', always the same amount' : ''}.`),
       rule: { ...base, startDate: startFor(catId), name: c.name, mode: identical ? 'auto_post' : 'remind', schedule: { type: 'monthly', day }, template: e.kind === 'income' ? { kind: 'income', to: { accountId: spending.id }, amount: med, categoryId: catId, description: c.name } : { kind: 'expense', from: { accountId: spending.id }, amount: med, categoryId: catId, description: c.name } },
     });
   }
