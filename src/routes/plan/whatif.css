@@ -1,0 +1,60 @@
+/* Plan → What if and Wealth → Dollars (v0.63). Content only: plain cards (card glass), rows inside them. */
+.wi-scroll { padding-inline: 10px; margin-inline: -10px; }
+.wi-page { display: grid; gap: 12px; padding-bottom: 16px; }
+.wi-page .rep-card { display: grid; gap: 10px; align-content: start; }
+.wi-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 12px; align-items: stretch; }
+@media (max-width: 1000px) { .wi-main { grid-template-columns: minmax(0, 1fr); } }
+.wi-chart-card { grid-template-rows: auto minmax(320px, 1fr) auto; }
+.wi-chart { min-height: 320px; height: 100%; }
+.wi-summary { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13.5px; line-height: 1.4; }
+.wi-summary li { padding: 6px 10px; border-radius: 10px; background: rgb(var(--accent) / .05); }
+.wi-summary li:first-child { font-weight: 650; }
+.wi-controls { gap: 12px !important; }
+.wi-group { border: 0; padding: 0 0 10px; margin: 0; display: grid; gap: 6px; border-bottom: 1px solid var(--glass-hairline); min-width: 0; }
+.wi-group legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 650; display: inline-flex; align-items: center; gap: 4px; }
+.wi-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; }
+.wi-line.three { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); }
+.wi-line > select:only-child, .wi-line > .wi-pct:only-child { grid-column: 1 / -1; }
+.wi-pct { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.wi-pct .input { min-width: 0; width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.wi-pct .small { white-space: nowrap; }
+.wi-check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
+.wi-slider { width: 100%; accent-color: rgb(var(--accent)); min-height: 28px; }
+.wi-cut { font-variant-numeric: tabular-nums; }
+.wi-line:has(.wi-slider) { grid-template-columns: minmax(0, 1fr) 44px; }
+.wi-presets { display: grid; gap: 8px; }
+.wi-presets .wi-line { grid-template-columns: minmax(0, 1fr) auto; }
+.wi-preset-list { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.wi-preset-list li { display: inline-flex; align-items: center; gap: 2px; }
+.wi-rows { display: grid; gap: 1px; overflow-x: auto; }
+.wi-row { display: grid; grid-template-columns: minmax(130px, 1.3fr) repeat(5, minmax(90px, 1fr)) minmax(120px, 1.1fr); gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; font-size: 13.5px; }
+.wi-row:not(.wi-headrow):hover { background: rgb(var(--accent) / .05); }
+.wi-headrow { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-faint); font-weight: 650; border-bottom: 1px solid var(--glass-hairline); border-radius: 0; }
+.wi-row .r { text-align: right; }
+.wi-row.neg b { color: var(--expense); }
+.wi-row.out { box-shadow: inset 3px 0 0 var(--expense); }
+@media (max-width: 760px) {
+  .wi-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .wi-row > :nth-child(n+2):nth-child(-n+6) { display: none; }
+}
+.wi-how summary { cursor: pointer; }
+.wi-how ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+
+/* ── Dollars ── */
+.dl-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 1000px) { .dl-two { grid-template-columns: minmax(0, 1fr); } }
+.dl-rows { display: grid; gap: 1px; }
+.dl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 6px 4px; font-size: 13.5px; }
+.dl-row > span:first-child { display: grid; gap: 1px; min-width: 0; }
+.dl-row > span:first-child > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-row .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dl-row.total { border-top: 1px solid var(--glass-hairline); font-weight: 650; padding-top: 8px; }
+.dl-words { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; line-height: 1.45; }
+.dl-words li { padding: 8px 12px; border-radius: 10px; background: rgb(var(--accent) / .05); }
+.dl-words li.tone-warn { background: rgb(var(--amber) / .12); }
+.dl-top { align-items: stretch; }
+.dl-rate { grid-template-rows: auto minmax(200px, 1fr) auto; }
+.dl-chart { min-height: 200px; height: 100%; }
+.dl-flow { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; font-size: 13.5px; }
+.dl-flow dt { color: var(--text-muted); } .dl-flow dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.dl-flow .total { font-weight: 650; border-top: 1px solid var(--glass-hairline); padding-top: 4px; }

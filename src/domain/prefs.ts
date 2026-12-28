@@ -10,6 +10,7 @@ import type { SavedFilter } from './finder';
 import type { YearlyCostsPref } from './yearlycosts';
 import { HOUSEHOLD_DEFAULT, type HouseholdPref } from './household';
 import type { StepId } from './payday';
+import type { WhatIfPreset } from './whatif';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -77,6 +78,8 @@ export const PREF_DEFAULTS = {
   paydayRoutine: { enabled: true, ticks: {} as Record<string, StepId[]> },
   /** A gentle reminder in the bell when no backup file was downloaded in 30 days. */
   backupReminder: true,
+  /** Plan → What if: saved scenarios. */
+  whatIfPresets: [] as WhatIfPreset[],
 };
 
 export interface ReviewProgress { step: number; doneAt?: number; commitment?: string }
