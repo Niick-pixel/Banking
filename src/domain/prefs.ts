@@ -12,6 +12,8 @@ import { HOUSEHOLD_DEFAULT, type HouseholdPref } from './household';
 import type { StepId } from './payday';
 import type { SubscriptionsPref } from './subscriptions';
 import type { WhatIfPreset } from './whatif';
+import { PENSION_DEFAULT, type PensionPref } from './pension';
+import { WARRANTIES_DEFAULT, type WarrantiesPref } from './warranties';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -83,6 +85,10 @@ export const PREF_DEFAULTS = {
   backupReminder: true,
   /** Plan → What if: saved scenarios. */
   whatIfPresets: [] as WhatIfPreset[],
+  /** Wealth → Pension & FCL: salary, employer start, statement balances and the assumptions. */
+  pension: PENSION_DEFAULT as PensionPref,
+  /** Wealth → Warranties: things bought with a warranty (their receipt photos stay on the device). */
+  warranties: WARRANTIES_DEFAULT as WarrantiesPref,
 };
 
 export interface ReviewProgress { step: number; doneAt?: number; commitment?: string }

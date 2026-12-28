@@ -142,6 +142,8 @@ const router = createBrowserRouter([
       { path: '/plan/yearly', element: page(lz(() => import('./routes/plan/YearlyCosts'))) },
       { path: '/plan/household', element: page(lz(() => import('./routes/plan/Household'))) },
       { path: '/plan/what-if', element: page(lz(() => import('./routes/plan/WhatIf'))) }, { path: '/wealth/dollars', element: page(lz(() => import('./routes/Dollars'))) },
+      { path: '/wealth/pension', element: page(lz(() => import('./routes/wealth/Pension'))) },
+      { path: '/wealth/warranties', element: page(lz(() => import('./routes/wealth/Warranties'))) },
       { path: '/household', element: <Navigate to="/plan/household" replace /> },
       { path: '/calculators', element: page(Calculators) },
       { path: '*', element: <Navigate to="/" replace /> },

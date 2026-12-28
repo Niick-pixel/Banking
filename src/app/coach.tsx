@@ -62,6 +62,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
   const [payroll] = usePref('payroll');
   const [targets] = usePref('targets');
   const [challenges, setChallenges] = usePref('challenges');
+  const [pension] = usePref('pension');
   const today = todayISO();
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -69,7 +70,7 @@ export function CoachProvider({ children }: { children: ReactNode }) {
 
   // Everything the rules read, as one value that changes only when an answer could change
   // (writing to the journal, which every new alert does, doesn't count).
-  const prefValues: CoachPrefValues = { coach: rawPrefs, budgetWarnPct: warnPct, coachState: state, savingsRateTarget: rateTarget, efTargetMonths: efTarget, payroll, targets, challenges };
+  const prefValues: CoachPrefValues = { coach: rawPrefs, budgetWarnPct: warnPct, coachState: state, savingsRateTarget: rateTarget, efTargetMonths: efTarget, payroll, targets, challenges, pension };
   const prefsKey = coachPrefsKey(prefValues);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stablePrefs = useMemo(() => prefValues, [prefsKey]);
