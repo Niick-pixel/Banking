@@ -24,6 +24,8 @@ import { GlassBtn, glassArrive } from '../design/liquid';
 import { usePaydayRoutine } from './PaydayRoutine';
 import { downloadBackup, useBackupDue, useLastBackup } from './backupReminder';
 import { backupAgeText } from '../domain/backupReminder';
+import { usePref } from './prefs';
+import { endText, endingSoon } from '../domain/warranties';
 
 type Level = 'critical' | 'warning' | 'info';
 interface Note {
@@ -47,8 +49,11 @@ export function useNotifications(): Note[] {
   const payday = usePaydayRoutine();
   const backupDue = useBackupDue();
   const lastBackup = useLastBackup();
+  const [warranties] = usePref('warranties');
   return useMemo(() => {
     const out: Note[] = [];
+    // Warranties that end in the next 30 days (Wealth → Warranties).
+    for (const w of endingSoon(warranties.items, today)) out.push({ id: `warranty:${w.id}:${w.status.end}`, level: 'info', icon: 'info', title: `${w.item}: warranty ${endText(w.status)}`, body: `Last day ${formatDateCR(w.status.end)}${w.shop ? `, bought at ${w.shop}` : ''}. Anything not working right? Take it back with the receipt before then.`, primary: { label: 'See warranties', to: '/wealth/warranties' } });
     // Payday routine: one note while steps are left (the checklist itself is on Balance check-in and in Today).
     if (payday && payday.done < payday.steps.length) {
       const left = payday.steps.filter((s) => !s.done);
@@ -82,7 +87,7 @@ export function useNotifications(): Note[] {
     for (const h of health) if (h.level !== 'info' && h.id !== 'fund-moves') out.push({ id: `health:${h.id}:${h.title}`, level: h.level === 'error' ? 'critical' : 'warning', icon: 'info', title: h.title, body: h.detail, primary: { label: 'Open', to: h.to } });
     const rank = { critical: 0, warning: 1, info: 2 };
     return out.sort((a, b) => rank[a.level] - rank[b.level]);
-  }, [coach, pending, week, l.accounts, l.snapshots, moves, health, today, payday, backupDue, lastBackup]);
+  }, [coach, pending, week, l.accounts, l.snapshots, moves, health, today, payday, backupDue, lastBackup, warranties]);
 }
 
 const ICONS = { alert: AlertTriangle, bill: CalendarClock, bank: Landmark, savings: PiggyBank, info: Info };

@@ -9,6 +9,7 @@ import { RULES } from './rules';
 import { PLAIN } from './plain';
 import { areaOf } from './areas';
 import type { CoachInput } from './types';
+import { PENSION_DEFAULT } from '../domain/pension';
 import type { Account, Budget, RecurringRule } from '../domain/schemas';
 
 const H = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
@@ -148,5 +149,17 @@ describe('checkup', () => {
     const c1 = checkup(buildContext(rich)).pillars.find((p) => p.id === 'cushion')!;
     expect(c1.score!).toBeGreaterThan(c0.score ?? 0);
     expect(c1.score).toBe(10);
+  });
+});
+
+describe('R58 FCL window', () => {
+  const pension = { ...PENSION_DEFAULT, salary: crcK(1_000_000), startDate: '2022-01-20', fcl: crcK(800_000), statementDate: '2026-11-30', operator: 'Vida Plena' };
+  it('tells you within 60 days of the 5-year anniversary, not before', () => {
+    const r = fired({ ...input(history(H), '2026-12-01'), pension }, 'R58');
+    expect(r).toHaveLength(1);
+    expect(r[0]?.title).toBe('Your FCL can be taken out in 50 days');
+    expect(r[0]?.body).toMatch(/5 years.*Vida Plena/);
+    expect(fired({ ...input(history(H), '2026-10-01'), pension }, 'R58')).toHaveLength(0);
+    expect(fired(input(history(H), '2026-12-01'), 'R58')).toHaveLength(0);
   });
 });

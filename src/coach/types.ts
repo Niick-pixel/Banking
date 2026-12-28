@@ -7,6 +7,7 @@ import type { Target } from '../domain/planning';
 import type { Challenge } from './challenges';
 import type { MonthFlow } from '../domain/ledger';
 import type { Payroll } from '../domain/prefs';
+import type { PensionPref } from '../domain/pension';
 
 export type Severity = 'info' | 'heads_up' | 'warning' | 'critical' | 'win';
 /** R1–R21 from the spec catalog; A-ids are automations (e.g. A1 bank-balance nudge). */
@@ -125,4 +126,6 @@ export interface CoachInput {
   rates?: ExchangeRate[];
   targets?: Record<string, Target>;
   challenges?: Challenge[];
+  /** Wealth → Pension & FCL (for the FCL window reminder). */
+  pension?: PensionPref;
 }

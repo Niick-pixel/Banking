@@ -10,6 +10,8 @@ import type { SavedFilter } from './finder';
 import type { YearlyCostsPref } from './yearlycosts';
 import { HOUSEHOLD_DEFAULT, type HouseholdPref } from './household';
 import type { StepId } from './payday';
+import { PENSION_DEFAULT, type PensionPref } from './pension';
+import { WARRANTIES_DEFAULT, type WarrantiesPref } from './warranties';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -77,6 +79,10 @@ export const PREF_DEFAULTS = {
   paydayRoutine: { enabled: true, ticks: {} as Record<string, StepId[]> },
   /** A gentle reminder in the bell when no backup file was downloaded in 30 days. */
   backupReminder: true,
+  /** Wealth → Pension & FCL: salary, employer start, statement balances and the assumptions. */
+  pension: PENSION_DEFAULT as PensionPref,
+  /** Wealth → Warranties: things bought with a warranty (their receipt photos stay on the device). */
+  warranties: WARRANTIES_DEFAULT as WarrantiesPref,
 };
 
 export interface ReviewProgress { step: number; doneAt?: number; commitment?: string }

@@ -18,8 +18,9 @@ export interface CoachPrefValues {
   payroll: P['payroll'];
   targets: P['targets'];
   challenges: P['challenges'];
+  pension?: P['pension'];
 }
-export const COACH_PREF_KEYS = ['coach', 'budgetWarnPct', 'coachState', 'savingsRateTarget', 'efTargetMonths', 'payroll', 'targets', 'challenges'] as const satisfies readonly (keyof CoachPrefValues)[];
+export const COACH_PREF_KEYS = ['coach', 'budgetWarnPct', 'coachState', 'savingsRateTarget', 'efTargetMonths', 'payroll', 'targets', 'challenges', 'pension'] as const satisfies readonly (keyof CoachPrefValues)[];
 
 /** The Coach state its rules read: everything but the journal (writing to the journal must not re-run them). */
 export function ruleStateOf(state: CoachState): CoachState {
@@ -29,7 +30,7 @@ export function ruleStateOf(state: CoachState): CoachState {
 
 /** A fingerprint of everything in the preferences that changes the Coach's answer. */
 export function coachPrefsKey(p: CoachPrefValues): string {
-  return JSON.stringify([p.coach, p.budgetWarnPct, ruleStateOf(p.coachState), p.savingsRateTarget, p.efTargetMonths, p.payroll, p.targets, p.challenges]);
+  return JSON.stringify([p.coach, p.budgetWarnPct, ruleStateOf(p.coachState), p.savingsRateTarget, p.efTargetMonths, p.payroll, p.targets, p.challenges, p.pension]);
 }
 
 export function coachInputOf(l: Pick<Ledger, 'transactions' | 'categories' | 'accounts' | 'pots' | 'budgets' | 'debts' | 'recurring' | 'selfLoans' | 'goals' | 'snapshots' | 'flows' | 'installments' | 'lendings' | 'products' | 'rates'>, p: CoachPrefValues, today: string, hour: number): CoachInput {
@@ -39,7 +40,7 @@ export function coachInputOf(l: Pick<Ledger, 'transactions' | 'categories' | 'ac
     today, hour, transactions: l.transactions, categories: l.categories, accounts: l.accounts, pots: l.pots,
     budgets: l.budgets, debts: l.debts, recurring: l.recurring, selfLoans: l.selfLoans, goals: l.goals, snapshots: l.snapshots, flows: l.flows,
     prefs, state: ruleStateOf(p.coachState), savingsRateTarget: p.savingsRateTarget, efTargetMonths: p.efTargetMonths, payroll: p.payroll,
-    installments: l.installments, lendings: l.lendings, products: l.products, rates: l.rates, targets: p.targets, challenges: p.challenges,
+    installments: l.installments, lendings: l.lendings, products: l.products, rates: l.rates, targets: p.targets, challenges: p.challenges, pension: p.pension,
   };
 }
 
