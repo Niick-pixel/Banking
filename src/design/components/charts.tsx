@@ -2,13 +2,13 @@ import { usePersisted } from '../../app/persist';
 import { useReducedMotion } from 'motion/react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCssVar } from '../../app/theme';
-import { formatMoney, type Minor } from '../../lib/money';
+import { formatMoney, type Minor, priv } from '../../lib/money';
 import { Segmented } from '.';
 
 export const fmt = (v: number) => formatMoney(v as Minor, 'CRC');
 export const fmtShort = (v: number) => {
   const c = v / 100;
-  return Math.abs(c) >= 1e6 ? `₡${(c / 1e6).toFixed(1)}M` : `₡${Math.round(c / 1000)}k`;
+  return priv(Math.abs(c) >= 1e6 ? `₡${(c / 1e6).toFixed(1)}M` : `₡${Math.round(c / 1000)}k`);
 };
 
 export function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: string }) {

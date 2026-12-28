@@ -26,7 +26,9 @@ export type Action =
   | { type: 'note'; text: string }
   | { type: 'unneeded' }
   | { type: 'split'; lines: { categoryId: string; pct: number }[] }
-  | { type: 'reviewed' };
+  | { type: 'reviewed' }
+  /** Household (v0.63): who it was for. */
+  | { type: 'who'; who: 'mine' | 'hers' | 'shared' };
 
 export interface UserRule {
   id: string;
@@ -47,7 +49,7 @@ export const TRIGGER_LABEL: Record<Trigger['field'], string> = {
   description: 'Description', notes: 'Notes', amount: 'Amount', account: 'Account', kind: 'Type', weekday: 'Weekday', category: 'Category', tag: 'Tag',
 };
 export const ACTION_LABEL: Record<Action['type'], string> = {
-  category: 'Set category', tag: 'Add tag', rename: 'Rename', note: 'Add a note', unneeded: "Flag as didn't need it", split: 'Split by %', reviewed: 'Mark reviewed',
+  category: 'Set category', tag: 'Add tag', rename: 'Rename', note: 'Add a note', unneeded: "Flag as didn't need it", split: 'Split by %', reviewed: 'Mark reviewed', who: 'Set who (Household)',
 };
 export const TEXT_OP_LABEL: Record<TextOp, string> = { word: 'has the word', contains: 'contains', starts: 'starts with', ends: 'ends with', is: 'is exactly', regex: 'matches pattern' };
 export const NUM_OP_LABEL: Record<NumOp, string> = { gt: 'more than', lt: 'less than', between: 'between', is: 'exactly' };
@@ -124,6 +126,7 @@ export function applyAction(t: Transaction, a: Action): Transaction {
       return splits.length === 1 ? { ...t, categoryId: splits[0]!.categoryId, splits: undefined } : { ...t, categoryId: undefined, splits };
     }
     case 'reviewed': return t.reviewed === false ? { ...t, reviewed: true } : t;
+    case 'who': return t.who === a.who ? t : { ...t, who: a.who };
   }
 }
 
@@ -191,6 +194,7 @@ export function describeRule(r: UserRule, names: { account: (id: string) => stri
       case 'unneeded': return "didn't need it";
       case 'split': return `split ${a.lines.map((l) => `${l.pct}% ${names.category(l.categoryId)}`).join(' / ')}`;
       case 'reviewed': return 'mark reviewed';
+      case 'who': return `who → ${a.who === 'mine' ? 'you' : a.who === 'hers' ? 'partner' : 'shared'}`;
     }
   }).join(', ');
   return `When ${tr || '…'}: ${ac || '…'}${r.stop ? ' (then stop)' : ''}`;

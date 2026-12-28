@@ -391,3 +391,8 @@ html.frameless .today-panel { top: calc(76px + var(--frame-h)); max-height: calc
   .shell[data-layout="center"] .page-head > .page-actions { grid-column: 2; grid-row: 1; }
 }
 @media (max-width: 1180px) { .shell[data-layout="center"] .page-head-tabs { padding: 4px 10px 10px 4px; margin: 4px -10px -10px -4px; } }
+/* A section with 10+ tabs (Reports) can't share the title's line without running over it: its tabs get their own
+   row under the title, still centred. */
+.shell[data-layout="center"] .page-head:has(.section-tab:nth-of-type(10)) { grid-template-columns: minmax(0, 1fr) auto; }
+.shell[data-layout="center"] .page-head:has(.section-tab:nth-of-type(10)) .page-head-tabs { grid-column: 1 / -1; grid-row: 2; margin-top: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px 10px 10px 4px; margin-bottom: -10px; }
+.shell[data-layout="center"] .page-head:has(.section-tab:nth-of-type(10)) > .page-actions { grid-column: 2; grid-row: 1; }

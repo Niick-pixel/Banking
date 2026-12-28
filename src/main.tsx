@@ -15,6 +15,7 @@ import './design/lg/glass-cards.css'; // the kit's card glass (.lg-card, .lg-ins
 import './design/lg/adapter.css'; // last: where the kit's glass replaces the app's old glass
 import { ThemeProvider } from './app/theme';
 import Shell from './app/Shell';
+import { PrivacyKey } from './app/Privacy';
 import { WindowFrame } from './app/WindowFrame';
 import { QuickAddProvider } from './app/QuickAdd';
 import Dashboard from './routes/Dashboard';
@@ -81,7 +82,7 @@ const page = (C: LazyExoticComponent<ComponentType>) => <C />;
 
 const router = createBrowserRouter([
   {
-    element: <CoachProvider><QuickAddProvider><Shell /></QuickAddProvider></CoachProvider>,
+    element: <PrivacyKey><CoachProvider><QuickAddProvider><Shell /></QuickAddProvider></CoachProvider></PrivacyKey>,
     children: [
       { path: '/', element: <Dashboard /> },
       { path: '/reports', element: page(ReportsSummary) },
@@ -93,6 +94,7 @@ const router = createBrowserRouter([
       { path: '/reports/custom', element: page(MyReports) },
       { path: '/reports/review', element: page(MonthlyReview) },
       { path: '/reports/year', element: page(YearInReview) },
+      { path: '/reports/subscriptions', element: page(lz(() => import('./routes/reports/Subscriptions'))) }, { path: '/reports/prices', element: page(lz(() => import('./routes/reports/PriceBook'))) },
       { path: '/review', element: page(Review) },
       { path: '/repair', element: page(Repair) },
       { path: '/people', element: page(People) },
@@ -138,6 +140,11 @@ const router = createBrowserRouter([
       { path: '/goals', element: page(Goals) },
       { path: '/plan/windfall', element: page(lz(() => import('./routes/plan/Windfall'))) },
       { path: '/plan/yearly', element: page(lz(() => import('./routes/plan/YearlyCosts'))) },
+      { path: '/plan/household', element: page(lz(() => import('./routes/plan/Household'))) },
+      { path: '/plan/what-if', element: page(lz(() => import('./routes/plan/WhatIf'))) }, { path: '/wealth/dollars', element: page(lz(() => import('./routes/Dollars'))) },
+      { path: '/wealth/pension', element: page(lz(() => import('./routes/wealth/Pension'))) },
+      { path: '/wealth/warranties', element: page(lz(() => import('./routes/wealth/Warranties'))) },
+      { path: '/household', element: <Navigate to="/plan/household" replace /> },
       { path: '/calculators', element: page(Calculators) },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

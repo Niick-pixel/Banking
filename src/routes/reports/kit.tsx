@@ -10,13 +10,13 @@ import { GlassBtn } from '../../design/liquid';
 import { PageHeader, Toast } from '../../ui/Sheet';
 import { saveFile } from '../../export/download';
 import { entriesOf, RANGE_LABEL, resolveRange, toCsv, type Labels, type MonthRange, type RangePreset } from '../../domain/reportQuery';
-import { formatMoney } from '../../lib/money';
+import { formatMoney, priv } from '../../lib/money';
 import { todayISO } from '../../lib/dates';
 
 export const crc = (n: number) => formatMoney(Math.round(n), 'CRC', { decimals: 0 });
 export const short = (n: number) => {
   const c = Math.abs(n) / 100;
-  return `${n < 0 ? '−' : ''}₡${c >= 1e6 ? `${(c / 1e6).toFixed(1)}M` : c >= 1000 ? `${Math.round(c / 1000)}k` : Math.round(c)}`;
+  return priv(`${n < 0 ? '−' : ''}₡${c >= 1e6 ? `${(c / 1e6).toFixed(1)}M` : c >= 1000 ? `${Math.round(c / 1000)}k` : Math.round(c)}`);
 };
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

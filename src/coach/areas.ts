@@ -27,7 +27,7 @@ const BY_RULE: Record<string, AreaId> = {
   R16: 'savings', R17: 'data', R18: 'data', R19: 'bills', R20: 'savings', R21: 'wins', R22: 'spending', R23: 'spending',
   R24: 'savings', R25: 'cashflow', R26: 'cashflow', R27: 'savings', R28: 'debts', R29: 'debts', R30: 'debts', R31: 'debts',
   R32: 'spending', R33: 'bills', R34: 'bills', R35: 'data', R36: 'data', R37: 'spending', R38: 'spending', R39: 'spending', R40: 'income',
-  R41: 'savings', R42: 'savings', R43: 'debts', R44: 'debts', R45: 'income', R46: 'spending', R47: 'bills', R48: 'savings', R49: 'income', R50: 'spending',
+  R41: 'savings', R42: 'savings', R43: 'debts', R44: 'debts', R45: 'income', R46: 'spending', R47: 'bills', R48: 'savings', R49: 'income', R50: 'spending', R51: 'debts', R58: 'income',
 };
 export const areaOf = (i: Pick<Insight, 'ruleId' | 'severity'>): AreaId => (i.severity === 'win' ? 'wins' : BY_RULE[i.ruleId] ?? 'spending');
 

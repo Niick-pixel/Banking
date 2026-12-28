@@ -18,6 +18,7 @@
 import { guessCategory } from '../coach/autocat';
 import { addDays } from '../lib/dates';
 import { accountForCard, merchantName } from './bankalerts';
+import { cardFor } from './household';
 import { isSinpeTp, sinpeAccount, transportCategory } from './sinpe';
 import { fold } from './userRules';
 import type { Account, Category, Transaction } from './schemas';
@@ -300,6 +301,9 @@ export interface PasteFill {
   /** A movement that looks like this one, already logged (same amount, a day either side). */
   duplicate?: Transaction;
   alert: ParsedAlert;
+  /** Household: the card used, and who holds it (an extension card is its holder's). */
+  cardLast4?: string;
+  holder?: 'mine' | 'hers' | 'shared';
 }
 
 export interface PasteContext { accounts: Account[]; categories: Category[]; transactions: Transaction[]; today: string }
@@ -351,7 +355,9 @@ export function planPaste(p: ParsedAlert, ctx: PasteContext): PasteFill {
     p.authorization && `Aut. ${p.authorization}`, p.reference && `Ref. ${p.reference}`].filter(Boolean).join(' · ');
   const missing = [...p.missing.filter((m) => m !== 'card'), !account && 'account', formKind !== 'transfer' && !categoryId && 'category'].filter(Boolean) as string[];
   const confidence = Math.round(Math.min(1, p.confidence * 0.85 + (account ? 0.1 : 0) + (categoryId ? 0.05 : 0)) * 100) / 100;
-  return { formKind, amount: p.amount, currency: p.currency, date, description, accountId: account?.id, toAccountId, categoryId, notes, found: p.found, missing, confidence, duplicate, alert: p };
+  const card = p.last4 ? cardFor(live, p.last4, p.currency) : undefined;
+  return { formKind, amount: p.amount, currency: p.currency, date, description, accountId: account?.id, toAccountId, categoryId, notes, found: p.found, missing, confidence, duplicate, alert: p,
+    ...(card && /^\d{4}$/.test(p.last4) ? { cardLast4: p.last4, holder: card.holder } : {}) };
 }
 
 /** "BAC card alert", "SINPE Móvil money in"… for the line under the form. */

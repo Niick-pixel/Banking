@@ -17,13 +17,14 @@ import { InfoTip } from '../design/components/InfoTip';
 import { EmbedHead, Sheet } from '../ui/Sheet';
 import { emergencyFund, netWorthSeries } from '../domain/networth';
 import { cardsSummary } from '../domain/cards';
-import { formatMoney } from '../lib/money';
+import { formatMoney, priv } from '../lib/money';
 import { todayISO } from '../lib/dates';
 import { SnapshotForm, useEssentials } from './NetWorth';
 import { GlassBtn } from '../design/liquid';
 
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const short = (v: number) => { const a = Math.abs(v) / 100; const s = a >= 1_000_000 ? `${(a / 1_000_000).toFixed(1)}M` : a >= 1000 ? `${Math.round(a / 1000)}k` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}₡${s}`; };
+const shortRaw = (v: number) => { const a = Math.abs(v) / 100; const s = a >= 1_000_000 ? `${(a / 1_000_000).toFixed(1)}M` : a >= 1000 ? `${Math.round(a / 1000)}k` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}₡${s}`; };
+const short = (v: number) => priv(shortRaw(v));
 const KIND: Record<string, string> = { checking: 'Everyday', cash: 'Everyday', savings: 'Savings', goal_savings: 'Savings', loan_fund: 'Savings', association_voluntary: 'Association', association_cesantia: 'Association', investment: 'Investments' };
 
 export default function Wealth({ embedded }: { embedded?: boolean } = {}) {

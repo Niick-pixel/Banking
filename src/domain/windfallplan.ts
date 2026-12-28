@@ -8,6 +8,7 @@
  * Everything is in colones (integer céntimos). Pure: the page builds the inputs from the ledger and saves
  * the movements this returns with the usual repo functions.
  */
+import { priv } from '../lib/money';
 import type { Category, Debt, Side, Transaction } from './schemas';
 import { monthlyInterest } from './debts';
 import { asSavings, debtCategory } from './fundmoves';
@@ -112,7 +113,7 @@ export function setLine(lines: WindfallLine[], id: string, value: number, total:
 
 export interface WindfallEffect { text: string; tone: 'good' | 'neutral' | 'warn' }
 
-const fmt = (n: number) => `₡${Math.round(n / 100).toLocaleString('en-US')}`;
+const fmt = (n: number) => priv(`₡${Math.round(n / 100).toLocaleString('en-US')}`);
 const months = (x: number) => (x >= 10 ? x.toFixed(0) : x.toFixed(1));
 
 /** What a line does, in plain words. */

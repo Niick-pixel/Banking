@@ -20,6 +20,25 @@ export interface Money {
 
 const MINOR_PER_MAJOR: Record<Currency, number> = { CRC: 100, USD: 100 };
 const SYMBOL: Record<Currency, string> = { CRC: '₡', USD: '$' };
+
+/**
+ * Privacy mode (v0.63): every amount the app writes shows as ₡•••••, for using it in public or showing it to
+ * someone. A device setting (localStorage), not synced. Typing amounts in forms still shows what you type.
+ */
+const PRIVACY_KEY = 'aufwind.privacy';
+let privacy = (() => { try { return typeof localStorage !== 'undefined' && localStorage.getItem(PRIVACY_KEY) === '1'; } catch { return false; } })();
+const privacyListeners = new Set<() => void>();
+export const PRIVACY_MASK = '•••••';
+export const isPrivate = () => privacy;
+export function setPrivate(on: boolean) {
+  privacy = on;
+  try { localStorage.setItem(PRIVACY_KEY, on ? '1' : '0'); } catch { /* ignore (a worker has no localStorage) */ }
+  if (typeof document !== 'undefined') document.documentElement.classList.toggle('privacy', on);
+  for (const f of privacyListeners) f();
+}
+export const onPrivacy = (f: () => void) => { privacyListeners.add(f); return () => { privacyListeners.delete(f); }; };
+/** Hides the digits of an amount written by hand ("₡1.2M", "-₡45k"), for formatters outside formatMoney. */
+export const priv = (s: string) => (privacy ? s.replace(/[−+-]?\d[\d,.]*\s?[kKmM]?/g, PRIVACY_MASK).replace(new RegExp(`(${PRIVACY_MASK})+`, 'g'), PRIVACY_MASK) : s);
 /** CRC is shown in whole colones, USD with cents. */
 const DISPLAY_DECIMALS: Record<Currency, number> = { CRC: 0, USD: 2 };
 
@@ -130,6 +149,7 @@ export interface FormatOptions {
 
 /** ₡1,234,567 · $1,234.56 · -₡5,000 · (₡5,000) */
 export function formatMoney(amount: Minor | number, currency: Currency, opts: FormatOptions = {}): string {
+  if (privacy) return `${SYMBOL[currency]}${PRIVACY_MASK}`;
   const decimals = opts.decimals ?? DISPLAY_DECIMALS[currency];
   const per = MINOR_PER_MAJOR[currency];
   const negative = amount < 0;

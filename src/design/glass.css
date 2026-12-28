@@ -294,3 +294,7 @@
 /* With motion off the scroll animation is switched off too, so keep the frost on (it only shows while content passes under). */
 :root[data-backdrop="glass"][data-motion="off"] .page-scroll > .page-head::before { opacity: 1; }
 @keyframes lg-head-frost { from { opacity: 0; } to { opacity: 1; } }
+
+/* Privacy mode (v0.63): amounts are masked by formatMoney; chart value axes are hidden too. */
+html.privacy .recharts-yAxis .recharts-cartesian-axis-tick-value { visibility: hidden; }
+.privacy-btn.on { color: rgb(var(--accent)); }

@@ -20,6 +20,7 @@ import { useCalendar, usePendingReminders } from './useRecurring';
 import { addDays, formatDateCR, todayISO } from '../lib/dates';
 import { formatMoney } from '../lib/money';
 import { PaydaySection } from './PaydayRoutine';
+import { pageLabel, secBlurb, secLabel, t, useT } from '../i18n';
 
 export type ShellLayout = 'center' | 'sidebar';
 /** The layout in use, and a way for page headers to say "I show the section tabs" (so the shell doesn't). */
@@ -27,18 +28,19 @@ export const ShellCtx = createContext<{ layout: ShellLayout; claim: () => () => 
 
 /** Tabs for the pages inside the current section. The selection travels as a liquid-glass lens. */
 export function SectionTabs() {
+  useT();
   const loc = useLocation();
   const s = sectionFor(loc.pathname);
   if (!s || s.pages.length < 2) return null;
   const here = canonicalPath(loc.pathname);
   // One floating liquid row (LiquidRow): the selection is a lens that travels, stretches and springs to the tab.
   return (
-    <LiquidRow as="nav" floating className="section-tabs" role="tablist" aria-label={`${s.label} pages`} data-tour="tabs">
+    <LiquidRow as="nav" floating className="section-tabs" role="tablist" aria-label={t('shell.tabsOf', { section: secLabel(s) })} data-tour="tabs">
       {s.pages.map((p) => {
         const active = here === p.to;
         return (
           <Link key={p.to} to={p.to} role="tab" data-lq aria-selected={active} className={`section-tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
-            <span className="lens-label">{p.label}</span>
+            <span className="lens-label">{pageLabel(p)}</span>
           </Link>
         );
       })}
@@ -78,21 +80,22 @@ export function SectionTabsBox({ box }: { box: HTMLElement }) {
 }
 
 /** What a section's number counts, said on hover. */
-export const badgeWhy = (id: string, n: number) => id === 'activity' ? `${n} bill${n === 1 ? '' : 's'} waiting for you to confirm (top of Activity)` : id === 'coach' ? `${n} warning${n === 1 ? '' : 's'} from the Coach` : `${n}`;
+export const badgeWhy = (id: string, n: number) => id === 'activity' ? t.n('shell.badge.bills', n) : id === 'coach' ? t.n('shell.badge.coach', n) : `${n}`;
 
 /** The sections as icons in one capsule; the current one also shows its name. */
 export function IconNav({ currentId, badges, entry }: { currentId?: string; badges: Record<string, number>; entry: (s: (typeof SECTIONS)[number]) => string }) {
+  useT();
   return (
-    <LiquidRow as="nav" floating adaptive className="icon-nav" aria-label="Main" data-tour="sidebar">
+    <LiquidRow as="nav" floating adaptive className="icon-nav" aria-label={t('shell.main')} data-tour="sidebar">
       {SECTIONS.map((s) => {
         const active = currentId === s.id;
         const n = badges[s.id] ?? 0;
         const Icon = s.icon;
         return (
-          <NavLink key={s.id} to={entry(s)} end data-lq title={`${s.label}: ${s.blurb}`} aria-label={n ? `${s.label}, ${badgeWhy(s.id, n)}` : s.label}
+          <NavLink key={s.id} to={entry(s)} end data-lq title={`${secLabel(s)}: ${secBlurb(s)}`} aria-label={n ? `${secLabel(s)}, ${badgeWhy(s.id, n)}` : secLabel(s)}
             className={`icon-nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} data-tour={`nav-${s.id}`}>
             <Icon size={17} strokeWidth={1.9} aria-hidden />
-            {active && <span className="icon-nav-label">{s.label}</span>}
+            {active && <span className="icon-nav-label">{secLabel(s)}</span>}
             {n > 0 && <span className="icon-nav-badge" aria-hidden>{n > 9 ? '9+' : n}</span>}
           </NavLink>
         );
@@ -104,18 +107,19 @@ export function IconNav({ currentId, badges, entry }: { currentId?: string; badg
 /** Bottom-left corner: light/dark, and Settings (with a dot when saving needs you). */
 export function CornerTools({ syncText, syncDot, attention }: { syncText: string; syncDot: string; attention: boolean }) {
   const { resolved, setTheme } = useTheme();
+  const t = useT();
   const loc = useLocation();
   const inSettings = SETTINGS_PATHS.includes(loc.pathname);
   const dark = resolved === 'dark';
   return (
     <div className="corner-tools">
-      <button type="button" className="corner-btn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? 'Switch to light' : 'Switch to dark'} title={dark ? 'Light' : 'Dark'}>
+      <button type="button" className="corner-btn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? t('shell.toLight') : t('shell.toDark')} title={dark ? t('shell.light') : t('shell.dark')}>
         {dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
       </button>
-      <button type="button" className="corner-btn" onClick={openThemeStudio} aria-label="Theme studio" title="Theme studio">
+      <button type="button" className="corner-btn" onClick={openThemeStudio} aria-label={t('shell.themeStudio')} title={t('shell.themeStudio')}>
         <Palette size={16} aria-hidden />
       </button>
-      <Link to="/settings" className={`corner-btn ${inSettings ? 'active' : ''}`} aria-label="Settings" title={`Settings · ${syncText}`} data-tour="settings" aria-current={inSettings ? 'page' : undefined}>
+      <Link to="/settings" className={`corner-btn ${inSettings ? 'active' : ''}`} aria-label={t('shell.settings')} title={`${t('shell.settings')} · ${syncText}`} data-tour="settings" aria-current={inSettings ? 'page' : undefined}>
         <SlidersHorizontal size={16} aria-hidden />
         {attention && <span className="sync-dot" style={{ background: syncDot }} role="img" aria-label={syncText} />}
       </Link>
@@ -128,6 +132,7 @@ export function TodayDrawer() {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const tab = useRef<HTMLButtonElement>(null);
+  const t = useT();
   useGlass(panel, GLASS.dialog, { on: open, appear: true });
   useEffect(() => {
     if (!open) return;
@@ -139,11 +144,11 @@ export function TodayDrawer() {
   }, [open]);
   return (
     <>
-      <button ref={tab} type="button" className="today-tab" aria-expanded={open} aria-controls="today-panel" onClick={() => setOpen((x) => !x)}>Today</button>
+      <button ref={tab} type="button" className="today-tab" aria-expanded={open} aria-controls="today-panel" onClick={() => setOpen((x) => !x)}>{t('today.tab')}</button>
       {createPortal(
         <AnimatePresence>
           {open && (
-            <motion.div ref={panel} id="today-panel" role="dialog" aria-label="Today" className="glass glass-strong today-panel"
+            <motion.div ref={panel} id="today-panel" role="dialog" aria-label={t('today.tab')} className="glass glass-strong today-panel"
               {...glassArrive({ x: 36, scaleX: 0.86, scaleY: 0.97 })} exit={{ x: 24, scaleX: 0.94, opacity: 0, transition: { duration: 0.12 } }}>
               <TodayBody onClose={() => setOpen(false)} />
             </motion.div>
@@ -155,6 +160,7 @@ export function TodayDrawer() {
 
 function TodayBody({ onClose }: { onClose: () => void }) {
   const l = useLedger();
+  const t = useT();
   const coach = useCoach();
   const today = todayISO();
   const pending = usePendingReminders();
@@ -170,25 +176,25 @@ function TodayBody({ onClose }: { onClose: () => void }) {
   return (
     <>
       <div className="today-head">
-        <div><div className="label">Today</div><h2>{formatDateCR(today)}</h2></div>
-        <button className="btn btn-ghost btn-sm" aria-label="Close" onClick={onClose}><X size={16} aria-hidden /></button>
+        <div><div className="label">{t('today.tab')}</div><h2>{formatDateCR(today)}</h2></div>
+        <button className="btn btn-ghost btn-sm" aria-label={t('common.close')} onClick={onClose}><X size={16} aria-hidden /></button>
       </div>
-      <Row k="Spent today" v={formatMoney(spent, 'CRC')} sub={`${n} movement${n === 1 ? '' : 's'}`} />
-      {safe && <Row k="Safe to spend" v={formatMoney(safe.value, 'CRC')} sub={`until ${formatDateCR(safe.until)}`} />}
+      <Row k={t('today.spent')} v={formatMoney(spent, 'CRC')} sub={t.n('common.movements', n)} />
+      {safe && <Row k={t('today.safe')} v={formatMoney(safe.value, 'CRC')} sub={t('today.until', { date: formatDateCR(safe.until) })} />}
       <PaydaySection onClose={onClose} />
       <div className="today-sec">
-        <div className="label">To confirm · {pending.length}</div>
-        {pending.length === 0 ? <p className="small muted">Nothing waiting.</p>
-          : <Link className="btn btn-sm" to="/calendar" onClick={onClose}>Check {pending.length} bill{pending.length === 1 ? '' : 's'}</Link>}
+        <div className="label">{t('today.toConfirm')} · {pending.length}</div>
+        {pending.length === 0 ? <p className="small muted">{t('today.nothingWaiting')}</p>
+          : <Link className="btn btn-sm" to="/calendar" onClick={onClose}>{t.n('today.checkBills', pending.length)}</Link>}
       </div>
       <div className="today-sec">
-        <div className="label">Due in the next 7 days</div>
-        {due.length === 0 ? <p className="small muted">No bills this week.</p> : (
+        <div className="label">{t('today.due7')}</div>
+        {due.length === 0 ? <p className="small muted">{t('today.noBills')}</p> : (
           <ul className="today-list">
-            {due.map((e, i) => <li key={i}><CalendarClock size={14} aria-hidden /><span>{e.title}<small>{e.date === today ? 'Today' : formatDateCR(e.date)}</small></span>{e.amount !== undefined && <b className="money">{formatMoney(e.amount, 'CRC')}</b>}</li>)}
+            {due.map((e, i) => <li key={i}><CalendarClock size={14} aria-hidden /><span>{e.title}<small>{e.date === today ? t('common.today') : formatDateCR(e.date)}</small></span>{e.amount !== undefined && <b className="money">{formatMoney(e.amount, 'CRC')}</b>}</li>)}
           </ul>
         )}
-        <Link to="/calendar" className="small" onClick={onClose}>Open the calendar</Link>
+        <Link to="/calendar" className="small" onClick={onClose}>{t('today.openCalendar')}</Link>
       </div>
     </>
   );

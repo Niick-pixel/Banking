@@ -3,6 +3,8 @@
  * so a movement logged on the 15th is the 15th everywhere. Display uses es-CR
  * order (DD/MM/YYYY).
  */
+import { monthYear } from '../i18n';
+
 export type ISODate = string;
 
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -76,7 +78,7 @@ export function addDays(d: ISODate, days: number): ISODate {
   return new Date(Date.parse(`${d}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** "2026-11" → "November 2026". */
+/** "2026-11" → "November 2026" (in Spanish "noviembre 2026"). */
 export function monthName(mk: string): string {
-  return new Date(`${mk}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  return monthYear(mk);
 }

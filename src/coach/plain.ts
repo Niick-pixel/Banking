@@ -57,6 +57,8 @@ export const PLAIN: Record<string, Plain> = {
   R48: { means: 'Money left the emergency fund and hasn’t been put back.', matters: 'The fund did its job; refilling it gets you ready for the next surprise.' },
   R49: { means: 'A product sold for less margin than you set as its minimum.', matters: "Selling under margin means working for little or nothing. Check the price or the cost." },
   R50: { means: "You're halfway through a challenge.", matters: 'The middle is where most challenges are won or lost. A quick look keeps it on track.' },
+  R51: { means: 'An extension card has charged most of its cap for this statement.', matters: 'Its purchases share your card’s limit and statement: the cap keeps the total where you both agreed.' },
+  R58: { means: 'You will soon complete five years (or ten, fifteen…) with your employer: your FCL can be taken out.', matters: 'It can be a lump of money for a debt or the emergency fund. Deciding before it arrives keeps it from disappearing.' },
   R21: { means: 'Something went well.', matters: 'Keep doing what got you here.' },
 };
 

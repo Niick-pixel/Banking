@@ -19,7 +19,7 @@ import { PageHeader } from '../ui/Sheet';
 import Categories from './Categories';
 import { budgetAlerts, budgetFor, computeTracker, type TrackerRow } from '../domain/tracker';
 import { CATEGORY_GROUPS, type Category } from '../domain/schemas';
-import { formatMoney, parseAmountInput } from '../lib/money';
+import { formatMoney, parseAmountInput, priv } from '../lib/money';
 import { todayISO } from '../lib/dates';
 import { saveBudget } from '../db/repo';
 import { peopleSummary } from '../domain/people';
@@ -32,7 +32,8 @@ const SPEND = ['Fixed', 'Living', 'Discretionary', 'Debt Service'];
 /** Real spending. Loan payments (Debt Service) pay debt down; they are tracked on their own line. */
 const SPENDING = ['Fixed', 'Living', 'Discretionary'];
 const fmt = (v: number) => (v === 0 ? '—' : formatMoney(v, 'CRC', { parens: true }));
-const short = (v: number) => { const a = Math.abs(v) / 100; const s = a >= 1_000_000 ? `${(a / 1_000_000).toFixed(1)}M` : a >= 1000 ? `${Math.round(a / 1000)}k` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}₡${s}`; };
+const shortRaw = (v: number) => { const a = Math.abs(v) / 100; const s = a >= 1_000_000 ? `${(a / 1_000_000).toFixed(1)}M` : a >= 1000 ? `${Math.round(a / 1000)}k` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}₡${s}`; };
+const short = (v: number) => priv(shortRaw(v));
 const shiftMonth = (mk: string, d: number) => { const [y, m] = mk.split('-').map(Number) as [number, number]; const i = y * 12 + m - 1 + d; return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`; };
 const SLOT = ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5'];
 

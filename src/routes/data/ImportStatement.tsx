@@ -1,6 +1,6 @@
 /**
  * Import a bank statement (v0.43): CSV from any bank (map the columns once, save it as a preset) or
- * OFX/QFX. Rows you already have are recognised — imported before, or typed in by hand — so nothing
+ * OFX/QFX. A card statement PDF (v0.63) is read on this device and checked line by line (PdfImport). Rows you already have are recognised — imported before, or typed in by hand — so nothing
  * lands twice. New rows go through your rules, then wait in To review. One batch, one Undo.
  */
 import { useMemo, useState } from 'react';
@@ -16,6 +16,9 @@ import { guessPreset, isOFX, isOtherSpending, parseCSV, parseOFX, planRows, rows
 import { formatMoney } from '../../lib/money';
 import { Empty, Stat } from '../reports/kit';
 import { dShort } from './kit';
+import PdfImport from './PdfImport';
+import { cardFor } from '../../domain/household';
+import { parseCardStatement } from '../../domain/pdfstatement';
 
 const STATUS: Record<RowStatus, { label: string; tone: 'income' | 'neutral' | 'savings' | 'expense' }> = {
   new: { label: 'New', tone: 'income' }, match: { label: 'Already logged', tone: 'savings' }, same: { label: 'Imported before', tone: 'neutral' }, skip: { label: 'Left out', tone: 'expense' },
@@ -34,12 +37,37 @@ export default function ImportStatement() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [err, setErr] = useState('');
+  const [pdf, setPdf] = useState<{ name: string; lines: string[] } | null>(null);
+  const [locked, setLocked] = useState<{ name: string; data: ArrayBuffer; msg: string } | null>(null);
+  const [password, setPassword] = useState('');
+  const [reading, setReading] = useState(false);
+  const [undoId, setUndoId] = useState('');
   const acc = l.account.get(accId);
   const ofx = !!file && isOFX(file.text);
 
+  async function openPdf(name: string, data: ArrayBuffer, pass?: string) {
+    setReading(true);
+    try {
+      const { pdfLines, PdfPasswordError } = await import('../../import/pdftext');
+      try {
+        // pdf.js takes over the buffer it reads, so keep a copy for a second try with a password.
+        const lines = await pdfLines(data.slice(0), pass);
+        setLocked(null); setPassword(''); setPdf({ name, lines });
+        // The card number on the statement picks the account, when you've told the app its last 4 digits.
+        const st = parseCardStatement(lines);
+        const hit = st.cards.map((c) => cardFor(l.accounts, c)).find(Boolean);
+        if (hit && !accId) setAccId(hit.account.id);
+      } catch (e) {
+        if (e instanceof PdfPasswordError) setLocked({ name, data, msg: e.message });
+        else setErr(e instanceof Error ? e.message : String(e));
+      }
+    } finally { setReading(false); }
+  }
+
   async function onFile(f: File) {
-    setErr(''); setExclude(new Set());
+    setErr(''); setExclude(new Set()); setPdf(null); setLocked(null);
     const buf = await f.arrayBuffer();
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { setFile(null); await openPdf(f.name, buf); return; }
     // Most banks export UTF-8; older ones Windows-1252. Pick whichever has no replacement characters.
     let text = new TextDecoder('utf-8').decode(buf);
     if (text.includes('\uFFFD')) text = new TextDecoder('windows-1252').decode(buf);
@@ -100,15 +128,23 @@ export default function ImportStatement() {
           <Glass strong pad={16} className="rep-card">
             <div className="dq-recon-form">
               <div className="field"><span className="field-label">Statement file</span>
-                <label className="btn dq-file"><FileUp size={15} /> {file ? file.name : 'Choose a .csv, .ofx or .qfx file'}<input type="file" accept=".csv,.txt,.ofx,.qfx,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} /></label></div>
+                <label className="btn dq-file"><FileUp size={15} /> {reading ? 'Reading the PDF…' : file ? file.name : pdf ? pdf.name : locked ? locked.name : 'Choose a .csv, .ofx, .qfx or .pdf file'}<input type="file" accept=".csv,.txt,.ofx,.qfx,.pdf,text/csv,application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} /></label></div>
               <div className="field"><label className="field-label" htmlFor="is-acc">Into account</label>
                 <select id="is-acc" className="input" value={accId} onChange={(e) => setAccId(e.target.value)}><option value="">Choose…</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}</select></div>
               {!ofx && <div className="field"><label className="field-label" htmlFor="is-preset">Saved mapping</label>
                 <select id="is-preset" className="input" value={preset?.id ?? ''} disabled={!file} onChange={(e) => { const p = presets.find((x) => x.id === e.target.value); if (p) { setPreset(p); if (p.accountId) setAccId(p.accountId); } else if (file) setPreset(guessPreset(file.text)); }}>
                   <option value="">Detect from the file</option>{presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>}
             </div>
-            {!file && <p className="small faint" style={{ margin: 0 }}>Your bank's “export movements” in CSV, Excel saved as CSV, or OFX/QFX all work. Nothing leaves this device.</p>}
+            {!file && !pdf && <p className="small faint" style={{ margin: 0 }}>Your bank's “export movements” in CSV, Excel saved as CSV, or OFX/QFX all work, and so does your card statement as a PDF (BAC and the other Costa Rican banks). Nothing leaves this device.</p>}
+            {locked && <form className="pdf-pass" onSubmit={(e) => { e.preventDefault(); void openPdf(locked.name, locked.data, password); }}>
+              <div className="field"><label className="field-label" htmlFor="is-pass">{locked.msg} Its password</label><input id="is-pass" className="input" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+              <button className="btn" type="submit" disabled={!password || reading}>Open</button>
+              <span className="small faint">Banks often use your ID number. It's only used to open the file here.</span>
+            </form>}
           </Glass>
+
+          {pdf && (acc ? <PdfImport key={`${pdf.name}|${acc.id}`} l={l} fileName={pdf.name} lines={pdf.lines} acc={acc} onError={setErr} onSaved={(msg, b) => { setToast(msg); setUndoId(b.id); setPdf(null); }} />
+            : <Glass strong pad={16} className="rep-card"><Empty>Choose the card this statement belongs to.</Empty></Glass>)}
 
           {file && !ofx && preset && (
             <Glass strong pad={16} className="rep-card">
@@ -176,7 +212,7 @@ export default function ImportStatement() {
           </Glass>
         </div>
       </div>
-      {toast && <Toast message={toast} onDone={() => setToast('')} />}
+      {toast && <Toast message={toast} action={undoId ? 'Undo' : undefined} onAction={() => void undoImport(undoId).then(() => setToast('Import undone.')).catch((e) => setErr(e instanceof UndoBlockedError ? e.message : String(e)))} onDone={() => { setToast(''); setUndoId(''); }} />}
     </div>
   );
 }

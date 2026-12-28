@@ -4,6 +4,7 @@
  * pill that glides between options. Options that don't apply are hidden, not disabled;
  * `hiddenNote` says why. Keyboard: arrows move, digits 1–9 pick, Space/Enter toggles.
  */
+import { t } from '../../i18n';
 import { LiquidRow } from '../LiquidRow';
 import { motion } from 'motion/react';
 import { useId, useState, type ReactNode } from 'react';
@@ -73,7 +74,7 @@ export function ChipGroup<T extends string | number>(props: Single<T> | Multi<T>
         <span className="chipgroup-label">{label}</span>
         {capText && <span className="chipgroup-note">· {capText}</span>}
         {note && !required && <span className="chipgroup-note">· {note}</span>}
-        {required && missing && <span className="req">required</span>}
+        {required && missing && <span className="req">{t('common.required')}</span>}
         {info && <InfoTip text={info} label={`About ${label}`} />}
         {hiddenNote && <span className="chipgroup-note chipgroup-why">· {hiddenNote}</span>}
         {aside !== undefined && <span className="chipgroup-aside">{aside}</span>}

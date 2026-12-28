@@ -11,14 +11,15 @@ import { confirmOccurrence, newId, saveRecurring, skipOccurrence } from '../db/r
 import { usePref } from '../app/prefs';
 import { usePersisted } from '../app/persist';
 import type { RecurringRule } from '../domain/schemas';
-import { formatMoney, parseAmountInput } from '../lib/money';
+import { formatMoney, parseAmountInput, priv } from '../lib/money';
 import { daysInMonth, formatDateCR, lastDayOfMonth, todayISO, toISO } from '../lib/dates';
 import { GlassBtn } from '../design/liquid';
 
 const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** ₡185k, ₡1.2M: fits in a calendar cell. */
-const short = (v: number) => { const c = Math.abs(v) / 100; return c >= 1_000_000 ? `₡${(c / 1_000_000).toFixed(c >= 10_000_000 ? 0 : 1)}M` : c >= 1000 ? `₡${Math.round(c / 1000)}k` : `₡${Math.round(c)}`; };
+const shortRaw = (v: number) => { const c = Math.abs(v) / 100; return c >= 1_000_000 ? `₡${(c / 1_000_000).toFixed(c >= 10_000_000 ? 0 : 1)}M` : c >= 1000 ? `₡${Math.round(c / 1000)}k` : `₡${Math.round(c)}`; };
+const short = (v: number) => priv(shortRaw(v));
 const TONE: Record<CalendarEvent['tone'], string> = { income: 'var(--income)', expense: 'var(--expense)', savings: 'var(--savings)', debt: 'var(--debt)', card: 'rgb(var(--accent))', info: 'var(--text-3)' };
 const addDays = (d: string, n: number) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
@@ -157,7 +158,7 @@ export default function Bills({ mode = 'bills' }: { mode?: 'calendar' | 'bills' 
                     );
                   }),
                   <div key={`w${wi}`} className="cal-week" aria-label={`Week ${wi + 1}: spent ${formatMoney(wOut, 'CRC')}`}>
-                    {days.some((d) => d <= today) ? <><b className="money">{wOut ? `−${short(wOut)}` : '₡0'}</b><small>{wN} logged</small></> : <small>—</small>}
+                    {days.some((d) => d <= today) ? <><b className="money">{wOut ? `−${short(wOut)}` : priv('₡0')}</b><small>{wN} logged</small></> : <small>—</small>}
                   </div>,
                 ];
               })}

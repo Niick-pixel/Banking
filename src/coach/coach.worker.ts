@@ -13,6 +13,7 @@ import { db } from '../db/db';
 import { buildLedger, loadRaw, type Raw } from '../app/ledgerCore';
 import { resolvePref } from '../domain/prefs';
 import { runCoach } from './engine';
+import { setPrivate } from '../lib/money';
 import { COACH_PREF_KEYS, coachInputOf, coachPrefsKey, type CoachPrefValues } from './input';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -52,7 +53,9 @@ liveQuery(() => db.prefs.bulkGet([...COACH_PREF_KEYS])).subscribe({
   error: (e) => self.postMessage({ type: 'error', message: String(e) }),
 });
 
-self.onmessage = (e: MessageEvent<{ type: 'clock'; today: string; hour: number }>) => {
+self.onmessage = (e: MessageEvent<{ type: 'clock'; today: string; hour: number } | { type: 'privacy'; on: boolean }>) => {
+  // Privacy mode lives in the page's localStorage, which a worker can't read: the page tells it.
+  if (e.data?.type === 'privacy') { setPrivate(e.data.on); run(); return; }
   if (e.data?.type !== 'clock') return;
   today = e.data.today; hour = e.data.hour;
   run();

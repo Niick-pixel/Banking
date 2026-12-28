@@ -56,6 +56,17 @@ export const AccountSchema = z.object({
   cardLast4: z.string().regex(/^\d{4}$/).optional(),
   /** Money sent to your SINPE Móvil number lands in this account (BAC alerts don't say which one). */
   sinpeMovil: z.boolean().optional(),
+  /** Household (v0.63): whose account this is. Missing = yours. */
+  owner: z.enum(['mine', 'hers', 'shared']).optional(),
+  /** Household (v0.63): extension (additional) cards on this card. Same limit and statement, their own last 4 digits. */
+  extraCards: z.array(z.object({
+    last4: z.string().regex(/^\d{4}$/),
+    holder: z.enum(['mine', 'hers', 'shared']),
+    /** "Ana's card", optional. */
+    name: z.string().optional(),
+    /** Optional spending cap per statement period, in the account's currency. */
+    monthlyCap: z.number().int().positive().optional(),
+  })).optional(),
   ...Timestamps,
 });
 export type Account = z.infer<typeof AccountSchema>;
@@ -139,6 +150,10 @@ const TxBase = {
   reviewed: z.boolean().optional(),
   /** Seen on a bank statement (set by Reconcile). */
   cleared: z.boolean().optional(),
+  /** Household (v0.63): who it was for (mine, hers, shared). Missing = worked out from the card or account. */
+  who: z.enum(['mine', 'hers', 'shared']).optional(),
+  /** The card used, when an alert said (lets an extension card's purchases be told apart). */
+  cardLast4: z.string().regex(/^\d{4}$/).optional(),
   /** Bank reference from a CSV/OFX import (FITID or a stable hash), so the same file never imports twice. */
   importRef: z.string().optional(),
   ...Timestamps,
