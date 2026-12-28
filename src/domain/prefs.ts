@@ -10,6 +10,7 @@ import type { SavedFilter } from './finder';
 import type { YearlyCostsPref } from './yearlycosts';
 import { HOUSEHOLD_DEFAULT, type HouseholdPref } from './household';
 import type { StepId } from './payday';
+import type { SubscriptionsPref } from './subscriptions';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
 export interface Payroll {
@@ -75,6 +76,8 @@ export const PREF_DEFAULTS = {
   household: HOUSEHOLD_DEFAULT as HouseholdPref,
   /** Payday routine (bell, Today, Balance check-in): on or off, and the steps ticked, by payday. */
   paydayRoutine: { enabled: true, ticks: {} as Record<string, StepId[]> },
+  /** Reports → Subscriptions: the ones you said you no longer use (by key). */
+  subscriptions: { notUsing: [] } as SubscriptionsPref,
   /** A gentle reminder in the bell when no backup file was downloaded in 30 days. */
   backupReminder: true,
 };
