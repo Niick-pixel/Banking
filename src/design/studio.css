@@ -382,6 +382,7 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 }
 .qa-grid .qa-col > *, .qa-grid .qa-cats, .qa-strip { transition: opacity .3s ease, filter .3s ease; }
 .qa-grid.kind-pending .qa-cats::before { content: 'Pick the kind first'; display: block; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--text-faint); margin-bottom: 8px; }
+:lang(es) .qa-grid.kind-pending .qa-cats::before { content: 'Primero elija el tipo'; } /* Spanish (src/i18n) */
 [data-motion='off'] :is(.qa-need, .qa-grid .qa-col > *, .qa-strip) { transition: none; }
 
 /* One picture of a loan (Debts + Funds). */

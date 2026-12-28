@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { HeadTabs } from '../app/ShellParts';
 import { X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { t } from '../i18n';
 import { createPortal } from 'react-dom';
 import { GlassBtn, glassArrive } from '../design/liquid';
 import { GLASS, useGlass } from '../design/lg/useGlass';
@@ -22,7 +23,7 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
   dirtyRef.current = dirty;
   const close = useRef(onClose);
   close.current = onClose;
-  const tryClose = () => { if (!dirtyRef.current || window.confirm('Close without saving? What you entered will be lost.')) close.current(); };
+  const tryClose = () => { if (!dirtyRef.current || window.confirm(t('sheet.confirmClose'))) close.current(); };
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
@@ -54,7 +55,7 @@ export function Sheet({ open, onClose, title, caption, actions, strip, footer, c
             <div className="sheet-head">
               <h2>{title}</h2>
               {caption && <span className="sheet-caption">{caption}</span>}
-              <span className="sheet-actions">{actions}<button type="button" className="sheet-close" onClick={tryClose} aria-label="Close (Esc)"><X size={16} /></button></span>
+              <span className="sheet-actions">{actions}<button type="button" className="sheet-close" onClick={tryClose} aria-label={t('sheet.closeEsc')}><X size={16} /></button></span>
             </div>
             {strip && <div className="sheet-strip">{strip}</div>}
             <div className="sheet-body">{children}</div>

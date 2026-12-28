@@ -40,16 +40,17 @@ import { lastRepair } from '../db/repo';
 import { COACH_DEFAULTS } from '../coach/prefs';
 import type { CoachPrefs, WindfallTarget } from '../coach/types';
 import { GlassBtn, GlassSwitch, setBackdrop, setWallpaper, useBackdrop, useWallpaper, WALLPAPERS } from '../design/liquid';
+import { LANGS, setLang, t, useLang, useT } from '../i18n';
 
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export const ago = (ms?: number) => {
-  if (!ms) return 'never';
+  if (!ms) return t('ago.never');
   const s = Math.round((Date.now() - ms) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  if (s < 60) return t('ago.now');
+  if (s < 3600) return t('ago.min', { n: Math.round(s / 60) });
+  if (s < 86400) return t('ago.h', { n: Math.round(s / 3600) });
   return new Date(ms).toLocaleDateString('es-CR');
 };
 
@@ -119,6 +120,7 @@ function NumberField({ value, onSave, label, min, max, step = 1, suffix }: { val
 function AppearancePanel() {
   const privacy = usePrivacy();
   const { appearance: a, set, resolved } = useTheme();
+  useT();
   const card = (p: (typeof PALETTES)[number]) => {
     const selected = a.palette === p.id;
     const sw = resolved === 'dark' ? p.dark : p.light;
@@ -130,51 +132,52 @@ function AppearancePanel() {
             <span style={{ display: 'block', margin: '0 10px', height: 14, width: '38%', borderRadius: 7, background: sw[2] }} />
           </span>
         </span>
-        <span className="theme-name">{p.name}{selected && <Pill tone="income">In use</Pill>}</span>
-        <span className="small muted">{p.blurb}</span>
+        <span className="theme-name">{p.name}{selected && <Pill tone="income">{t('set.inUse')}</Pill>}</span>
+        <span className="small muted">{t(`set.pal.${p.id}`)}</span>
       </button>
     );
   };
   return (
     <>
-      <Section title="Mode" sub={a.mode === 'auto' ? `Following Windows, now ${resolved}. Every theme has a light and a dark side.` : 'Every theme has a light and a dark side.'}>
-        <Segmented<Appearance['mode']> label="Mode" value={a.mode} onChange={(mode) => set({ mode })} options={[{ value: 'auto', label: 'Match Windows' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+      <LanguageSection />
+      <Section title={t('set.mode')} sub={a.mode === 'auto' ? t('set.modeAuto', { now: resolved === 'dark' ? t('shell.dark').toLocaleLowerCase() : t('shell.light').toLocaleLowerCase() }) : t('set.modeSub')}>
+        <Segmented<Appearance['mode']> label={t('set.mode')} value={a.mode} onChange={(mode) => set({ mode })} options={[{ value: 'auto', label: t('set.matchWindows') }, { value: 'light', label: t('shell.light') }, { value: 'dark', label: t('shell.dark') }]} />
       </Section>
-      <Section title="Theme">
+      <Section title={t('set.theme')}>
         <div className="ts-invite">
-          <span><b>Theme studio</b><span className="small muted">Theme, accent, glass, type, size and wallpaper in one window, with a live preview of your own numbers. Save the result as a look.</span></span>
-          <button type="button" className="btn btn-primary btn-sm" onClick={openThemeStudio}><Palette size={14} aria-hidden /> Open the Theme studio</button>
+          <span><b>{t('shell.themeStudio')}</b><span className="small muted">{t('set.studioHint')}</span></span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={openThemeStudio}><Palette size={14} aria-hidden /> {t('palette.themeStudio')}</button>
         </div>
         <div className="theme-grid">{PALETTES.map(card)}</div>
       </Section>
-      <Section title="Layout">
-        <Row label="Content width" hint="Full uses the whole screen; Centered keeps lines short on very wide monitors.">
-          <Segmented<Appearance['width']> label="Content width" value={a.width} onChange={(width) => set({ width })} options={[{ value: 'full', label: 'Full' }, { value: 'wide', label: 'Wide' }, { value: 'centered', label: 'Centered' }]} />
+      <Section title={t('set.layout')}>
+        <Row label={t('set.width')} hint={t('set.widthHint')}>
+          <Segmented<Appearance['width']> label={t('set.width')} value={a.width} onChange={(width) => set({ width })} options={[{ value: 'full', label: t('set.full') }, { value: 'wide', label: t('set.wide') }, { value: 'centered', label: t('set.centered') }]} />
         </Row>
         <LayoutRow />
         <BackdropRow />
         <ActivityViewRow />
-        <Row label="Density" hint="Compact fits more on screen.">
-          <Segmented<Appearance['density']> label="Density" value={a.density} onChange={(density) => set({ density })} options={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} />
+        <Row label={t('set.density')} hint={t('set.densityHint')}>
+          <Segmented<Appearance['density']> label={t('set.density')} value={a.density} onChange={(density) => set({ density })} options={[{ value: 'comfortable', label: t('set.comfortable') }, { value: 'compact', label: t('set.compact') }]} />
         </Row>
-        <Row label="Text & control size" hint={isTauri() ? 'Auto makes everything a little larger on 2K and 4K monitors.' : 'Applies in the Windows app. In a browser, use Ctrl + and Ctrl −.'}>
-          <Segmented label="Size" value={String(a.uiScale)} onChange={(v) => set({ uiScale: Number(v) })} options={[{ value: '0', label: 'Auto' }, { value: '0.9', label: 'S' }, { value: '1', label: 'M' }, { value: '1.12', label: 'L' }, { value: '1.25', label: 'XL' }]} />
+        <Row label={t('set.size')} hint={isTauri() ? t('set.sizeHintApp') : t('set.sizeHintWeb')}>
+          <Segmented label={t('set.sizeShort')} value={String(a.uiScale)} onChange={(v) => set({ uiScale: Number(v) })} options={[{ value: '0', label: t('set.auto') }, { value: '0.9', label: 'S' }, { value: '1', label: 'M' }, { value: '1.12', label: 'L' }, { value: '1.25', label: 'XL' }]} />
         </Row>
       </Section>
-      <Section title="Glass & motion">
-        <Row label="Transparency" hint="Crisp: still background and panels, the sharpest text on Windows (ClearType). Frosted: blurred moving glass, softer text. Solid: fully opaque panels.">
-          <Segmented<Appearance['transparency']> label="Transparency" value={a.transparency} onChange={(transparency) => set({ transparency })} options={[{ value: 'auto', label: 'Crisp' }, { value: 'frosted', label: 'Frosted' }, { value: 'reduced', label: 'Solid' }]} />
+      <Section title={t('set.glassMotion')}>
+        <Row label={t('set.transparency')} hint={t('set.transparencyHint')}>
+          <Segmented<Appearance['transparency']> label={t('set.transparency')} value={a.transparency} onChange={(transparency) => set({ transparency })} options={[{ value: 'auto', label: t('set.crisp') }, { value: 'frosted', label: t('set.frosted') }, { value: 'reduced', label: t('set.solid') }]} />
         </Row>
         <Row label="Privacy mode" hint="Hides every amount as ₡•••••, for using the app in public or showing it to someone. Also the eye next to the bell, or Ctrl+Shift+H. This device only.">
           <GlassSwitch label="Hide amounts" checked={privacy} onChange={(on) => setPrivate(on)} />
         </Row>
-        <Row label="Keyboard hints" hint="Small keycaps next to buttons and chips (N, Enter, 1–9, Ctrl K). The shortcuts work either way.">
-          <GlassSwitch label="Show keyboard hints" checked={a.keyHints} onChange={(keyHints) => set({ keyHints })} />
+        <Row label={t('set.keyHints')} hint={t('set.keyHintsHint')}>
+          <GlassSwitch label={t('set.showKeyHints')} checked={a.keyHints} onChange={(keyHints) => set({ keyHints })} />
         </Row>
-        <Row label="Animations" hint="Smooth: pages, windows and cards glide in everywhere. Quick: the same, faster. Like Windows: follows Windows' 'Animation effects' setting (off there means off here). Off: instant.">
-          <Segmented<Appearance['motion']> label="Animations" value={a.motion} onChange={(motion) => set({ motion })} options={[{ value: 'smooth', label: 'Smooth' }, { value: 'quick', label: 'Quick' }, { value: 'system', label: 'Like Windows' }, { value: 'off', label: 'Off' }]} />
+        <Row label={t('set.animations')} hint={t('set.animationsHint')}>
+          <Segmented<Appearance['motion']> label={t('set.animations')} value={a.motion} onChange={(motion) => set({ motion })} options={[{ value: 'smooth', label: t('set.smooth') }, { value: 'quick', label: t('set.quick') }, { value: 'system', label: t('set.likeWindows') }, { value: 'off', label: t('set.off') }]} />
         </Row>
-        <p className="small muted" style={{ margin: 0 }}>Appearance is saved on this PC only, so each device can look its best.</p>
+        <p className="small muted" style={{ margin: 0 }}>{t('set.savedHere')}</p>
       </Section>
     </>
   );
@@ -186,12 +189,12 @@ function BackdropRow() {
   const wall = useWallpaper();
   return (
     <>
-      <Row label="Background" hint="Liquid glass: a soft wallpaper behind the app, and panels, bars and buttons become frosted glass whose rim bends the colour behind it. Plain: the calm grey page with solid cards.">
-        <Segmented<'plain' | 'glass'> label="Background" value={on ? 'glass' : 'plain'} onChange={(v) => setBackdrop(v === 'glass')} options={[{ value: 'glass', label: 'Liquid glass' }, { value: 'plain', label: 'Plain' }]} />
+      <Row label={t('set.background')} hint={t('set.backgroundHint')}>
+        <Segmented<'plain' | 'glass'> label={t('set.background')} value={on ? 'glass' : 'plain'} onChange={(v) => setBackdrop(v === 'glass')} options={[{ value: 'glass', label: t('set.liquidGlass') }, { value: 'plain', label: t('set.plain') }]} />
       </Row>
       {on && (
-        <Row label="Wallpaper" hint="What the glass looks through. Northstar (the default) is night blue and gold, from the star in the logo. Waves, Ribbons, Bubbles and Blocks have crisp shapes, so you can see the rims bend them; Fog, Slate and Stone are the same shapes in calm light gray; the others are soft light. Each has a day and a night version.">
-          <div className="wall-picker" role="radiogroup" aria-label="Wallpaper">
+        <Row label={t('set.wallpaper')} hint={t('set.wallpaperHint')}>
+          <div className="wall-picker" role="radiogroup" aria-label={t('set.wallpaper')}>
             {WALLPAPERS.map((w) => (
               <button key={w.id} type="button" role="radio" aria-checked={wall === w.id} className={`wall-swatch ${wall === w.id ? 'on' : ''}`} onClick={() => setWallpaper(w.id)}>
                 <span className="wall-thumb" aria-hidden><i className="wall-prev" data-w={w.id} /></span>
@@ -205,12 +208,24 @@ function BackdropRow() {
   );
 }
 
+/** Language (v0.63): English or Costa Rican Spanish, per device, switched live. */
+function LanguageSection() {
+  const lang = useLang();
+  return (
+    <Section title={t('set.language')} sub={t('set.languageSub')}>
+      <Row label={t('set.language')} hint={t('set.languageHint')}>
+        <Segmented<(typeof LANGS)[number]['id']> label={t('set.language')} value={lang} onChange={setLang} options={LANGS.map((l) => ({ value: l.id, label: l.label }))} />
+      </Row>
+    </Section>
+  );
+}
+
 function LayoutRow() {
   const [layout, setLayout] = usePersisted<'center' | 'sidebar'>('pref.shell', 'center');
   const change = (v: 'center' | 'sidebar') => { setLayout(v); window.dispatchEvent(new CustomEvent('northstar:layout', { detail: v })); };
   return (
-    <Row label="Menu" hint="Centered: the sections as icons in the middle of the top bar, each page's tabs beside its title, the pages centered. Sidebar: the sections down the left, with your accounts under them.">
-      <Segmented<'center' | 'sidebar'> label="Menu" value={layout} onChange={change} options={[{ value: 'center', label: 'Centered' }, { value: 'sidebar', label: 'Sidebar' }]} />
+    <Row label={t('set.menu')} hint={t('set.menuHint')}>
+      <Segmented<'center' | 'sidebar'> label={t('set.menu')} value={layout} onChange={change} options={[{ value: 'center', label: t('set.centered') }, { value: 'sidebar', label: t('set.sidebar') }]} />
     </Row>
   );
 }
@@ -218,8 +233,8 @@ function LayoutRow() {
 function ActivityViewRow() {
   const [view, setView] = usePersisted<'columns' | 'list'>('pref.activityView', 'columns');
   return (
-    <Row label="Activity layout" hint="Two columns: what you spent on the left, income and money moves (debt paid, savings, her money) on the right. One list: every movement by date.">
-      <Segmented<'columns' | 'list'> label="Activity layout" value={view} onChange={setView} options={[{ value: 'columns', label: 'Two columns' }, { value: 'list', label: 'One list' }]} />
+    <Row label={t('set.activityLayout')} hint={t('set.activityLayoutHint')}>
+      <Segmented<'columns' | 'list'> label={t('set.activityLayout')} value={view} onChange={setView} options={[{ value: 'columns', label: t('set.twoColumns') }, { value: 'list', label: t('set.oneList') }]} />
     </Row>
   );
 }
@@ -865,6 +880,7 @@ function HelpPanel() {
 }
 
 export default function Settings() {
+  useT();
   const loc = useLocation();
   const nav = useNavigate();
   const cats = CATS.filter((c) => !c.desktopOnly || isTauri());
@@ -884,9 +900,9 @@ export default function Settings() {
 
   return (
     <div className="fit">
-      <PageHeader title="Settings" sub={`Northstar Economy ${APP_VERSION}${isTauri() ? ' · Windows app' : ' · web'}`} />
+      <PageHeader title={t('shell.settings')} sub={`Northstar Economy ${APP_VERSION}${isTauri() ? ` · ${t('set.windowsApp')}` : ' · web'}`} />
       <div className="settings-layout fill">
-        <nav className="glass settings-cats scroll-box" aria-label="Settings categories">
+        <nav className="glass settings-cats scroll-box" aria-label={t('set.categories')}>
           {cats.map((c) => {
             const Icon = c.icon;
             const active = c.id === cat;
@@ -894,15 +910,15 @@ export default function Settings() {
               <button key={c.id} type="button" className={`settings-cat ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => { setMsg(''); nav(`/settings?c=${c.id}`, { replace: true }); }}>
                 {active && <motion.span layoutId="settings-cat-pill" className="settings-cat-pill" transition={SPRING.snappy} />}
                 <Icon size={16} aria-hidden style={{ position: 'relative' }} />
-                <span style={{ position: 'relative', display: 'grid' }}>{c.label}<small className="muted">{c.blurb}</small></span>
+                <span style={{ position: 'relative', display: 'grid' }}>{t(`set.cat.${c.id}`)}<small className="muted">{t(`set.cat.${c.id}.blurb`)}</small></span>
               </button>
             );
           })}
         </nav>
-        <div className="scroll-box" style={{ minWidth: 0, height: '100%', paddingRight: 4 }} tabIndex={0} aria-label={current.label}>
+        <div className="scroll-box" style={{ minWidth: 0, height: '100%', paddingRight: 4 }} tabIndex={0} aria-label={t(`set.cat.${current.id}`)}>
           {msg && <Glass strong pad={12} style={{ marginBottom: 12 }} role="status">{msg}</Glass>}
           {/* v0.61: switches at once (it faded out, then in: a blank gap on every switch). */}
-          <div key={cat} className="settings-panel" aria-label={current.label}>
+          <div key={cat} className="settings-panel" aria-label={t(`set.cat.${current.id}`)}>
               {cat === 'appearance' && <AppearancePanel />}
               {cat === 'dashboard' && <DashboardPanel />}
               {cat === 'coach' && <CoachPanel />}
