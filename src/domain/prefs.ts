@@ -8,6 +8,7 @@ import type { UserRule } from './userRules';
 import type { ImportPreset } from '../import/statement';
 import type { SavedFilter } from './finder';
 import type { YearlyCostsPref } from './yearlycosts';
+import { HOUSEHOLD_DEFAULT, type HouseholdPref } from './household';
 import type { StepId } from './payday';
 
 /** Preference defaults. Everything here is user-editable; nothing is a fact about a bank. */
@@ -70,6 +71,8 @@ export const PREF_DEFAULTS = {
   sinceLastRun: '' as string,
   /** Plan → Yearly costs: the ones you added, and the found ones you removed. */
   yearlyCosts: { items: [], hidden: [] } as YearlyCostsPref,
+  /** Household mode (v0.63): two people, extension cards, who spent what, settle-up. */
+  household: HOUSEHOLD_DEFAULT as HouseholdPref,
   /** Payday routine (bell, Today, Balance check-in): on or off, and the steps ticked, by payday. */
   paydayRoutine: { enabled: true, ticks: {} as Record<string, StepId[]> },
   /** A gentle reminder in the bell when no backup file was downloaded in 30 days. */

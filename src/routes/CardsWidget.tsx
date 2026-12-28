@@ -1,4 +1,6 @@
 /** All credit cards together, as debt: total owed, each card, due dates, limit used. Pay or edit from here. */
+import { ExtraCardsEditor } from './household/ExtraCards';
+import { usePref } from '../app/prefs';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLedger } from '../app/data';
@@ -123,6 +125,7 @@ function newCard(): Account {
  * purchases charged to it raise it and payments to it lower it, by themselves.
  */
 function EditCardForm({ card, onDone, isNew }: { card: Account; onDone: () => void; isNew?: boolean }) {
+  const [household] = usePref('household');
   const l = useLedger();
   const [a, setA] = useState(card);
   const [owed, setOwed] = useState('');
@@ -162,6 +165,7 @@ function EditCardForm({ card, onDone, isNew }: { card: Account; onDone: () => vo
         <div className="field"><label htmlFor="ec-d">Payment due on day</label><input id="ec-d" className="input" inputMode="numeric" value={a.cardDueDay ?? ''} onChange={(e) => setA({ ...a, cardDueDay: day(e.target.value) })} /></div>
       </div>
 <div className="field"><label htmlFor="ec-l4">Card ends in (4 digits)</label><input id="ec-l4" className="input" inputMode="numeric" maxLength={4} placeholder="e.g. 1234, to match BAC alerts" value={a.cardLast4 ?? ''} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setA({ ...a, cardLast4: v.length === 4 ? v : undefined }); }} /></div>
+      <ExtraCardsEditor account={a} household={household} onChange={(extraCards) => setA({ ...a, extraCards })} />
       {isNew ? <p className="small muted" style={{ margin: 0 }}>What you owe today counts as old debt (it was spent before the app). From now on, purchases you log on this card raise it and payments to it lower it by themselves.</p>
         : <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={a.archived} onChange={(e) => setA({ ...a, archived: e.target.checked })} /> Closed / archive this card (it disappears from here; its history stays)</label>}
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}

@@ -138,6 +138,8 @@ const router = createBrowserRouter([
       { path: '/goals', element: page(Goals) },
       { path: '/plan/windfall', element: page(lz(() => import('./routes/plan/Windfall'))) },
       { path: '/plan/yearly', element: page(lz(() => import('./routes/plan/YearlyCosts'))) },
+      { path: '/plan/household', element: page(lz(() => import('./routes/plan/Household'))) },
+      { path: '/household', element: <Navigate to="/plan/household" replace /> },
       { path: '/calculators', element: page(Calculators) },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

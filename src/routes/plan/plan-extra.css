@@ -63,3 +63,37 @@
 .yc-how ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .yc-months { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .yc-months legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+
+/* ── Household (v0.63) ── */
+.hh-scroll { padding-inline: 10px; margin-inline: -10px; }
+.hh-page { display: grid; gap: 12px; padding-bottom: 16px; }
+.hh-page .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .hh-page .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hh-page .home-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.hh-page .span-8 { grid-column: span 8; } .hh-page .span-4 { grid-column: span 4; } .hh-page .span-6 { grid-column: span 6; }
+@media (max-width: 1000px) { .hh-page .span-8, .hh-page .span-4, .hh-page .span-6 { grid-column: 1 / -1; } }
+.hh-page .rep-card { display: grid; gap: 10px; align-content: start; }
+.hh-page .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hh-month { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
+.hh-month b { min-width: 120px; text-align: center; }
+.hh-intro { display: grid; gap: 12px; max-width: 760px; }
+.hh-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.45; }
+.hh-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+.hh-check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
+.hh-dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; font-size: 13.5px; }
+.hh-dl dt { color: var(--text-muted); } .hh-dl dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.hh-result { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgb(var(--accent) / .06); }
+.hh-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 640px) { .hh-cats { grid-template-columns: minmax(0, 1fr); } }
+.hh-catcol { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.hh-catline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; font-size: 13.5px; }
+.hh-catline .money { white-space: nowrap; }
+.hh-catline a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.hh-rows { display: grid; gap: 2px; }
+.hh-cardrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto; gap: 12px; align-items: center; padding: 6px 4px; }
+.hh-cardname { display: grid; gap: 1px; min-width: 0; }
+.hh-cardname > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hh-track { height: 8px; border-radius: 99px; background: var(--card-track, rgb(var(--shadow-rgb) / .08)); overflow: hidden; }
+.hh-track i { display: block; height: 100%; border-radius: inherit; background: var(--money-in, rgb(var(--accent))); }
+.hh-track i.near { background: rgb(var(--amber)); } .hh-track i.over { background: var(--expense); }
+

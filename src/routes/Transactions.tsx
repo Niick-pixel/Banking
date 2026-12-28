@@ -1,3 +1,5 @@
+import { personLabel, whoOf, type Person } from '../domain/household';
+import { usePref } from '../app/prefs';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLedger } from '../app/data';
@@ -34,6 +36,7 @@ const KIND_LABEL: Record<Transaction['kind'], string> = {
 };
 
 export default function Transactions() {
+  const [household] = usePref('household');
   const l = useLedger();
   const qa = useQuickAdd();
   // Filters can arrive in the URL from a chart click: ?month=2026-11&group=Living, ?date=2026-11-03, ?kind=income
@@ -41,6 +44,8 @@ export default function Transactions() {
   const pMonth = params.get('month') ?? '', pDate = params.get('date') ?? '', pGroup = params.get('group') ?? '', pUncat = params.get('uncat') === '1';
   // From any number in the app: ?col=living|income|moves (a column of the rule book) or ?type=card_payment|person|saved…
   const pCol = params.get('col') ?? '', pType = params.get('type') ?? '', pOld = params.get('old') === '1';
+  // Household: ?who=mine|hers|shared (from Plan → Household).
+  const pWho = (params.get('who') ?? '') as '' | Person;
   const [q, setQ] = usePersisted('tx.q', '');
   // ?q= from Reports (a shop) fills the search box.
   const pQ = params.get('q');
@@ -73,6 +78,7 @@ export default function Transactions() {
   const rctx0 = useMemo(() => ruleContextOf(l.flowCtx), [l.flowCtx]);
   const filtered = useMemo(() => l.transactions.filter((t) => {
     if (pCol || pType) { const ty = classify(t, rctx0); if (pCol && COLUMN[ty] !== pCol) return false; if (pType && ty !== pType) return false; }
+    if (pWho && whoOf(t as never, l.account) !== pWho) return false;
     if (pOld && !((l.cards.byTx.get(t.id)?.old ?? 0) > 0 || (t.kind === 'expense' && classify(t, rctx0) === 'card_payment') || (t.kind === 'debt_payment' && classify(t, rctx0) === 'loan'))) return false;
     if (kinds.length && !kinds.includes(t.kind)) return false;
     if (pDate && t.date !== pDate) return false;
@@ -88,7 +94,7 @@ export default function Transactions() {
       if (!`${t.description} ${t.notes} ${c} ${t.tags.join(' ')}`.toLowerCase().includes(s)) return false;
     }
     return true;
-  }), [l, q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, rctx0]);
+  }), [l, q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, pWho, rctx0]);
 
   const months = useMemo(() => {
     const m = new Map<string, Transaction[]>();
@@ -96,7 +102,7 @@ export default function Transactions() {
     return [...m.entries()];
   }, [filtered]);
   // Draw a few months at a time (more come in as you scroll): ten years of rows at once froze the page.
-  const prog = useProgressive(months.length, { reset: JSON.stringify([q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld]) });
+  const prog = useProgressive(months.length, { reset: JSON.stringify([q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, pWho]) });
 
   if (l.ready && !l.accounts.length) {
     return (
@@ -206,7 +212,7 @@ export default function Transactions() {
       <TasaCeroStrip />
       <BigBuysStrip />
 
-      {(pDate || pMonth || pGroup || pUncat || pCol || pType || pOld || pCat || pQ) && (
+      {(pDate || pMonth || pGroup || pUncat || pCol || pType || pOld || pCat || pQ || pWho) && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
           <span className="small muted">Showing:</span>
           {pDate && <span className="chip" aria-pressed>Day {formatDateCR(pDate)}</span>}
@@ -216,6 +222,7 @@ export default function Transactions() {
           {pCol && <span className="chip" aria-pressed>{({ living: 'Living costs', income: 'Money in', moves: 'Money moves', none: 'Corrections' } as Record<string, string>)[pCol] ?? pCol}</span>}
           {pType && <span className="chip" aria-pressed>{MOVE_TITLE[pType as MoveType] ?? pType}</span>}
           {pOld && <span className="chip" aria-pressed>Old debt paid</span>}
+          {pWho && <span className="chip" aria-pressed>{personLabel(pWho, household)}</span>}
           {pCat && <span className="chip" aria-pressed>{l.category.get(pCat)?.name ?? 'Category'}</span>}
           {pQ && <span className="chip" aria-pressed>“{pQ}”</span>}
           <button className="btn btn-sm btn-ghost" onClick={() => { if (pQ !== null) setQ(''); setParams({}, { replace: true }); setKind(''); setCat(''); }}>Clear ✕</button>

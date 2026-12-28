@@ -22,7 +22,7 @@ const KIND_NAME: Record<Transaction['kind'], string> = { expense: 'Spent', incom
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const blank = (): UserRule => ({ id: newId(), name: '', active: true, match: 'all', triggers: [{ field: 'description', op: 'word', value: '' }], actions: [{ type: 'category', categoryId: '' }], stop: false, onImport: true, createdAt: Date.now() });
 const newTrigger = (f: Trigger['field']): Trigger => f === 'description' || f === 'notes' ? { field: f, op: 'word', value: '' } : f === 'amount' ? { field: 'amount', op: 'gt', value: 0 } : f === 'weekday' ? { field: 'weekday', days: [0, 6] } : f === 'kind' ? { field: 'kind', value: 'expense' } : { field: f, value: '' } as Trigger;
-const newAction = (t: Action['type']): Action => t === 'category' ? { type: t, categoryId: '' } : t === 'tag' ? { type: t, tag: '' } : t === 'rename' ? { type: t, description: '' } : t === 'note' ? { type: t, text: '' } : t === 'split' ? { type: t, lines: [{ categoryId: '', pct: 50 }, { categoryId: '', pct: 50 }] } : { type: t };
+const newAction = (t: Action['type']): Action => t === 'category' ? { type: t, categoryId: '' } : t === 'tag' ? { type: t, tag: '' } : t === 'rename' ? { type: t, description: '' } : t === 'note' ? { type: t, text: '' } : t === 'split' ? { type: t, lines: [{ categoryId: '', pct: 50 }, { categoryId: '', pct: 50 }] } : t === 'who' ? { type: t, who: 'shared' } : { type: t } as Action;
 
 export default function Rules() {
   const l = useLedger();
@@ -158,6 +158,7 @@ function Editor({ rule, onClose, onSave }: { rule: UserRule; onClose: () => void
                 <button className="btn btn-ghost btn-sm" onClick={() => setA(i, { ...a, lines: [...a.lines, { categoryId: '', pct: 10 }] })}><Plus size={13} /> Line</button>
                 {splitSum(a.lines) !== 100 && <span role="alert" className="small" style={{ color: 'var(--expense)' }}>Adds up to {splitSum(a.lines)}%; make the lines add up to 100%.</span>}
               </span>}
+              {a.type === 'who' && <select className="input" aria-label="Who" value={a.who} onChange={(e) => setA(i, { ...a, who: e.target.value as 'mine' | 'hers' | 'shared' })}><option value="mine">You</option><option value="hers">Partner</option><option value="shared">Shared</option></select>}
               {(a.type === 'unneeded' || a.type === 'reviewed') && <span className="small faint">{a.type === 'unneeded' ? 'Counts in Weak spots as something you didn’t need.' : 'Takes it off To review.'}</span>}
               <button className="icon-btn" aria-label="Remove action" onClick={() => set({ actions: r.actions.filter((_, j) => j !== i) })}><X size={15} /></button>
             </div>
@@ -195,6 +196,7 @@ function Preview({ rules, title, onClose, onDone }: { rules: UserRule[]; title: 
     if (added.length) parts.push(`+ ${added.join(', ')}`);
     if (c.before.notes !== c.after.notes) parts.push('note added');
     if (c.before.reviewed === false && c.after.reviewed) parts.push('reviewed');
+    if (c.before.who !== c.after.who) parts.push(`who → ${c.after.who}`);
     return parts.join(' · ') || 'updated';
   };
   return (

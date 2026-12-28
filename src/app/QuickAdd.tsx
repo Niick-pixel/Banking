@@ -25,6 +25,8 @@ import { GlassBtn } from '../design/liquid';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { ClipboardPaste, X } from 'lucide-react';
 import { parseAlertText, patternLabel, planPaste, type PasteFill } from '../domain/pastealert';
+import { usePref } from './prefs';
+import { devicePerson, personLabel, type Person } from '../domain/household';
 
 /** The account that holds money put into stock to resell (an investment): created once. */
 /** The Income category store sales go to: yours if you have one ("Sales", "Ventas"…), else "Store sales" is created once. */
@@ -122,6 +124,10 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
   });
   const [amountRaw, setAmountRaw] = useState(edit && 'amount' in edit ? String(edit.amount / 100) : preset?.amount ? String(preset.amount / 100) : '');
   const [description, setDescription] = useState(edit?.description ?? preset?.description ?? '');
+  // Household (v0.63): who it's for. New movements start as this device's person; an alert's card sets its holder.
+  const [household] = usePref('household');
+  const [who, setWho] = useState<Person | undefined>(edit ? edit.who : household.enabled ? devicePerson() : undefined);
+  const cardLast4 = useRef<string | undefined>(edit?.cardLast4);
   const [categoryId, setCategoryId] = useState(!edit && preset?.categoryId ? preset.categoryId : edit && 'categoryId' in edit ? edit.categoryId ?? (edit.kind === 'expense' ? edit.splits?.find((x) => !x.note && !x.unneeded)?.categoryId ?? edit.splits?.[0]?.categoryId ?? '' : '') : '');
   const [date, setDate] = useState(edit?.date ?? '');
   const [direction, setDirection] = useState<'deposit' | 'withdrawal'>(edit?.kind === 'savings' ? edit.direction : 'deposit');
@@ -346,6 +352,8 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
       id: edit?.id ?? newId(), date, dateEstimated: edit && edit.date === date ? edit.dateEstimated : false, currency: 'CRC' as const,
       description: description.trim(), tags: kind === 'expense' && feeOnCard.current ? [...new Set([...(edit?.tags ?? []).filter((x) => x !== 'card-payment'), 'card-charge'])] : kind === 'card_payment' ? (edit?.tags ?? []).filter((x) => x !== 'card-charge') : edit?.tags ?? [], notes: edit?.notes ?? pasteNotes.current, importBatchId: edit?.importBatchId,
       createdAt: edit?.createdAt ?? now, updatedAt: now, fx,
+      ...(who && (household.enabled || edit?.who) ? { who } : {}),
+      ...(cardLast4.current ? { cardLast4: cardLast4.current } : {}),
     };
     const f = keySide(from), t = keySide(to);
     let tx: unknown;
@@ -534,6 +542,8 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
     if (f.description) setDescription(f.description);
     setDate(f.date);
     pasteNotes.current = f.notes;
+    cardLast4.current = f.cardLast4;
+    if (f.holder && household.enabled) setWho(f.holder);
     setKindSet(true);
     if (k === kind) { if (fromKey) setFrom(fromKey); if (toKey) setTo(toKey); if (f.categoryId) setCategoryId(f.categoryId); }
     else { pendingFill.current = { from: fromKey, to: toKey, cat: f.categoryId ?? '' }; setKind(k); }
@@ -663,6 +673,10 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
             <label htmlFor="qa-desc">Description {!description.trim() && <span className="req">required</span>}<InfoTip text="A few words to recognise it later, like the shop. It also teaches the app which category to suggest." /></label>
             <input id="qa-desc" required className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Walmart, Uber, rent…" />
           </div>
+          {household.enabled && (kind === 'expense' || kind === 'refund' || kind === 'income') && (
+            <ChipGroup<Person> inline size="sm" label="Who" value={who ?? 'mine'} onChange={(v) => setWho(v ?? undefined)}
+              options={(['mine', 'hers', 'shared'] as Person[]).map((p) => ({ value: p, label: personLabel(p, household) }))} />
+          )}
           {kind === 'expense' && !showItems && (
             <GlassBtn type="button" className="btn btn-sm qa-items-toggle" onClick={() => { setShowItems(true); if (!items.length) setItems([{ id: newId(), name: '', raw: '', cat: '', unneeded: true }]); }}>＋ Break it down into items <span className="small faint">(flag what you didn't need)</span></GlassBtn>
           )}

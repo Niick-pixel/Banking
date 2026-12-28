@@ -1,3 +1,6 @@
+import { usePref } from '../app/prefs';
+import { ExtraCardsEditor } from './household/ExtraCards';
+import { personLabel } from '../domain/household';
 import { useState } from 'react';
 import { useLedger } from '../app/data';
 import { Glass, Pill } from '../design/components';
@@ -134,6 +137,7 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
   const [opening, setOpening] = useState(String(Math.abs(a.openingBalance) / 100));
   const [owed, setOwed] = useState(a.openingBalance < 0);
   const [err, setErr] = useState('');
+  const [household] = usePref('household');
   async function save() {
     const amt = opening.trim() === '' ? 0 : parseAmountInput(opening, a.currency);
     if (amt === null) { setErr('Can’t read the opening balance'); return; }
@@ -166,6 +170,11 @@ function AccountForm({ account, onDone }: { account?: Account; onDone: () => voi
       </>}
       {(a.type === 'credit_card' || a.type === 'checking') && <div className="field"><label htmlFor="ac-l4">Card ends in (4 digits)</label><input id="ac-l4" className="input" inputMode="numeric" maxLength={4} placeholder="e.g. 1234, to match BAC alerts" value={a.cardLast4 ?? ''} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setA({ ...a, cardLast4: v.length === 4 ? v : undefined }); }} /></div>}
       {(a.type === 'checking' || a.type === 'savings') && <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!!a.sinpeMovil} onChange={(e) => setA({ ...a, sinpeMovil: e.target.checked || undefined })} /> My SINPE Móvil number is linked to this account (for BAC alerts)</label>}
+      {a.type === 'credit_card' && <ExtraCardsEditor account={a} household={household} onChange={(extraCards) => setA({ ...a, extraCards })} />}
+      {household.enabled && <div className="field"><label htmlFor="ac-owner">Whose account</label>
+        <select id="ac-owner" className="input" value={a.owner ?? 'mine'} onChange={(e) => setA({ ...a, owner: e.target.value === 'mine' ? undefined : e.target.value as 'hers' | 'shared' })}>
+          {(['mine', 'hers', 'shared'] as const).map((p) => <option key={p} value={p}>{p === 'mine' ? 'Yours' : p === 'hers' ? personLabel('hers', household) : 'Shared (both)'}</option>)}
+        </select></div>}
       {err && <p role="alert" style={{ color: 'var(--expense)', margin: 0 }}>{err}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
         {account && <button type="button" className="btn btn-ghost" onClick={() => void saveAccount({ ...a, archived: true }).then(onDone)}>Archive</button>}

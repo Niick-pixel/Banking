@@ -8,6 +8,7 @@
 import type { Account, Category, Debt, Lending, Transaction } from './schemas';
 import { guessCategory } from '../coach/autocat';
 import { addDays } from '../lib/dates';
+import { cardFor } from './household';
 import { FARE_DESCRIPTION, isSinpeMovil, isSinpeTp, planSinpeIn, sinpeAccount, SINPE_IN, transportCategory, type SinpeOption } from './sinpe';
 
 export interface BankAlert {
@@ -41,8 +42,8 @@ const KIND: Record<string, 'expense' | 'refund' | 'withdrawal'> = {
 
 /** The account a card number belongs to (same currency first: BAC cards often have a ₡ and a $ side). */
 export function accountForCard(accounts: Account[], last4: string, currency: string): Account | undefined {
-  const mine = accounts.filter((a) => !a.archived && a.cardLast4 === last4);
-  return mine.find((a) => a.currency === currency) ?? mine[0];
+  // Your own card first, then an extension card on someone's card (v0.63, Household).
+  return cardFor(accounts, last4, currency)?.account;
 }
 
 export function planAlert(alert: BankAlert, accounts: Account[], txs: Transaction[], categories: Category[], now = Date.now(), extras: AlertExtras = {}): AlertPlan {
@@ -79,6 +80,8 @@ export function planAlert(alert: BankAlert, accounts: Account[], txs: Transactio
     id: `bac-${alert.id.replace(/[^\w-]/g, '-')}`.slice(0, 64), kind: 'expense', date, dateEstimated: false, description: name, currency: alert.currency,
     amount: alert.amount, from: { accountId: account.id }, categoryId: validGuess?.categoryId ?? '', tags: ['bank-alert'],
     notes, createdAt: now, updatedAt: now,
+    // The card used: an extension card's purchases belong to its holder (Household).
+    ...(alert.last4 && /^\d{4}$/.test(alert.last4) ? { cardLast4: alert.last4 } : {}),
   } as unknown as Transaction;
   if (fare) return { action: 'review', account, categoryId: fare.id, draft: { ...draft, categoryId: fare.id } as Transaction, why: `A bus or train fare (SINPE-TP): ${fare.name}?` };
   if (!validGuess) return { action: 'review', account, draft, why: isSinpeTp(alert.merchant) ? 'A bus or train fare (SINPE-TP): pick its category once.' : 'New place: pick a category once and it’ll be automatic next time.' };

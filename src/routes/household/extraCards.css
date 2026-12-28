@@ -1,0 +1,9 @@
+/* Extension cards inside a card's form */
+.xc-box { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--input-border); }
+.xc-head { display: grid; gap: 2px; }
+.xc-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.xc-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+.xc-list li > span:first-child { display: flex; gap: 8px; min-width: 0; }
+.xc-list li > .small { grid-column: 1; }
+.xc-list li > button { grid-column: 2; grid-row: 1 / span 2; }
+.xc-form { display: grid; gap: 8px; }
