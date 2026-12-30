@@ -15,7 +15,7 @@ import type { RateSource } from '../fx/rates';
 import { cuotaFirstDefault, todayISO } from '../lib/dates';
 import { TransactionSchema, type FxInfo, type Side, type Transaction } from '../domain/schemas';
 import { ensureLentAccount } from '../routes/Lending';
-import { lastAuditId, newId, saveLending, saveCategory, saveInstallmentPlan, saveProduct, saveTransaction, undoAudit } from '../db/repo';
+import { deleteTransactions, lastAuditId, newId, saveLending, saveCategory, saveInstallmentPlan, saveProduct, saveTransaction, undoAudit } from '../db/repo';
 import { restock, stockOf, unitsSold } from '../domain/inventory';
 import { ProductSchema, type Category } from '../domain/schemas';
 import { ensureInvestmentCategory } from './investment';
@@ -113,18 +113,15 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
   const [kind, setKind] = useState<Kind>(initKind);
   // Her money (anyone you owe personally): she gave you money (you owe more) or you paid her back (you owe less).
   const [personDir, setPersonDir] = useState<'gave' | 'paid' | ''>(edit?.kind === 'debt_draw' ? 'gave' : edit && initKind === 'person' ? 'paid' : preset?.personDir ?? '');
-  // A new movement starts with nothing chosen: the kind decides what the rest asks, so the rest waits for it.
+  // A new movement starts with nothing chosen, and every question can be answered in any order: the date, the amount,
+  // the account or the category first. Picking a category before the kind picks the kind it belongs to.
   const [kindSet, setKindSet] = useState(!!edit || !!startKind || !!startProduct);
   const pickKind = (v: Kind) => { setKindSet(true); setKind(v); };
-  // Until the kind is chosen the other questions are inert: greyed, skipped by Tab and screen readers.
   const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    const f = formRef.current;
-    if (!f) return;
-    const parts = [...f.querySelectorAll<HTMLElement>('.qa-col > :not(.qa-kind)'), ...(f.closest('.sheet, [role=dialog]')?.querySelectorAll<HTMLElement>('.qa-strip') ?? [])];
-    for (const el of parts) el.inert = !kindSet;
-  });
-  const [amountRaw, setAmountRaw] = useState(edit && 'amount' in edit ? String(edit.amount / 100) : preset?.amount ? String(preset.amount / 100) : '');
+  // A purchase split with someone has a partner movement (their part) with the same linkId: reopen it with the split
+  // filled in and the whole amount, so saving again updates that partner instead of adding another one.
+  const partner = useMemo(() => (edit?.kind === 'expense' && edit.linkId ? l.transactions.find((t) => t.linkId === edit.linkId && t.id !== edit.id && t.tags.includes('split')) : undefined), [edit, l.transactions]);
+  const [amountRaw, setAmountRaw] = useState(edit && 'amount' in edit ? String((edit.amount + (partner && 'amount' in partner ? partner.amount : 0)) / 100) : preset?.amount ? String(preset.amount / 100) : '');
   const [description, setDescription] = useState(edit?.description ?? preset?.description ?? '');
   // Household (v0.63): who it's for. New movements start as this device's person; an alert's card sets its holder.
   const [household] = usePref('household');
@@ -139,8 +136,8 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
   const [productId, setProductId] = useState(edit?.productId ?? (edit?.tags.includes('sale') ? OTHER : startProduct ?? ''));
   const other = productId === OTHER;
   // Split: part of this purchase was for someone else (e.g. your girlfriend pays half by owing you less).
-  const [splitWith, setSplitWith] = useState('');
-  const [shareRaw, setShareRaw] = useState('');
+  const [splitWith, setSplitWith] = useState(() => (partner?.kind === 'debt_payment' ? `debt:${partner.debtId}` : partner?.kind === 'transfer' && partner.lendingId ? `lend:${l.lendings.find((x) => x.id === partner.lendingId)?.person ?? ''}` : ''));
+  const [shareRaw, setShareRaw] = useState(partner && 'amount' in partner ? String(partner.amount / 100) : '');
   const [newPerson, setNewPerson] = useState('');
   // Itemized purchase: lines with their own category, and a "didn't need it" flag for the weak-spots analysis.
   type Item = { id: string; name: string; raw: string; cat: string; unneeded: boolean };
@@ -198,7 +195,18 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
   const wantGroups: Record<Kind, string[]> = {
     expense: ['Fixed', 'Living', 'Discretionary', 'Debt Service'], tasa_cero: ['Fixed', 'Living', 'Discretionary'], refund: ['Fixed', 'Living', 'Discretionary'], income: ['Income'], sale: [], investment: [], transfer: [], savings: ['Savings'], debt_payment: ['Debt Service'], card_payment: [], person: [],
   };
-  const cats = l.categories.filter((c) => !c.archived && wantGroups[kind].includes(c.group));
+  // Before the kind is chosen, spending and income categories are both offered.
+  const cats = l.categories.filter((c) => !c.archived && (kindSet ? wantGroups[kind] : [...wantGroups.expense, 'Income']).includes(c.group));
+  /** A category picked before the kind: the kind follows from it (income, a card or loan payment, else spending). */
+  const pickCategory = (id: string) => {
+    if (!kindSet && id) {
+      const c = l.category.get(id);
+      const k: Kind = c?.group === 'Income' ? 'income' : c && isCardPaymentCategory(c) ? 'card_payment' : c?.group === 'Debt Service' ? 'debt_payment' : 'expense';
+      if (k !== kind) keepPlaces.current = id;
+      pickKind(k);
+    }
+    setCategoryId(id); setAutoPicked(false);
+  };
   const txKind: Transaction['kind'] = kind === 'person' ? (personDir === 'gave' ? 'debt_draw' : 'debt_payment') : kind === 'tasa_cero' ? 'expense' : kind === 'sale' || kind === 'refund' ? 'income' : kind === 'investment' ? 'expense' : kind === 'card_payment' ? 'transfer' : kind;
   const sold = useMemo(() => unitsSold(l.transactions), [l.transactions]);
   const onHand = (pid: string) => { const p = l.products.find((x) => x.id === pid); return p ? stockOf(p, sold) + (edit?.productId === pid ? edit.qty ?? 1 : 0) : 0; };
@@ -312,9 +320,11 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
     // Filled from a pasted alert: the kind changed with it, so its places and category stay.
     if (pendingFill.current) { const f = pendingFill.current; pendingFill.current = null; setFrom(f.from); setTo(f.to); setCategoryId(f.cat); if (kind !== 'person') setPersonDir(''); return; }
     if (keepPlaces.current !== null) { setCategoryId(keepPlaces.current); keepPlaces.current = null; return; }
-    // Every place is picked by you; only the accounts that fit this kind are offered.
-    setFrom(''); setTo('');
-    setCategoryId('');
+    // What you already answered stays when it still fits: the account you paid from (not a fund inside it) and a
+    // category of the new kind. Where it goes (to) is asked again.
+    if (from.includes('|') && from.split('|')[1]) setFrom('');
+    setTo('');
+    if (categoryId && !wantGroups[kind].includes(l.category.get(categoryId)?.group ?? '')) setCategoryId('');
     if (kind !== 'person') setPersonDir('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, direction]);
@@ -391,7 +401,11 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
         ? { ...base, kind: 'debt_draw', to: f, amount, debtId }
         : { ...base, kind: 'debt_payment', from: f, amount, debtId, categoryId: payDebtCat || undefined, interestPortion: 0 }; break;
     }
-    const parsed = TransactionSchema.safeParse(tx);
+    // All of it was for them: there's no purchase of yours left, only their part (a debt payment or money lent).
+    const whole = kind === 'expense' && !!splitWith && !!share && share >= (amount ?? 0);
+    if (kind === 'expense' && splitWith && share && amount && share > amount) { setError(tr('qa.err.share')); return; }
+    if (whole && liveItems.length) { setError(tr('qa.err.wholeItems')); return; }
+    const parsed = TransactionSchema.safeParse(whole ? { ...(tx as object), amount: share } : tx);
     if (!parsed.success) {
       const msg = parsed.error.issues.map((i) => (i.path.join('.') === 'categoryId' ? tr('qa.err.category') : i.path[0] === 'debtId' ? tr('qa.err.debt') : i.message)).join(' · ');
       setError(msg); return;
@@ -403,20 +417,26 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
       if (itemsTotal < mine && !categoryId) { setError(tr('qa.err.catRest')); return; }
     }
     if (splitWith && share && kind === 'expense') {
-      if (share >= amount) { setError(tr('qa.err.share')); return; }
       if (splitWith === 'lend:new' && !newPerson.trim()) { setError(tr('qa.err.who')); return; }
     }
-    await saveTransaction(parsed.data);
+    if (!whole) await saveTransaction(parsed.data);
+    else if (edit && edit.kind === 'expense' && partner) await deleteTransactions([edit.id]); // it was split: the partner takes over
+    // The split was taken off (or it isn't a purchase any more): their old part goes too.
+    if (partner && !(kind === 'expense' && splitWith && share)) await deleteTransactions([partner.id]);
     if (kind === 'expense' && splitWith && share && f) {
       const t0 = parsed.data;
       const what = description.trim() || l.category.get(categoryId)?.name || 'shared purchase';
       const now2 = Date.now();
-      const common = { id: newId(), date, dateEstimated: false, currency: 'CRC' as const, tags: ['split'], notes: '', linkId: t0.linkId, createdAt: now2, updatedAt: now2 };
+      // Editing: update their existing part rather than add a second one. All of it for them on a purchase that wasn't
+      // split yet: the purchase itself becomes their part (same id), so nothing is left behind.
+      const id = partner?.id ?? (whole && edit?.kind === 'expense' ? edit.id : newId());
+      const common = { id, date, dateEstimated: false, currency: 'CRC' as const, tags: whole ? ['split', 'for-them'] : ['split'], notes: whole ? base.notes : '', linkId: t0.linkId ?? newId(),
+        ...(whole ? { fx: base.fx, ...(base.cardLast4 ? { cardLast4: base.cardLast4 } : {}) } : {}), createdAt: partner?.createdAt ?? now2, updatedAt: now2 };
       if (splitWith.startsWith('debt:')) {
         // Their half pays down what you owe them: a debt payment made with this same card/account.
         const d = l.debts.find((x) => x.id === splitWith.slice(5))!;
         const cat = debtCategory(d, l.categories)?.id ?? d.categoryId ?? l.categories.find((c) => c.group === 'Debt Service' && !c.archived && !isCardPaymentCategory(c))?.id;
-        await saveTransaction(TransactionSchema.parse({ ...common, kind: 'debt_payment', from: f, amount: share, debtId: d.id, categoryId: cat, interestPortion: 0, description: `${d.creditor.split(/\s[-–]\s/)[0]}'s part: ${what}` }));
+        await saveTransaction(TransactionSchema.parse({ ...common, kind: 'debt_payment', from: f, amount: share, debtId: d.id, categoryId: cat, interestPortion: 0, description: whole ? what : `${d.creditor.split(/\s[-–]\s/)[0]}'s part: ${what}` }));
         const before = debtStatus(d, l.transactions.filter((t) => !(edit?.linkId && t.linkId === edit.linkId && t.id !== edit.id))).balance;
         announce(`${formatMoney(share, 'CRC')} taken off what you owe ${d.creditor.split(/\s[-–]\s/)[0]}. You now owe ${formatMoney(Math.max(0, before - share), 'CRC')}.`);
       } else {
@@ -425,7 +445,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
         const rec = await ensureLentAccount(l.accounts);
         let lending = l.lendings.find((x) => x.status === 'open' && x.person.trim().toLowerCase() === person.toLowerCase());
         if (!lending) { lending = { id: newId(), person, description: 'Shared purchases', currency: 'CRC', lentOn: date, status: 'open', notes: '', createdAt: now2, updatedAt: now2 }; await saveLending(lending); }
-        await saveTransaction(TransactionSchema.parse({ ...common, kind: 'transfer', from: f, to: { accountId: rec.id }, amount: share, lendingId: lending.id, description: `${person}'s part: ${what}` }));
+        await saveTransaction(TransactionSchema.parse({ ...common, kind: 'transfer', from: f, to: { accountId: rec.id }, amount: share, lendingId: lending.id, description: whole ? what : `${person}'s part: ${what}` }));
         announce(`${formatMoney(share, 'CRC')} added to what ${person} owes you (Money I lent).`);
       }
     }
@@ -449,7 +469,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
     kind === 'person' && !debtId ? tr('qa.m.who') : null,
     !from ? (kind === 'income' || kind === 'sale' || kind === 'refund' || (kind === 'person' && personDir === 'gave') ? tr('qa.m.landed') : kind === 'tasa_cero' ? tr('qa.m.card') : tr('qa.m.cameFrom')) : null,
     usdMode && !rate ? tr('qa.m.rate') : null,
-    kind !== 'transfer' && kind !== 'sale' && kind !== 'investment' && kind !== 'person' && !categoryId && !(kind === 'expense' && liveItems.length && liveItems.every((i) => i.cat) && amount && itemsTotal >= amount - (splitWith ? share : 0)) && (needsCategory || kind === 'expense') ? tr('qa.m.category') : null,
+    kind !== 'transfer' && kind !== 'sale' && kind !== 'investment' && kind !== 'person' && !categoryId && !(kind === 'expense' && liveItems.length && liveItems.every((i) => i.cat) && amount && itemsTotal >= amount - (splitWith ? share : 0)) && !(kind === 'expense' && splitWith && amount && share >= amount) && (needsCategory || kind === 'expense') ? tr('qa.m.category') : null,
     kind === 'sale' && !product && !other ? tr('qa.m.product') : null,
     kind === 'debt_payment' && !debtId ? tr('qa.m.debt') : null,
     kind === 'tasa_cero' && l.account.get(from.split('|')[0]!)?.type !== 'credit_card' ? tr('qa.m.card') : null,
@@ -527,6 +547,9 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
       : moveType === 'stock' ? tr('qa.e.stock') : tr('qa.e.between'),
     none: tr('qa.e.none'),
   })[COLUMN[moveType]];
+  // All of it was for someone else: none of it is your spending.
+  const allTheirs = kind === 'expense' && !!splitWith && !!amount && share >= amount;
+  const effectNow = allTheirs ? (splitWith.startsWith('debt:') ? tr('qa.e.allOffDebt', { who: l.debts.find((d) => `debt:${d.id}` === splitWith)?.creditor.split(/\s[-–]\s/)[0] ?? '' }) : tr('qa.e.allLent')) : effect;
 
   // Paste a bank or SINPE Móvil alert: it fills the form, never saves. Nothing readable: the form stays as it was.
   const [pasteBox, setPasteBox] = useState<{ text: string; msg: string } | null>(preset?.paste === true ? { text: '', msg: '' } : null);
@@ -604,7 +627,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
   ) : null;
 
   const strip = l.accounts.length ? (<>{pasteUi}
-    <div className={`qa-strip${!kindSet ? ' qa-locked' : ''}${need(!date)}`}>
+    <div className={`qa-strip${need(!date)}`}>
       <ChipGroup<string> inline size="sm" compact label={tr('qa.date')} value={dateChoice} required onChange={(v) => { if (v === 'today') setDate(dayChip(0)); else if (v === 'yesterday') setDate(dayChip(1)); else if (v === 'two') setDate(dayChip(2)); }}
         options={[{ value: 'today', label: tr('common.today') }, { value: 'yesterday', label: tr('qa.yesterday') }, { value: 'two', label: tr('qa.twoDays') }, ...(dateChoice === 'other' && date ? [{ value: 'other', label: date.split('-').reverse().join('/') }] : [])]} />
       <input className="input qa-date" type="date" aria-label={tr('qa.otherDate')} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
@@ -629,7 +652,7 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
       actions={<>{!edit && l.accounts.length > 0 && <button type="button" className="btn btn-sm qa-paste-btn" onClick={() => void pasteFromClipboard()} title={tr('qa.p.btnTitle')}><ClipboardPaste size={14} /> {tr('qa.p.btn')}</button>}<span className="small faint key-hint" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><kbd>Tab</kbd> {tr('qa.kNext')} <kbd>1–9</kbd> {tr('qa.kPick')} <kbd>Esc</kbd> {tr('qa.kClose')}</span></>}
       strip={strip} footer={footer}>
       {!l.accounts.length ? <p className="muted">{tr('qa.noAccounts')}</p> : (
-      <form ref={formRef} className={`qa-grid ${kind === 'expense' && showItems ? 'has-items' : ''} ${kindSet ? '' : 'kind-pending'}`} onSubmit={(e) => { e.preventDefault(); tryCommit(false); }}
+      <form ref={formRef} className={`qa-grid ${kind === 'expense' && showItems ? 'has-items' : ''}`} onSubmit={(e) => { e.preventDefault(); tryCommit(false); }}
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return;
           if (e.shiftKey && !edit) { e.preventDefault(); tryCommit(true); return; }
@@ -782,10 +805,10 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
               {guess && guess.mode !== 'ask' && cats.some((c) => c.id === guess.categoryId) && <span className="chipgroup-aside guess">{tr('qa.suggested')} · {Math.round(guess.confidence * 100)}% · n {guess.similar}</span>}
             </div>
             <div className={`qa-cat-box scroll-box${need(catMissing)}`}>
-              {suggested.length > 0 && <ChipGroup<string> size="sm" label={tr('qa.usually')} value={categoryId || null} onChange={(v) => { setCategoryId(v ?? ''); setAutoPicked(false); }} allowNone
+              {suggested.length > 0 && <ChipGroup<string> size="sm" label={tr('qa.usually')} value={categoryId || null} onChange={(v) => pickCategory(v ?? '')} allowNone
                 options={suggested.map((id) => ({ value: id, label: l.category.get(id)?.name ?? '' }))} />}
               {groups.map((g) => (
-                <ChipGroup<string> key={g} size="sm" label={GROUP_KEY[g] ? tr(GROUP_KEY[g]!) : g} value={categoryId || null} onChange={(v) => { setCategoryId(v ?? ''); setAutoPicked(false); }} allowNone
+                <ChipGroup<string> key={g} size="sm" label={GROUP_KEY[g] ? tr(GROUP_KEY[g]!) : g} value={categoryId || null} onChange={(v) => pickCategory(v ?? '')} allowNone
                   options={cats.filter((c) => c.group === g).map((c) => ({ value: c.id, label: c.name }))} />
               ))}
             </div>
@@ -852,10 +875,10 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
           <div className="qa-summary group fill">
             <span className="label">{tr('qa.thisMovement')}</span>
             <span className="qa-big money" style={{ color: kind === 'income' || kind === 'sale' || kind === 'refund' ? 'var(--income)' : kind === 'expense' ? 'var(--expense)' : kind === 'savings' ? 'var(--savings)' : kind === 'debt_payment' ? 'var(--debt)' : 'var(--text)' }}>{amount ? formatMoney(amount, 'CRC') : '₡—'}</span>
-            {effect && <span className={`qa-effect col-${COLUMN[moveType!]}`}>{effect}</span>}
+            {effectNow && <span className={`qa-effect col-${allTheirs ? 'moves' : COLUMN[moveType!]}`}>{effectNow}</span>}
             {cardSplit && (cardSplit.old + cardSplit.preApp > 0 ? <span className="small">{tr.rich('qa.paysOld', { amt: <b className="money">{formatMoney(cardSplit.old + cardSplit.preApp, 'CRC')}</b> })}{cardSplit.recent ? <>{tr.rich('qa.thenRecent', { amt: <b className="money">{formatMoney(cardSplit.recent, 'CRC')}</b> })}</> : null}. {tr('qa.apart')}</span>
               : <span className="small">{tr('qa.allRecent')}</span>)}
-            <span className="small faint">{kindLabel} · {date.split('-').reverse().join('/')} · {plc.find((p) => p.key === from)?.label ?? '—'}{hasTo && to ? ` → ${plc.find((p) => p.key === to)?.label}` : ''}</span>
+            <span className="small faint">{kindLabel}{date ? ` · ${date.split('-').reverse().join('/')}` : ''} · {plc.find((p) => p.key === from)?.label ?? '—'}{hasTo && to ? ` → ${plc.find((p) => p.key === to)?.label}` : ''}</span>
             {kind === 'expense' && amount && (splitWith && share || liveItems.length) ? (
               <dl className="qa-breakdown small">
                 <div><dt>{tr('qa.chargedTo', { acc: plc.find((p) => p.key === from)?.label ?? tr('qa.theAccount') })}</dt><dd className="money">{formatMoney(amount, 'CRC')}</dd></div>
@@ -874,9 +897,19 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
         {kind === 'expense' && showItems && (
           <div className="qa-items group" role="group" aria-label={tr('qa.itemsAria')}>
             <div className="qa-items-head">
-              <span className="label">{tr('qa.items')}</span>
-              <span className="small faint">{tr('qa.itemsHint', { cat: l.category.get(categoryId)?.name ?? tr('qa.mainCat') })}</span>
-              <button type="button" className="btn btn-sm btn-ghost" style={{ marginLeft: 'auto' }} onClick={() => { setItems([]); setShowItems(false); }}>{tr('qa.removeBreakdown')}</button>
+              <div className="qa-items-title">
+                <span className="label">{tr('qa.items')}</span>
+                <span className="small faint">{tr('qa.itemsHint', { cat: l.category.get(categoryId)?.name ?? tr('qa.mainCat') })}</span>
+              </div>
+              <div className="qa-items-sums" aria-live="polite">
+                <span className="qa-sum"><span className="lg-soft">{tr('qa.items')}</span><b className="money">{formatMoney(itemsTotal, 'CRC')}</b></span>
+                {unneededTotal > 0 && <span className="qa-sum bad"><span>{tr('qa.didntNeed')}</span><b className="money">{formatMoney(unneededTotal, 'CRC')}</b></span>}
+                {amount ? <span className="qa-sum"><span className="lg-soft">{tr('qa.rest')} · {l.category.get(categoryId)?.name ?? '—'}</span><b className="money">{formatMoney(Math.max(0, amount - (splitWith ? share : 0) - itemsTotal), 'CRC')}</b></span> : null}
+              </div>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setItems([]); setShowItems(false); }}>{tr('qa.removeBreakdown')}</button>
+            </div>
+            <div className="qa-item qa-item-cols small lg-soft" aria-hidden>
+              <span>{tr('qa.item')}</span><span className="num">{tr('qa.amountCol')}</span><span>{tr('qa.category')}</span><span>{tr('qa.didntNeedIt')}</span><span />
             </div>
             <div className="qa-items-rows">
               {items.map((i, k) => (
@@ -887,14 +920,15 @@ function QuickAddForm({ open, edit, startKind, startProduct, preset, onDone }: {
                     <option value="">{l.category.get(categoryId)?.name ? tr('qa.same', { cat: l.category.get(categoryId)!.name }) : tr('qa.categoryDots')}</option>
                     {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
-                  <label className="qa-item-flag"><input type="checkbox" checked={i.unneeded} onChange={(e) => setItem(i.id, { unneeded: e.target.checked })} /> {tr('qa.didntNeedIt')}</label>
-                  <button type="button" className="btn btn-sm btn-ghost" aria-label={tr('qa.removeItem', { n: k + 1 })} onClick={() => setItems((xs) => xs.filter((x) => x.id !== i.id))}>×</button>
+                  <button type="button" role="switch" aria-checked={i.unneeded} className={`qa-item-flag${i.unneeded ? ' on' : ''}`} onClick={() => setItem(i.id, { unneeded: !i.unneeded })}>
+                    <span className="qa-flag-dot" aria-hidden />{i.unneeded ? tr('qa.didntNeedIt') : tr('qa.neededIt')}
+                  </button>
+                  <button type="button" className="qa-item-x" aria-label={tr('qa.removeItem', { n: k + 1 })} onClick={() => setItems((xs) => xs.filter((x) => x.id !== i.id))}><X size={14} /></button>
                 </div>
               ))}
             </div>
-            <div className="qa-items-foot small">
-              <GlassBtn type="button" className="btn btn-sm" onClick={() => setItems((xs) => [...xs, { id: newId(), name: '', raw: '', cat: '', unneeded: true }])}>＋ {tr('qa.item')}</GlassBtn>
-              <span>{tr('qa.items')} <b className="money">{formatMoney(itemsTotal, 'CRC')}</b>{unneededTotal > 0 && <> · {tr('qa.didntNeedLc')} <b className="money" style={{ color: 'var(--expense)' }}>{formatMoney(unneededTotal, 'CRC')}</b></>}{amount ? <> · {tr('qa.restLc')} <b className="money">{formatMoney(Math.max(0, amount - (splitWith ? share : 0) - itemsTotal), 'CRC')}</b> {tr('qa.in')} {l.category.get(categoryId)?.name ?? '—'}</> : null}</span>
+            <div className="qa-items-foot">
+              <GlassBtn type="button" className="btn btn-sm" onClick={() => setItems((xs) => [...xs, { id: newId(), name: '', raw: '', cat: '', unneeded: true }])}>＋ {tr('qa.addItem')}</GlassBtn>
               {!amount && itemsTotal > 0 && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAmountRaw(String(itemsTotal / 100))}>{tr('qa.useItemsTotal')}</button>}
             </div>
           </div>

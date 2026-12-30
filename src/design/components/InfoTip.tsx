@@ -17,7 +17,7 @@ export function InfoTip({ text, label = 'What is this?' }: { text: string; label
     window.addEventListener('mousedown', close); window.addEventListener('keydown', close);
     return () => { window.removeEventListener('mousedown', close); window.removeEventListener('keydown', close); };
   }, [pinned]);
-  const r = btn.current?.getBoundingClientRect();
+  const r = open ? btn.current?.getBoundingClientRect() : undefined; // only while open: see FxCalc
   const left = r ? Math.min(Math.max(12, r.left + r.width / 2 - 150), window.innerWidth - 312) : 0;
   const below = r ? r.bottom + 220 < window.innerHeight : true;
   return (

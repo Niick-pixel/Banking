@@ -396,3 +396,19 @@ html.frameless .today-panel { top: calc(76px + var(--frame-h)); max-height: calc
 .shell[data-layout="center"] .page-head:has(.section-tab:nth-of-type(10)) { grid-template-columns: minmax(0, 1fr) auto; }
 .shell[data-layout="center"] .page-head:has(.section-tab:nth-of-type(10)) .page-head-tabs { grid-column: 1 / -1; grid-row: 2; margin-top: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px 10px 10px 4px; margin-bottom: -10px; }
 .shell[data-layout="center"] .page-head:has(.section-tab:nth-of-type(10)) > .page-actions { grid-column: 2; grid-row: 1; }
+
+/* v0.64 One rhythm for the top bar: every floating piece is 44 px tall, and whatever sits inside it is 36 px, exactly
+   4 px from the rim all round, so each inner pill's curve runs parallel to its capsule's (concentric: inner radius =
+   outer radius − inset). Before, the name capsule was 44, the icon row and tools 40, + Add its own height, and the
+   inner pills sat 3 or 4 px in: the curves didn't line up. The section tabs below are one step smaller (40 / 32). */
+.shell[data-layout="center"] .topnav-c { --bar-piece: 44px; --bar-in: 4px; --bar-inner: calc(var(--bar-piece) - 2 * var(--bar-in)); }
+.shell[data-layout="center"] .topnav-c :is(.topnav-left, .icon-nav.lq-floating, .lg-capsule) { height: var(--bar-piece); box-sizing: border-box; padding-top: var(--bar-in); padding-bottom: var(--bar-in); }
+.shell[data-layout="center"] .topnav-c :is(.icon-nav.lq-floating, .lg-capsule) { padding-left: var(--bar-in); padding-right: var(--bar-in); }
+.shell[data-layout="center"] .topnav-c .topnav-left { padding-right: var(--bar-in); }
+.shell[data-layout="center"] .topnav-c .icon-nav-item { height: var(--bar-inner); min-width: var(--bar-inner); }
+.shell[data-layout="center"] .topnav-c .lg-capsule :is(.bell, .btn) { height: var(--bar-inner); min-width: var(--bar-inner); }
+.shell[data-layout="center"] .topnav-c .lg-capsule .bell { width: var(--bar-inner); }
+.shell[data-layout="center"] .topnav-c .search-pill { height: var(--bar-inner); }
+.shell[data-layout="center"] .topnav-c .lg-tint { height: var(--bar-piece); border-radius: 999px; padding: 0 20px; }
+.section-tabs.lq-floating { --tabs-in: 4px; padding: var(--tabs-in) !important; height: 40px; box-sizing: border-box; }
+.section-tabs.lq-floating.lg-switch .section-tab { height: 32px; }

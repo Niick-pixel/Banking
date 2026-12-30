@@ -26,6 +26,20 @@ export interface LiquidOptions {
   lens?: 'kept' | 'moving' | 'never';
 }
 
+/* Every switch on screen measures itself in ONE shared frame callback: all reads first, then all writes. Measuring
+ * straight from the observers forced a full layout of the half-built page for each switch, many times per page switch
+ * (profiled v0.64: ~250 ms of forced layout over four section switches with the CPU slowed 4×). */
+type Job = { measure: () => (() => void) | void };
+const jobs = new Map<object, Job>();
+let batch = 0;
+const flush = () => {
+  batch = 0;
+  const list = [...jobs.values()]; jobs.clear();
+  const writes = list.map((j) => j.measure());
+  for (const w of writes) w?.();
+};
+const schedule = (key: object, job: Job) => { jobs.set(key, job); if (!batch) batch = requestAnimationFrame(flush); };
+
 export function useLiquidSwitch(rootRef: RefObject<HTMLElement | null>, { lens = 'moving' }: LiquidOptions = {}) {
   useEffect(() => {
     const root = rootRef.current;
@@ -93,22 +107,31 @@ export function useLiquidSwitch(rootRef: RefObject<HTMLElement | null>, { lens =
     const run = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
     const snap = () => { Object.assign(s, goal, { vx: 0, vy: 0, vw: 0, vh: 0 }); cancelAnimationFrame(frame); frame = 0; lensOff(); paint(); };
 
-    /** Point the pill at the selected item. `animate`: travel there (lifted); otherwise jump. */
+    /** Point the pill at the selected item. `animate`: travel there (lifted); otherwise jump. Batched: see schedule. */
+    let wantAnimate = false;
     const follow = (animate: boolean) => {
+      wantAnimate = wantAnimate || animate;
+      schedule(key, { measure: () => { const a = wantAnimate; wantAnimate = false; return measure(a); } });
+    };
+    const key = {};
+    const measure = (animate: boolean): (() => void) | void => {
+      if (!root.isConnected) return;
       const list = items(), i = list.findIndex((n) => n.matches(SELECTED));
       // The same row as before? Count the options, not their words: the icon row writes the current section's name
       // into itself, so comparing words made it a "new" row on every click and the pill always jumped.
       const sameRow = list.length === count;
       count = list.length;
-      thumb.style.visibility = i < 0 ? 'hidden' : '';
-      if (i < 0) { now = -1; return; }
+      if (i < 0) { now = -1; return () => { thumb.style.visibility = 'hidden'; }; }
       const b = box(list[i]!);
-      Object.assign(goal, b);
-      size(b.w, b.h);
-      const changed = i !== now;
-      now = i;
-      if (!animate || !sameRow || motionOff() || matchMedia('(prefers-reduced-motion: reduce)').matches || !s.w) return snap();
-      if (changed) { lensOn(); run(); } else if (!frame) snap();
+      return () => {
+        thumb.style.visibility = '';
+        Object.assign(goal, b);
+        size(b.w, b.h);
+        const changed = i !== now;
+        now = i;
+        if (!animate || !sameRow || motionOff() || matchMedia('(prefers-reduced-motion: reduce)').matches || !s.w) return snap();
+        if (changed) { lensOn(); run(); } else if (!frame) snap();
+      };
     };
 
     const nearest = (cx: number, cy: number) => {
@@ -156,9 +179,10 @@ export function useLiquidSwitch(rootRef: RefObject<HTMLElement | null>, { lens =
     root.addEventListener('pointermove', onMove);
     root.addEventListener('pointerup', onUp);
     root.addEventListener('pointercancel', onUp);
+    if (!s.w) thumb.style.visibility = 'hidden'; // until the first batched measure places it
     follow(false);
     return () => {
-      mo.disconnect(); ro.disconnect(); cancelAnimationFrame(frame); lensOff();
+      mo.disconnect(); ro.disconnect(); cancelAnimationFrame(frame); jobs.delete(key); lensOff();
       root.removeEventListener('pointerdown', onDown); root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerup', onUp); root.removeEventListener('pointercancel', onUp);
     };
