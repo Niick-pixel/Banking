@@ -128,7 +128,8 @@ export function NotificationBell() {
     if (n.primary?.run) { await n.primary.run(); return; }
     if (n.primary?.to) { setOpen(false); nav(n.primary.to); }
   };
-  const rect = btn.current?.getBoundingClientRect();
+  // Measured only while open (see FxCalc).
+  const rect = open ? btn.current?.getBoundingClientRect() : undefined;
 
   return (
     <>

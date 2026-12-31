@@ -8,12 +8,11 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { CalendarClock, Moon, Palette, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { CalendarClock, Palette, SlidersHorizontal, X } from 'lucide-react';
 import { openThemeStudio } from './ThemeStudio';
 import { LiquidRow } from '../design/LiquidRow';
 import { GLASS, useGlass } from '../design/lg/useGlass';
 import { canonicalPath, SECTIONS, SETTINGS_PATHS, sectionFor } from './nav';
-import { useTheme } from './theme';
 import { useLedger } from './data';
 import { useCoach } from './coach';
 import { useCalendar, usePendingReminders } from './useRecurring';
@@ -104,18 +103,14 @@ export function IconNav({ currentId, badges, entry }: { currentId?: string; badg
   );
 }
 
-/** Bottom-left corner: light/dark, and Settings (with a dot when saving needs you). */
+/** Bottom-left corner: Theme studio and Settings (with a dot when saving needs you). Light/dark lives in
+ *  Settings → Appearance and the Theme studio (no separate switch: it wasn't asked for). */
 export function CornerTools({ syncText, syncDot, attention }: { syncText: string; syncDot: string; attention: boolean }) {
-  const { resolved, setTheme } = useTheme();
   const t = useT();
   const loc = useLocation();
   const inSettings = SETTINGS_PATHS.includes(loc.pathname);
-  const dark = resolved === 'dark';
   return (
     <div className="corner-tools">
-      <button type="button" className="corner-btn" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? t('shell.toLight') : t('shell.toDark')} title={dark ? t('shell.light') : t('shell.dark')}>
-        {dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
-      </button>
       <button type="button" className="corner-btn" onClick={openThemeStudio} aria-label={t('shell.themeStudio')} title={t('shell.themeStudio')}>
         <Palette size={16} aria-hidden />
       </button>

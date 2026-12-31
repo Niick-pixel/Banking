@@ -576,7 +576,7 @@ h2 { font-size: 15px; }
 .qa-col > .group, .qa-context, .qa-note, .qa-summary { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--r-chip); align-content: start; }
 .qa-context { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .qa-cats { min-height: 0; }
-.qa-cat-box { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.qa-cat-box { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; padding: 6px; }
 .qa-summary { flex: 1 1 auto; align-content: end; }
 .qa-big { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; }
 .field > label .segmented { margin-left: auto; }
@@ -671,7 +671,7 @@ h2 { font-size: 15px; }
 /* Quick add: date-only strip, a taller window so From/To never scroll */
 .sheet-wide .sheet-strip { height: auto; overflow: visible; }
 .sheet-wide .sheet-body { height: min(560px, calc(100vh - 210px)); }
-.qa-col { overflow: hidden; }
+.qa-col { overflow: hidden; padding: 6px 8px 10px; margin: -6px -8px -10px; }
 .sheet-wide { width: min(1120px, calc(100vw - 32px)); }
 .qa-grid { grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr) minmax(0, 1.25fr); }
 .chipopt { max-width: 100%; min-width: 0; }
@@ -941,24 +941,44 @@ h2 { font-size: 15px; }
 .qa-split { display: grid; gap: 6px; }
 .qa-split-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .qa-split-row .input { width: 120px; height: 32px; }
-/* Quick Add → items */
+/* Quick Add → items: one wide panel under the three columns, a header with the sums, column titles, roomy rows. */
 .qa-grid.has-items { grid-template-rows: minmax(0, 1fr) auto; }
-.qa-items { grid-column: 1 / -1; display: grid; gap: 8px; max-height: 260px; min-height: 0; }
-.qa-items-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-.qa-items-rows { display: grid; gap: 6px; overflow-y: auto; min-height: 0; }
-.qa-item { display: grid; grid-template-columns: minmax(0, 2fr) 110px minmax(0, 1.4fr) auto auto; gap: 6px; align-items: center; }
-.qa-item .input { height: 32px; }
-.qa-item .input.num { text-align: right; }
-.qa-item.unneeded .input:first-child { border-color: rgb(var(--loss) / .5); }
-.qa-item-flag { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; white-space: nowrap; }
+.qa-items { grid-column: 1 / -1; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; max-height: 340px; min-height: 0; padding: 14px 16px !important; border-radius: 18px !important; }
+.qa-items-head { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.qa-items-title { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.qa-items-sums { display: flex; gap: 8px; flex-wrap: wrap; }
+.qa-sum { display: inline-flex; gap: 8px; align-items: baseline; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--glass-stroke); font-size: 12.5px; }
+.qa-sum b { font-size: 13.5px; }
+.qa-sum.bad { color: var(--expense); background: rgb(var(--loss) / .1); }
+.qa-item { display: grid; grid-template-columns: minmax(0, 2.2fr) 130px minmax(0, 1.5fr) 150px 34px; gap: 10px; align-items: center; }
+.qa-item-cols { padding: 0 12px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.qa-item-cols .num { text-align: right; }
+/* Side padding with an equal negative margin, so focus rings and shadows aren't cut by the scroll area. */
+.qa-items-rows { display: grid; gap: 8px; overflow-y: auto; min-height: 0; padding: 4px 6px; margin: -4px -6px; align-content: start; }
+.qa-items-rows .qa-item { padding: 6px; border-radius: 14px; }
+.qa-items-rows .qa-item + .qa-item { box-shadow: 0 -1px 0 var(--glass-stroke); border-top-left-radius: 0; border-top-right-radius: 0; }
+.qa-item .input { height: 38px; border-radius: 11px; }
+.qa-item .input.num { text-align: right; font-variant-numeric: tabular-nums; }
+.qa-item.unneeded { background: rgb(var(--loss) / .07); }
+.qa-item.unneeded .input:first-child { border-color: rgb(var(--loss) / .45); }
+.qa-item-flag { display: inline-flex; gap: 7px; align-items: center; justify-content: center; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-stroke); background: transparent; color: var(--text-2); font-size: 12.5px; font-weight: 550; white-space: nowrap; cursor: pointer; }
+.qa-item-flag .qa-flag-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .35; }
+.qa-item-flag.on { color: var(--expense); border-color: rgb(var(--loss) / .4); background: rgb(var(--loss) / .1); }
+.qa-item-flag.on .qa-flag-dot { opacity: 1; }
+.qa-item-x { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 0; background: transparent; color: var(--text-faint); cursor: pointer; }
+.qa-item-x:hover { background: rgb(var(--loss) / .1); color: var(--expense); }
 .qa-items-foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.qa-items-toggle { justify-self: start; }
+.qa-items-toggle { justify-self: start; align-self: flex-start; }
+@media (max-width: 900px) { .qa-item { grid-template-columns: minmax(0, 1fr) 110px; } .qa-item-cols { display: none; } .qa-item select, .qa-item-flag { grid-column: span 1; } }
 /* Add a movement: bigger window, columns scroll instead of cutting off */
 .sheet-xl { width: min(1480px, calc(100vw - 32px)); }
 .sheet-xl .sheet-body { height: min(820px, calc(100vh - 200px)); }
-.sheet-xl .qa-col { overflow-y: auto; padding-right: 2px; }
-.sheet-xl .qa-grid.has-items { grid-template-rows: minmax(0, 1fr) minmax(0, auto); }
-.sheet-xl .qa-items { max-height: 300px; }
+.sheet-xl .qa-col { overflow-y: auto; padding: 6px 8px 10px; margin: -6px -8px -10px; } /* room for glows and shadows, same space given back */
+/* With items open the three columns keep their full height and the items sit below them: the window scrolls. */
+.sheet-xl .sheet-body:has(.qa-grid.has-items) { overflow-y: auto; }
+.sheet-xl .qa-grid.has-items { height: auto; grid-template-rows: calc(min(820px, 100vh - 200px) - 34px) auto; }
+.sheet-xl .qa-grid.has-items .qa-items { max-height: none; }
+.sheet-xl .qa-items { max-height: 360px; }
 .qa-breakdown { margin: 6px 0 0; display: grid; gap: 3px; }
 .qa-breakdown > div { display: flex; justify-content: space-between; gap: 10px; }
 .qa-breakdown dt { color: var(--text-2); min-width: 0; }
@@ -1014,3 +1034,11 @@ h2 { font-size: 15px; }
 .coach-snoozed li { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .coach-snoozed-what { display: grid; min-width: 0; }
 .coach-snoozed-what small { color: var(--text-faint); font-size: 12px; }
+/* Check-in → why an account is off (gapfinder.ts) */
+.gap-clues { flex-basis: 100%; display: grid; gap: 6px; margin-top: 4px; }
+.gap-clue { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--glass-stroke); }
+.gap-clue.exact { border-color: rgb(var(--accent) / .45); background: rgb(var(--accent) / .06); }
+.gap-clue-amt { display: grid; gap: 2px; font-weight: 650; }
+.gap-clue-tag { font-size: 11px; font-weight: 600; color: rgb(var(--accent)); text-transform: uppercase; letter-spacing: .04em; }
+.gap-clue-acts { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) { .gap-clue { grid-template-columns: 1fr; } .gap-clue-acts { justify-content: flex-start; } }

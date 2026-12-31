@@ -377,12 +377,7 @@ body { font-size: 13px; letter-spacing: -0.006em; }
 .qa-strip { padding: 4px; border-radius: 14px; }
 .qa-grid .req, .qa-strip .req { color: var(--need-ink); }
 .status.todo { color: var(--need-ink) !important; }
-.qa-grid.kind-pending .qa-col > :not(.qa-kind), .qa-strip.qa-locked {
-  opacity: .62; filter: none; pointer-events: none; user-select: none; transition: opacity .3s ease, filter .3s ease;
-}
 .qa-grid .qa-col > *, .qa-grid .qa-cats, .qa-strip { transition: opacity .3s ease, filter .3s ease; }
-.qa-grid.kind-pending .qa-cats::before { content: 'Pick the kind first'; display: block; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--text-faint); margin-bottom: 8px; }
-:lang(es) .qa-grid.kind-pending .qa-cats::before { content: 'Primero elija el tipo'; } /* Spanish (src/i18n) */
 [data-motion='off'] :is(.qa-need, .qa-grid .qa-col > *, .qa-strip) { transition: none; }
 
 /* One picture of a loan (Debts + Funds). */
@@ -994,7 +989,7 @@ a.num-link:hover { border-bottom-color: var(--accent); }
 }
 
 /* Lists drawn a part at a time (src/ui/Progressive.tsx): the "show more" row at the end. */
-.more-on-scroll { display: flex; justify-content: center; padding: 10px 0 4px; }
+.more-on-scroll { display: flex; justify-content: center; padding: 10px 0 4px; overflow-anchor: none; } /* never the scroll anchor: it would chase itself and load everything */
 /* v0.56 Home Spend by category: payments on cards and loans, one quiet line under the list (not spending). */
 .h-debt-line { flex: none; color: var(--text-dim); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .h-debt-line:hover { color: var(--text); text-decoration: underline; }

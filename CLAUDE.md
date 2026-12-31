@@ -159,6 +159,19 @@ is found by aria-selected / aria-checked / aria-current="page" / `.active` / `.o
 - Sections with 10+ tabs (Plan, Reports) put their tab row on its own line under the title (layout.css `:has()` rule).
 - Known: a recharts chart's hover tooltip costs scrolling frames (What if, Year in review: 33 ms p95 vs 17 without).
 
+## v0.64 (polish and one source of truth)
+- **Balance check-in finds the cause** (`src/domain/gapfinder.ts`, `GapClues` in CheckIn.tsx): for each gap it looks for
+  movements before an account's start (45 days), future dates, old check-in corrections that now double a real movement,
+  copies, one movement equal to the gap (pending / wrong way round / on another account) and the dollar rate. Only clues no
+  bigger than the gap are shown. The default fix is "Find the cause first": the app never invents a movement unasked.
+  Movements opens exact rows with `?ids=a,b`.
+- **Never read layout during render** (`getBoundingClientRect` in a component body): FxCalc, the bell and InfoTip did, and
+  each page switch forced a full layout of the half-built page (484 ms at 4× CPU). Measure only while open, or in an effect.
+- Transactions loads ~150 rows first (by rows, not months). Liquid switches measure in one shared frame callback.
+- Top bar: every piece 44 px, inner pills 36 px, 4 px from the rim (concentric). Section tabs 40 / 32.
+- Add a movement: answers in any order (a category picked first picks the kind); a purchase can be 100 % for someone
+  (saved as their movement alone); editing a split purchase reopens with the split. No light/dark corner button.
+
 ## Three levels (v0.55, "Glass polish")
 
 1. **Clear glass floats**: the kit's `glass()` through `useGlass`, only for the pieces in rule 1, plus the month

@@ -73,12 +73,15 @@ test('ten years of history: Transactions draws months as you scroll', async ({ p
   const errors = await openSeeded(page, { history: true });
   await page.goto('/transactions');
   const months = page.locator('.scroll-box > section.glass');
-  await expect(months).toHaveCount(6);
-  await expect(page.locator('.more-on-scroll button')).toContainText(/Show 6 more months/);
+  // About 150 rows first, counted in rows: busy months mean fewer months (never more than six).
+  await expect.poll(() => months.count()).toBeGreaterThanOrEqual(1);
+  const first = await months.count();
+  expect(first).toBeLessThanOrEqual(6);
+  await expect(page.locator('.more-on-scroll button')).toContainText(/Show \d+ more month/);
   const box = page.locator('.scroll-box');
-  // Scroll to the end a few times: each time six more months are drawn.
-  for (let i = 0; i < 4; i++) { await box.evaluate((el) => { el.scrollTop = el.scrollHeight; }); await page.waitForTimeout(400); }
-  await expect.poll(() => months.count()).toBeGreaterThanOrEqual(24);
+  // Scroll to the end a few times: each time about as many again are drawn.
+  for (let i = 0; i < 24 && (await months.count()) < 16; i++) { await box.evaluate((el) => { el.scrollTop = el.scrollHeight; }); await page.waitForTimeout(400); }
+  await expect.poll(() => months.count()).toBeGreaterThanOrEqual(16);
   const deep = await months.count();
   // A new search draws from the newest months again. (Short results may fill the screen, so a few more can be drawn at once.)
   await page.getByRole('searchbox').fill('SHOP 7');

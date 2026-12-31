@@ -1,6 +1,6 @@
 import { personLabel, whoOf, type Person } from '../domain/household';
 import { usePref } from '../app/prefs';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLedger } from '../app/data';
 import { useQuickAdd } from '../app/QuickAdd';
@@ -46,6 +46,8 @@ export default function Transactions() {
   const pCol = params.get('col') ?? '', pType = params.get('type') ?? '', pOld = params.get('old') === '1';
   // Household: ?who=mine|hers|shared (from Plan → Household).
   const pWho = (params.get('who') ?? '') as '' | Person;
+  // ?ids=a,b,c: exactly these movements (from the check-in's gap finder), whatever other filters are saved.
+  const pIds = useMemo(() => (params.get('ids') ? new Set(params.get('ids')!.split(',')) : null), [params]);
   const [q, setQ] = usePersisted('tx.q', '');
   // ?q= from Reports (a shop) fills the search box.
   const pQ = params.get('q');
@@ -77,6 +79,7 @@ export default function Transactions() {
 
   const rctx0 = useMemo(() => ruleContextOf(l.flowCtx), [l.flowCtx]);
   const filtered = useMemo(() => l.transactions.filter((t) => {
+    if (pIds) return pIds.has(t.id);
     if (pCol || pType) { const ty = classify(t, rctx0); if (pCol && COLUMN[ty] !== pCol) return false; if (pType && ty !== pType) return false; }
     if (pWho && whoOf(t as never, l.account) !== pWho) return false;
     if (pOld && !((l.cards.byTx.get(t.id)?.old ?? 0) > 0 || (t.kind === 'expense' && classify(t, rctx0) === 'card_payment') || (t.kind === 'debt_payment' && classify(t, rctx0) === 'loan'))) return false;
@@ -94,7 +97,7 @@ export default function Transactions() {
       if (!`${t.description} ${t.notes} ${c} ${t.tags.join(' ')}`.toLowerCase().includes(s)) return false;
     }
     return true;
-  }), [l, q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, pWho, rctx0]);
+  }), [l, q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, pWho, pIds, rctx0]);
 
   const months = useMemo(() => {
     const m = new Map<string, Transaction[]>();
@@ -102,7 +105,15 @@ export default function Transactions() {
     return [...m.entries()];
   }, [filtered]);
   // Draw a few months at a time (more come in as you scroll): ten years of rows at once froze the page.
-  const prog = useProgressive(months.length, { reset: JSON.stringify([q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, pWho]) });
+  // Counted in rows, not months: a busy month is 100+ rows, and six of them (the old first batch) froze a page switch for
+  // most of a second on an ordinary PC. About 150 rows first, then about 150 more each time you near the end.
+  const perBatch = useMemo(() => { const avg = months.length ? filtered.length / months.length : 1; return Math.max(1, Math.min(6, Math.round(150 / Math.max(1, avg)))); }, [months.length, filtered.length]);
+  const filterKey = JSON.stringify([q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, pWho, perBatch]);
+  const prog = useProgressive(months.length, { first: perBatch, step: perBatch, reset: filterKey });
+  // A new search or filter starts at the top: left scrolled to the end, the "more" marker stayed in view and the
+  // whole history was drawn, one batch after another.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { listRef.current?.scrollTo({ top: 0 }); }, [filterKey]);
 
   if (l.ready && !l.accounts.length) {
     return (
@@ -212,7 +223,7 @@ export default function Transactions() {
       <TasaCeroStrip />
       <BigBuysStrip />
 
-      {(pDate || pMonth || pGroup || pUncat || pCol || pType || pOld || pCat || pQ || pWho) && (
+      {(pDate || pMonth || pGroup || pUncat || pCol || pType || pOld || pCat || pQ || pWho || pIds) && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
           <span className="small muted">Showing:</span>
           {pDate && <span className="chip" aria-pressed>Day {formatDateCR(pDate)}</span>}
@@ -222,6 +233,7 @@ export default function Transactions() {
           {pCol && <span className="chip" aria-pressed>{({ living: 'Living costs', income: 'Money in', moves: 'Money moves', none: 'Corrections' } as Record<string, string>)[pCol] ?? pCol}</span>}
           {pType && <span className="chip" aria-pressed>{MOVE_TITLE[pType as MoveType] ?? pType}</span>}
           {pOld && <span className="chip" aria-pressed>Old debt paid</span>}
+          {pIds && <span className="chip" aria-pressed>{pIds.size} from the check-in</span>}
           {pWho && <span className="chip" aria-pressed>{personLabel(pWho, household)}</span>}
           {pCat && <span className="chip" aria-pressed>{l.category.get(pCat)?.name ?? 'Category'}</span>}
           {pQ && <span className="chip" aria-pressed>“{pQ}”</span>}
@@ -259,7 +271,7 @@ export default function Transactions() {
         </div>
       )}
 
-      <div className="scroll-box fill stack" tabIndex={0} aria-label="Movements by month">
+      <div ref={listRef} className="scroll-box fill stack" tabIndex={0} aria-label="Movements by month">
         {months.slice(0, prog.shown).map(([mk, txs]) => {
           const f = l.flows.get(mk);
           const open = !collapsed.has(mk);
@@ -337,7 +349,7 @@ export default function Transactions() {
             </section>
           );
         })}
-        <MoreOnScroll left={prog.left} more={prog.more} noun={['month', 'months']} />
+        <MoreOnScroll left={prog.left} more={prog.more} step={perBatch} noun={['month', 'months']} />
       </div>
       <Sheet open={!!pick} onClose={() => setPick(null)} title={pick === 'cat' ? `Category for ${selected.size} movement(s)` : `Account for ${selected.size} movement(s)`} caption="Tap one to apply">
         {pick === 'cat' && <div style={{ display: 'grid', gap: 10, maxHeight: '60vh' }} className="scroll-box">

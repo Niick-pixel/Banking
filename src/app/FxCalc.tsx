@@ -61,7 +61,8 @@ export function FxCalc() {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mousedown', onDown); };
   }, [open]);
 
-  const rect = btn.current?.getBoundingClientRect();
+  // Measured only while open: reading it on every render forced a full layout of the page being built (v0.64).
+  const rect = open ? btn.current?.getBoundingClientRect() : undefined;
   const usdVal = parseAmountInput(s.usd, 'USD');
   return (
     <>

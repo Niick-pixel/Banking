@@ -15,7 +15,8 @@ import { savingsCategoryFor } from '../domain/fundmoves';
 import { describeSchedule, templateAmount } from '../domain/recurring';
 import { Link } from 'react-router-dom';
 import { TransactionSchema, type Account } from '../domain/schemas';
-import { newId, saveAccount, saveSnapshot, saveTransaction } from '../db/repo';
+import { deleteTransactions, newId, saveAccount, saveSnapshot, saveTransaction } from '../db/repo';
+import { findGapCauses, type Clue } from '../domain/gapfinder';
 import { formatMoney, parseAmountInput } from '../lib/money';
 import { formatDateCR, todayISO } from '../lib/dates';
 import { GlassBtn } from '../design/liquid';
@@ -67,7 +68,7 @@ export default function CheckIn() {
       const ledger = ledgerNow.get(r.account.id)?.total ?? 0;
       await saveSnapshot(r.account.id, today, stmt);
       const diff = stmt - ledger;
-      out.push({ account: r.account, statement: stmt, ledger, diff, fix: diff < 0 && r.account.type === 'credit_card' ? 'spend' : 'adjust', categoryId: otherCat });
+      out.push({ account: r.account, statement: stmt, ledger, diff, fix: 'leave', categoryId: otherCat });
     }
     if (!out.length) return setErr('Type at least one balance.');
     // Money that moved between your own accounts: one transfer, not income on one side and a loss on the other.
@@ -160,11 +161,12 @@ export default function CheckIn() {
               {r.diff === 0 ? <Pill tone="income">✓ matches</Pill> : r.done ? <Pill tone="neutral">{r.fix === 'leave' ? 'left as is' : 'fixed'}</Pill> : (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   <Pill tone="debt">off by {formatMoney(r.diff, r.account.currency, { signed: true })}</Pill>
+                  <GapClues account={r.account} gap={r.diff} rate={rate} onFixed={(closed) => setResults(results.map((x, j) => (j === i ? { ...x, diff: x.diff - closed, ...(x.diff - closed === 0 ? { done: true, fix: 'leave' as Fix } : {}) } : x)))} />
                   <select className="input" style={{ height: 38, width: 'auto' }} aria-label={`What to do about ${r.account.name}`} value={r.fix}
                     onChange={(e) => setResults(results.map((x, j) => (j === i ? { ...x, fix: e.target.value as Fix } : x)))}>
-                    {r.diff < 0 && <option value="spend">Log the gap as spending</option>}
+                    {r.diff < 0 && <option value="spend">Log the gap as spending (if it's a purchase you forgot)</option>}
                     <option value="adjust">Correct the balance (not income, not spending)</option>
-                    <option value="leave">Leave it, I'll find the movements</option>
+                    <option value="leave">Find the cause first (nothing is added)</option>
                   </select>
                   {r.fix === 'spend' && (
                     <select className="input" style={{ height: 38, width: 'auto' }} aria-label="Category" value={r.categoryId}
@@ -290,4 +292,45 @@ function AutoNote({ accountId, goal }: { accountId: string; goal: boolean }) {
   if (rules.length) return <div className="small" style={{ color: 'var(--income)' }}>Automatic: {rules.map((r) => `${formatMoney(templateAmount(r), 'CRC', { decimals: 0 })} ${describeSchedule(r.schedule).toLowerCase()}`).join(' + ')}</div>;
   if (!goal) return null;
   return <div className="small"><Link to="/goals">Not automatic yet: set it up</Link> so this updates on its own</div>;
+}
+
+/**
+ * Why an account is off: the gap finder's clues, each with how much of the gap it explains and, where it's safe,
+ * a fix that changes the movements themselves (never a made-up correction): count movements dated before the
+ * account's start, undo an old check-in correction, delete a copy. Everything else opens the movements to look at.
+ */
+function GapClues({ account, gap, rate, onFixed }: { account: Account; gap: number; rate: number | null; onFixed: (closed: number) => void }) {
+  const l = useLedger();
+  const [busy, setBusy] = useState('');
+  const fmt = (v: number) => formatMoney(v, account.currency, { signed: true });
+  const clues = useMemo(() => findGapCauses({ account, accounts: l.accounts, txs: l.transactions, snapshots: l.snapshots, gap, today: todayISO(), rate, fmt: (v) => formatMoney(v, account.currency) }),
+    [account, l.accounts, l.transactions, l.snapshots, gap, rate]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!clues.length) return <span className="small muted" style={{ flexBasis: '100%' }}>Nothing in your movements explains it: likely something the bank has that isn't logged yet. Compare with the statement in <Link to="/reconcile">Reconcile</Link>.</span>;
+  const act = async (c: Clue) => {
+    setBusy(c.txIds.join());
+    try {
+      if (c.kind === 'before-start') {
+        const first = l.transactions.filter((t) => c.txIds.includes(t.id)).map((t) => t.date).sort()[0]!;
+        await saveAccount({ ...account, openingDate: first, updatedAt: Date.now() });
+      } else if (c.kind === 'past-fix') await deleteTransactions(c.txIds);
+      else if (c.kind === 'duplicate') await deleteTransactions([c.txIds[1]!]);
+      onFixed(c.amount);
+    } finally { setBusy(''); }
+  };
+  const label: Partial<Record<Clue['kind'], string>> = { 'before-start': 'Count them in this balance', 'past-fix': 'Undo that correction', duplicate: 'Delete the copy' };
+  return (
+    <div className="gap-clues" role="list" aria-label={`Why ${account.name} may be off`}>
+      <span className="label">Why it may be off</span>
+      {clues.map((c, k) => (
+        <div key={k} role="listitem" className={`gap-clue${c.exact ? ' exact' : ''}`}>
+          <span className="gap-clue-amt money">{fmt(c.amount)}{c.exact && <span className="gap-clue-tag">the whole gap</span>}</span>
+          <span className="small">{c.text}</span>
+          <span className="gap-clue-acts">
+            <Link className="btn btn-sm btn-ghost" to={`/transactions?ids=${c.txIds.join(',')}`}>See {c.txIds.length === 1 ? 'it' : `the ${c.txIds.length}`}</Link>
+            {label[c.kind] && <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void act(c)}>{label[c.kind]}</button>}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 }
