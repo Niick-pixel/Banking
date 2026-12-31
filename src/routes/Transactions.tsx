@@ -1,6 +1,6 @@
 import { personLabel, whoOf, type Person } from '../domain/household';
 import { usePref } from '../app/prefs';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLedger } from '../app/data';
 import { useQuickAdd } from '../app/QuickAdd';
@@ -108,7 +108,12 @@ export default function Transactions() {
   // Counted in rows, not months: a busy month is 100+ rows, and six of them (the old first batch) froze a page switch for
   // most of a second on an ordinary PC. About 150 rows first, then about 150 more each time you near the end.
   const perBatch = useMemo(() => { const avg = months.length ? filtered.length / months.length : 1; return Math.max(1, Math.min(6, Math.round(150 / Math.max(1, avg)))); }, [months.length, filtered.length]);
-  const prog = useProgressive(months.length, { first: perBatch, step: perBatch, reset: JSON.stringify([q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, pWho, perBatch]) });
+  const filterKey = JSON.stringify([q, kinds, accs, groups, cat, pDate, pMonth, pGroup, pUncat, pCol, pType, pOld, pWho, perBatch]);
+  const prog = useProgressive(months.length, { first: perBatch, step: perBatch, reset: filterKey });
+  // A new search or filter starts at the top: left scrolled to the end, the "more" marker stayed in view and the
+  // whole history was drawn, one batch after another.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { listRef.current?.scrollTo({ top: 0 }); }, [filterKey]);
 
   if (l.ready && !l.accounts.length) {
     return (
@@ -266,7 +271,7 @@ export default function Transactions() {
         </div>
       )}
 
-      <div className="scroll-box fill stack" tabIndex={0} aria-label="Movements by month">
+      <div ref={listRef} className="scroll-box fill stack" tabIndex={0} aria-label="Movements by month">
         {months.slice(0, prog.shown).map(([mk, txs]) => {
           const f = l.flows.get(mk);
           const open = !collapsed.has(mk);
